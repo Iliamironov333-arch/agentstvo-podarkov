@@ -361,6 +361,10 @@ async function processPendingOrderPostcards(env, limit = 10) {
   return { attempted: (rows.results || []).length, delivered };
 }
 
+async function ensureCustomerReviewsSchema(env){
+ await env.DB.prepare("CREATE TABLE IF NOT EXISTS customer_reviews (id INTEGER PRIMARY KEY AUTOINCREMENT,telegram_id TEXT NOT NULL,display_name TEXT NOT NULL,rating INTEGER NOT NULL CHECK(rating BETWEEN 1 AND 5),body TEXT NOT NULL CHECK(length(body) BETWEEN 5 AND 1000),created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,FOREIGN KEY (telegram_id) REFERENCES users(telegram_id))").run();
+ await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_customer_reviews_created ON customer_reviews(created_at DESC)").run();
+}
 async function ensureProductDisplayOrder(env){try{await env.DB.prepare("ALTER TABLE products ADD COLUMN display_order INTEGER").run();}catch{} await env.DB.prepare("UPDATE products SET display_order=(SELECT COUNT(*) FROM products p2 WHERE (p2.created_at>products.created_at OR (p2.created_at=products.created_at AND CAST(p2.id AS INTEGER)>CAST(products.id AS INTEGER)))) WHERE display_order IS NULL").run();}
 async function ensureGiftNotificationsSchema(env){
  await env.DB.prepare("CREATE TABLE IF NOT EXISTS gift_notifications (id TEXT PRIMARY KEY,telegram_id TEXT NOT NULL,event_type TEXT NOT NULL,payload_json TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,acknowledged_at TEXT)").run();
@@ -1407,6 +1411,28 @@ export default {
         await ensureReputationProfile(env,telegramId);
         await env.DB.prepare("UPDATE reputation_profiles SET leaderboard_opt_in=? WHERE telegram_id=?").bind(body.enabled?1:0,telegramId).run();
         return json({ok:true,enabled:body.enabled},200,origin);
+      }
+
+      if (path === "/api/reviews" && method === "GET") {
+        await ensureCustomerReviewsSchema(env);
+        const [summary,rows]=await Promise.all([
+          env.DB.prepare("SELECT COUNT(*) AS total_reviews,COALESCE(AVG(rating),0) AS average_rating FROM customer_reviews").first(),
+          env.DB.prepare("SELECT id,display_name,rating,body,created_at FROM customer_reviews ORDER BY created_at DESC,id DESC LIMIT 50").all()
+        ]);
+        return json({ok:true,total_reviews:Number(summary?.total_reviews||0),average_rating:Number(summary?.average_rating||0),reviews:rows.results||[]},200,origin);
+      }
+      if (path === "/api/reviews" && method === "POST") {
+        await ensureCustomerReviewsSchema(env);
+        const body=await readJson(request),rating=Number(body.rating),reviewText=typeof body.body==="string"?body.body.trim().slice(0,1000):"";
+        if(!Number.isInteger(rating)||rating<1||rating>5)return json({error:"Выберите оценку от 1 до 5."},400,origin);
+        if(reviewText.length<5)return json({error:"Отзыв должен содержать не менее 5 символов."},400,origin);
+        const recent=await env.DB.prepare("SELECT COUNT(*) AS total FROM customer_reviews WHERE telegram_id=? AND datetime(created_at)>datetime('now','-1 day')").bind(telegramId).first();
+        if(Number(recent?.total||0)>0)return json({error:"Вы уже оставляли отзыв за последние 24 часа. Спасибо за обратную связь!"},429,origin);
+        const account=await env.DB.prepare("SELECT display_name,first_name,username FROM users WHERE telegram_id=?").bind(telegramId).first();
+        const displayName=String(account?.display_name||account?.first_name||(account?.username?"@"+account.username:"Клиент")).replace(/[\\r\\n]/g," ").trim().slice(0,64)||"Клиент";
+        const saved=await env.DB.prepare("INSERT INTO customer_reviews (telegram_id,display_name,rating,body) VALUES (?,?,?,?)").bind(telegramId,displayName,rating,reviewText).run();
+        const review=await env.DB.prepare("SELECT id,display_name,rating,body,created_at FROM customer_reviews WHERE id=?").bind(Number(saved.meta?.last_row_id||0)).first();
+        return json({ok:true,review},201,origin);
       }
 
       if (path === "/api/announcements" && method === "GET") {
@@ -3400,6 +3426,10 @@ if (path === "/api/admin/packs" && method === "GET") {
         const vip = await env.DB.prepare("SELECT plan_type,status,starts_at,expires_at FROM vip_subscriptions WHERE telegram_id=? AND status='active' AND (expires_at IS NULL OR expires_at>CURRENT_TIMESTAMP) ORDER BY id DESC LIMIT 1")
           .bind(telegramId).first();
         const reputation = await env.DB.prepare("SELECT COALESCE(SUM(amount),0) AS total FROM reputation_transactions WHERE telegram_id=?").bind(telegramId).first().catch(()=>({total:0}));
+        const savings = await env.DB.prepare(
+          "SELECT COALESCE((SELECT SUM(discount_stars) FROM orders WHERE telegram_id=? AND payment_status='paid'),0) AS discount_stars,COALESCE((SELECT SUM(amount_stars) FROM balance_transactions WHERE telegram_id=? AND operation_type='vip_cashback' AND amount_stars>0),0) AS cashback_stars"
+        ).bind(telegramId,telegramId).first().catch(()=>({discount_stars:0,cashback_stars:0}));
+
         const rankRow = await env.DB.prepare("SELECT rank_code FROM reputation_profiles WHERE telegram_id=?").bind(telegramId).first().catch(()=>null);
         const customerRank = reputationRank(rankRow?.rank_code);
         const bonusRow = await tableExists(env,"user_bonus_balances")
@@ -3433,6 +3463,7 @@ if (path === "/api/admin/packs" && method === "GET") {
             member_since: me?.created_at || null
           },
           warnings,
+          savings: { cashback_stars:Number(savings?.cashback_stars||0), discount_stars:Number(savings?.discount_stars||0), total_stars:Number(savings?.cashback_stars||0)+Number(savings?.discount_stars||0) },
           reputation_points: Number(reputation?.total || 0),
           first_name: me?.first_name || user.first_name || "", display_name: me?.display_name || "", username: me?.username || user.username || "",
           orders: orders.results || [], vip: vip || null, bonuses, rank_code: customerRank.code, rank_label: customerRank.label, rank_discount_percent: customerRank.discount }, 200, origin);
