@@ -89,6 +89,17 @@ CREATE TABLE IF NOT EXISTS users (     telegram_id TEXT PRIMARY KEY,     usernam
 
 CREATE TABLE IF NOT EXISTS vip_subscriptions (     id INTEGER PRIMARY KEY AUTOINCREMENT,     telegram_id TEXT NOT NULL,     plan_type TEXT NOT NULL         CHECK (plan_type IN ('subscription','lifetime')),     status TEXT NOT NULL DEFAULT 'active'         CHECK (status IN ('active','expired','cancelled')),     starts_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,     expires_at TEXT,     order_id TEXT,     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,     FOREIGN KEY (telegram_id) REFERENCES users(telegram_id),     FOREIGN KEY (order_id) REFERENCES orders(id) );
 
+CREATE TABLE IF NOT EXISTS customer_reviews (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  telegram_id TEXT NOT NULL,
+  display_name TEXT NOT NULL,
+  rating INTEGER NOT NULL CHECK(rating BETWEEN 1 AND 5),
+  body TEXT NOT NULL CHECK(length(body) BETWEEN 5 AND 1000),
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (telegram_id) REFERENCES users(telegram_id)
+);
+CREATE INDEX IF NOT EXISTS idx_customer_reviews_created ON customer_reviews(created_at DESC);
+
 CREATE TABLE IF NOT EXISTS reputation_profiles (
   telegram_id TEXT PRIMARY KEY,
   rank_code TEXT NOT NULL DEFAULT 'ordinary' CHECK(rank_code IN ('ordinary','regular','vip','god','secret')),
