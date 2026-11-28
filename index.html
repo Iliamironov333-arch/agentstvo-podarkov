@@ -1171,6 +1171,40 @@ html body > div.bottom button{
 }
 
 /* Управляемые рекламные слайды и опросы */
+.home-announcement-widget{border:1px solid var(--line);border-radius:22px;padding:16px;background:linear-gradient(135deg,#3b2a1c,#211a14 78%);box-shadow:0 10px 28px #00000018;overflow:hidden}
+.home-brand-copy{padding:2px 2px 8px;color:#fff}.home-brand-copy small,.home-vip-heading small,.home-create-panel small{color:#e9bd72;letter-spacing:.12em;font-size:10px;font-weight:800}.home-brand-copy h2{font-size:23px;line-height:1.16;margin:7px 0}.home-brand-copy p{font-size:13px;line-height:1.5;color:#e3d4c2;margin:0;max-width:90%}
+.home-section{margin:22px 0}.home-section .sectionhead{margin-top:0}
+.announcement-stack{display:block;margin:10px 0 0}
+.announcement-carousel{min-height:188px}
+.announcement-track{width:100%;min-height:188px}
+.announcement-slide{min-height:188px;padding:18px 17px 30px}
+.announcement-carousel-dots{position:absolute;z-index:3;right:13px;bottom:8px;display:flex;justify-content:flex-end;gap:5px;padding:0}
+.home-works-viewport{overflow:hidden;position:relative;width:100%;padding:2px 0 8px}
+.home-works-track{display:flex;gap:12px;width:max-content;animation:homeWorksMarquee 32s linear infinite;will-change:transform}
+.home-works-viewport:active .home-works-track,.home-works-viewport:hover .home-works-track{animation-play-state:paused}
+@keyframes homeWorksMarquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.home-work-card{flex:0 0 164px;width:164px;overflow:hidden;text-align:left;padding:0;border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--text);box-shadow:0 4px 14px #0000000c}
+.home-work-card img{display:block;width:100%;height:112px;object-fit:cover;background:var(--line)}
+.home-work-emoji{height:112px;display:grid;place-items:center;font-size:46px;background:var(--panel)}
+.home-work-title{display:block;padding:10px;font-size:12px;font-weight:700;line-height:1.35;white-space:normal;min-height:48px}
+.home-rating-panel{display:flex;align-items:center;gap:14px;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--panel);margin-bottom:12px}
+.home-rating-panel>div:first-child{display:grid;gap:2px;min-width:78px;text-align:center}.home-rating-panel strong{font-size:30px;line-height:1.1}.home-rating-stars{color:#dba642;letter-spacing:1px;font-size:13px}.home-rating-panel>div:last-child{display:grid;gap:4px}.home-rating-panel small{font-size:11px;color:var(--muted)}
+.home-reviews-track{display:flex;gap:10px;overflow:hidden;padding:2px 0 8px}
+.home-review-card{box-sizing:border-box;flex:0 0 min(82vw,310px);border:1px solid var(--line);border-radius:15px;background:var(--panel);padding:13px;min-width:0}
+.home-review-card.full{width:100%;flex:auto;margin-bottom:10px}
+.home-review-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px}.home-review-name{font-weight:750;font-size:13px;overflow-wrap:anywhere}.home-review-date{font-size:10px;color:var(--muted);white-space:nowrap}.home-review-stars{color:#dba642;font-size:13px;letter-spacing:1px;margin-bottom:7px}.home-review-body{font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text)}
+.home-wide-button{width:100%;margin-top:10px}
+.home-create-panel{padding:18px;border:1px solid #9a6b32;border-radius:20px;background:linear-gradient(135deg,#493019,#282016);color:#fff}.home-create-panel h2{font-size:20px;margin:7px 0}.home-create-panel p{font-size:13px;line-height:1.5;color:#e6d8c6;margin:0 0 12px}
+.home-project-panel,.home-leaderboard-panel{border:1px solid var(--line);border-radius:18px;padding:14px;background:var(--panel)}
+.home-project-about{padding:13px;border-radius:14px;background:var(--bg);border:1px solid var(--line)}.home-project-about h3{margin:0 0 7px}.home-project-about p{font-size:13px;line-height:1.5;color:var(--muted);margin:0 0 12px}.home-project-links{display:grid;gap:8px}.home-project-links button{width:100%;margin:0}
+.home-project-promos{margin-top:14px}.home-project-promos .sectionhead{margin-bottom:8px}.home-project-promos .admin-user-row{margin-bottom:8px}
+.home-leader-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid var(--line);font-size:13px}.home-leader-row:last-child{border-bottom:0}.home-leader-row strong{min-width:0;overflow-wrap:anywhere}.home-leader-row span{color:var(--muted);font-size:11px;text-align:right}
+.home-vip-panel{border:1px solid #99713d;border-radius:20px;padding:16px;background:linear-gradient(140deg,#34291d,#211b15);color:#fff}.home-vip-heading{display:flex;justify-content:space-between;gap:12px}.home-vip-heading h2{font-size:21px;margin:6px 0}.home-vip-heading p{font-size:12px;line-height:1.45;color:#e4d7c6;margin:0}.home-vip-crown{font-size:38px;color:#e9bd72}.home-vip-status{font-size:13px;color:#f1d8ac;padding:12px 0 2px}.home-vip-panel .primary{background:linear-gradient(135deg,#f3cb7c,#dca34a);color:#38240d;border:0}
+.home-savings{border-top:1px solid #766044;margin-top:15px;padding-top:10px}.home-savings .sectionhead{margin:0 0 8px}.home-savings .sectionhead h3{font-size:14px;margin:0}.home-savings .sectionhead span{color:#d8c4a8}.home-savings-row,.home-savings-total{display:flex;justify-content:space-between;gap:10px;padding:7px 0;font-size:12px;color:#e9ddcc}.home-savings-row b{color:#fff}.home-savings-total{border-top:1px solid #766044;margin-top:5px;padding-top:12px;font-weight:800}.home-savings-total strong{font-size:20px;color:#f2c978}
+.home-reviews-list{margin:14px 0}
+body.light-theme .home-announcement-widget{background:linear-gradient(135deg,#ffedc9,#fffaf1);border-color:#e9c987}body.light-theme .home-brand-copy{color:#493019}body.light-theme .home-brand-copy p{color:#79634d}
+body.light-theme .home-create-panel{background:linear-gradient(135deg,#fff0d6,#fffaf3);color:#493019;border-color:#e6c185}body.light-theme .home-create-panel p{color:#79634d}
+body.light-theme .home-vip-panel{background:linear-gradient(140deg,#fff0d6,#fffaf3);color:#493019;border-color:#e6c185}body.light-theme .home-vip-heading p,body.light-theme .home-vip-status,body.light-theme .home-savings-row{color:#79634d}body.light-theme .home-savings-row b{color:#493019}body.light-theme .home-savings{border-color:#e6c185}body.light-theme .home-savings-total{border-color:#e6c185;color:#493019}body.light-theme .home-savings-total strong{color:#a76b17}
 .announcement-stack{display:grid;gap:12px;margin:14px 0 0}
 .catalog-search-wrap{display:flex;align-items:center;gap:10px;margin:4px 0 14px;padding:0 14px;min-height:48px;border:1px solid var(--line);border-radius:14px;background:var(--panel);box-shadow:0 3px 12px #00000008}
 .catalog-search-wrap>span{font-size:25px;line-height:1;color:var(--muted)}
@@ -1747,22 +1781,70 @@ html.motion-enabled button:active:not(:disabled){
 </nav>
 <main>
 <section id="menuView">
- <div class="hero"><small>Добро пожаловать</small><h2>Агентство подарков 🎁</h2><p id="menuSeasonalIntro">Авторские поделки, рисунки и подарки с душой. Осенняя скидка 10% на всё.</p><div id="customerAnnouncements" class="announcement-stack" aria-live="polite"></div></div>
- <div class="sectionhead"><h2>Главное меню</h2><span>Выберите раздел</span></div>
- <div class="menu-grid">
-  <button id="mainShopButton" class="menu-card" onclick="showView('catalogView')"><strong>🛍️ Магазин</strong><span>Каталог в мини-приложении</span></button>
-  <button class="menu-card" onclick="openCustomWizard()"><strong>🎨 Создать своё</strong><span>Индивидуальная работа за 8 шагов</span></button>
-  <button class="menu-card" onclick="showView('vipView')"><strong>👑 VIP-подписка</strong><span>VIP-поддержка и ассистент</span></button>
-  <button class="menu-card" onclick="showView('ordersView')"><strong>📦 Мои заказы</strong><span>Статусы и история</span></button>
-  <button class="menu-card" onclick="showView('balanceView')"><strong>⭐ Мой баланс</strong><span>Баллы и история операций</span></button>
-  <button class="menu-card" onclick="showView('balanceView')"><strong>💳 Пополнить баланс</strong><span>Оплата Stars с зачислением на серверный баланс</span></button>
-  <button class="menu-card" onclick="showView('supportView')"><strong>🤖 Agent</strong><span>Вопросы, заказы и авторские работы в одном месте</span></button>
-  <button class="menu-card" onclick="showView('aboutView')"><strong>ℹ️ О проекте</strong><span>Правила, контакты и информация</span></button>
-  <button class="menu-card" onclick="showView('leaderboardView')"><strong>🏆 Таблица лидеров</strong><span>Репутация за текущий месяц</span></button>
-  <button class="menu-card" id="dealsCard" onclick="showView('dealsView')"><strong id="dealsCardTitle">🍂 Скидки и акции</strong><span id="dealsCardSubtitle">Осенняя скидка 10%</span></button>
-  
-  <button class="owner-admin-pill hidden" id="ownerAdminCard" onclick="showView('adminPanelView')" aria-label="Панель владельца"><span>Панель владельца</span></button>
+ <div class="home-announcement-widget">
+  <div class="home-brand-copy"><small>АГЕНТСТВО ПОДАРКОВ</small><h2>Подарки, которые запоминаются 🎁</h2><p>Авторские работы, идеи и особенные подарки — всё в одном месте.</p></div>
+  <div id="customerAnnouncements" class="announcement-stack" aria-live="polite"></div>
  </div>
+ <section class="home-section" id="homeWorksSection">
+  <div class="sectionhead"><h2>✨ Новые работы</h2><span>За последние 25 дней</span></div>
+  <div id="homeWorksViewport" class="home-works-viewport"><div id="homeWorksTrack" class="home-works-track"><p class="muted">Загружаем новые работы…</p></div></div>
+ </section>
+ <section class="home-section">
+  <div class="sectionhead"><h2>💬 Отзывы клиентов</h2><span id="homeReviewsCount">Загрузка…</span></div>
+  <div class="home-rating-panel">
+   <div><strong id="homeReviewsAverage">—</strong><span class="home-rating-stars" id="homeReviewsStars">☆☆☆☆☆</span></div>
+   <div><b>Средняя оценка</b><small>На основании отзывов клиентов</small></div>
+  </div>
+  <div id="homeReviewsTrack" class="home-reviews-track"><p class="muted">Загружаем отзывы…</p></div>
+  <button class="secondary home-wide-button" type="button" onclick="showView('reviewsView')">Все отзывы и добавить свой →</button>
+ </section>
+ <section class="home-section home-create-panel">
+  <div><small>ВАША ИДЕЯ — НАША РАБОТА</small><h2>🎨 Создать своё</h2><p>Расскажите, что хотите создать: открытку, рисунок, поделку или индивидуальный подарок.</p></div>
+  <button class="primary" type="button" onclick="openCustomWizard()">Создать свою работу →</button>
+ </section>
+ <section class="home-section home-project-panel">
+  <div class="sectionhead"><h2>🏢 Наш проект</h2><span>Агентство подарков</span></div>
+  <div class="home-project-about"><h3>Агентство подарков 🎁</h3><p>Авторские поделки, рисунки на бумаге, открытки и индивидуальные заказы. Можно выбрать готовую работу или описать собственную идею.</p>
+   <div class="home-project-links">
+    <button class="secondary" type="button" onclick="showView('privacyPolicyView')">🔐 Политика конфиденциальности</button>
+    <button class="secondary" type="button" onclick="showView('groupInviteView')">👥 Наша группа</button>
+    <button class="secondary" type="button" onclick="window.open('https://t.me/Iliya_Mironov_33','_blank')">Связаться с владельцем</button>
+   </div>
+  </div>
+  <div class="home-project-promos"><div class="sectionhead"><h3>🏷️ Промокоды и акции</h3><span>Действующие предложения</span></div><p id="homePromosStatus" class="muted">Загружаем промокоды…</p><div id="homePublicPromosList"></div></div>
+ </section>
+ <section class="home-section home-leaderboard-panel">
+  <div class="sectionhead"><h2>🏆 Активные клиенты</h2><span>Таблица лидеров месяца</span></div>
+  <p class="muted">Участники, набравшие больше всего баллов репутации в текущем месяце.</p>
+  <div id="homeLeaderboardStatus" class="notice" aria-live="polite">Загружаем таблицу лидеров…</div>
+  <div id="homeLeaderboardList"></div>
+  <button class="secondary home-wide-button" type="button" onclick="showView('leaderboardView')">Открыть всю таблицу лидеров →</button>
+ </section>
+ <section class="home-section home-vip-panel">
+  <div class="home-vip-heading"><div><small>БОЛЬШЕ ВОЗМОЖНОСТЕЙ</small><h2>👑 VIP Агентства</h2><p>Особые условия обслуживания и дополнительные преимущества.</p></div><span class="home-vip-crown">✦</span></div>
+  <div id="homeVipStatus" class="home-vip-status">Проверяем ваш статус…</div>
+  <button class="primary home-wide-button" type="button" onclick="showView('vipView')">Оформить VIP →</button>
+  <div class="home-savings">
+   <div class="sectionhead"><h3>Ваша экономия</h3><span>За всё время</span></div>
+   <div class="home-savings-row"><span>Получено кэшбэком</span><b id="homeCashbackSaved">— ⭐</b></div>
+   <div class="home-savings-row"><span>Сэкономлено на скидках</span><b id="homeDiscountSaved">— ⭐</b></div>
+   <div class="home-savings-total"><span>Всего сэкономлено</span><strong id="homeTotalSaved">— ⭐</strong></div>
+  </div>
+ </section>
+</section>
+<section id="reviewsView" class="hidden">
+ <div class="sectionhead"><h2>💬 Отзывы клиентов</h2><span id="reviewsPageSummary">Все отзывы</span></div>
+ <button class="primary home-wide-button" type="button" onclick="toggleReviewForm()">✍️ Добавить отзыв</button>
+ <div id="reviewFormPanel" class="panel hidden">
+  <h3>Поделитесь впечатлением</h3>
+  <label for="reviewRating">Ваша оценка</label><select id="reviewRating"><option value="5">★★★★★ — Отлично</option><option value="4">★★★★☆ — Хорошо</option><option value="3">★★★☆☆ — Нормально</option><option value="2">★★☆☆☆ — Есть замечания</option><option value="1">★☆☆☆☆ — Плохо</option></select>
+  <label for="reviewText">Ваш отзыв</label><textarea id="reviewText" rows="4" maxlength="1000" placeholder="Расскажите о вашем опыте…"></textarea>
+  <p class="notice" id="reviewFormStatus">Пожалуйста, не указывайте личные данные в отзыве.</p>
+  <button class="primary" id="submitReviewButton" type="button" onclick="submitReview()">Опубликовать отзыв</button>
+ </div>
+ <div id="reviewsPageStatus" class="notice" aria-live="polite">Загружаем отзывы…</div>
+ <div id="reviewsPageList" class="home-reviews-list"></div>
+ <button class="secondary home-wide-button" type="button" onclick="showView('menuView')">← На главную</button>
 </section>
 <section id="leaderboardView" class="hidden"><div class="sectionhead"><h2>🏆 Репутация и ранги</h2><button class="secondary" type="button" onclick="loadPublicLeaderboard()">↻ Обновить</button></div><div class="row-actions"><button id="leaderboardTabButton" class="primary" type="button" onclick="showLeaderboardSection('leaders')">🏆 Таблица лидеров</button><button id="ranksTabButton" class="secondary" type="button" onclick="showLeaderboardSection('ranks')">🎖️ Посмотреть ранги</button></div><div id="publicLeaderboardSection"><div class="hero"><small>Ежемесячный рейтинг</small><h2>Лучшие участники</h2><p>Учитываются баллы репутации, заработанные за текущий календарный месяц. Пустые места не дают наград.</p></div><div id="publicLeaderboardStatus" class="notice" aria-live="polite">Загрузка рейтинга…</div><div class="panel"><p id="leaderboardParticipationText" class="muted">Проверяем участие в рейтинге…</p><button id="leaderboardParticipationButton" class="secondary" type="button" onclick="toggleLeaderboardParticipation()" disabled>Загрузка…</button></div><div id="publicLeaderboardList" class="panel"></div></div><div id="publicRanksSection" class="hidden"><div class="hero"><small>Ваш ранг и другие участники</small><h2>Система рангов</h2><p>Посмотрите свой ранг, скидку и ранги остальных клиентов Агентства подарков.</p></div><div id="publicRanksStatus" class="notice" aria-live="polite">Загрузка рангов…</div><div id="publicMyRank" class="panel"></div><div id="publicRanksList" class="panel"></div></div><button class="secondary" type="button" onclick="showView('menuView')">← Вернуться в главное меню</button></section>
 <section id="adminPanelView" class="hidden">
@@ -2436,7 +2518,7 @@ let giftBuilderDraftId=null;
 let giftBuilderChatMessages=[];
 try{window.pendingGiftBundleId=localStorage.getItem('gift-pending-bundle-id')||null;window.pendingGiftBundleExtraStars=Math.max(0,Number(localStorage.getItem('gift-pending-bundle-extras')||0));window.pendingGiftBundlePriority=localStorage.getItem('gift-pending-bundle-priority')==='1';}catch{window.pendingGiftBundleId=null;window.pendingGiftBundleExtraStars=0;window.pendingGiftBundlePriority=false;}
 
-const allViews = ['menuView','adminPanelView','catalogView','giftBuilderView','cartView','ordersView','customWizardView','vipView','vipPlansView','supportView','balanceView','profileView','dealsView','aboutView','groupInviteView','privacyPolicyView','leaderboardView'];
+const allViews = ['menuView','reviewsView','adminPanelView','catalogView','giftBuilderView','cartView','ordersView','customWizardView','vipView','vipPlansView','supportView','balanceView','profileView','dealsView','aboutView','groupInviteView','privacyPolicyView','leaderboardView'];
 
 // Навигация подключается сразу после объявления экранов, до любых загрузок инициализации.
 document.addEventListener('click', event => {
@@ -2825,6 +2907,8 @@ function showView(id) {
   initAdminCategories(); loadAdminReputation(); loadAdminDashboard(); loadAdminUsers(); loadAdminGiftUsers(); loadAdminOrders(); loadAdminProducts(); loadAdminPacks(); loadAdminSupport(); loadAdminSystemControls(); loadAdminTechnicalCenter(); loadAdminServerDiagnostics(); loadAdminAnnouncements(); loadAdminCampaigns(); loadAiBotAdmin(); loadAiOrders(); loadAiReports(); }
  if (id === 'catalogView') loadSurprisePacks();
  if (id === 'menuView' || id === 'catalogView') loadAnnouncements();
+ if (id === 'menuView') { loadHomeWorks(); loadReviews(); loadHomePromos(); loadHomeLeaderboard(); loadHomeStats(); }
+ if (id === 'reviewsView') loadReviews();
 }
 
 function openBot(action) {
@@ -4180,7 +4264,73 @@ function renderAnnouncementCarousel(root,items){
  const move=delta=>{if(items[index]?.manual_swipe_enabled===0)return;index=(index+delta+items.length)%items.length;update();schedule();};
  carousel.addEventListener('pointerdown',e=>{if(items[index]?.manual_swipe_enabled===0)return;startX=e.clientX;});
  carousel.addEventListener('pointerup',e=>{if(startX===null)return;const dx=e.clientX-startX;startX=null;if(Math.abs(dx)>38)move(dx<0?1:-1);});
- carousel.addEventListener('pointercancel',()=>{startX=null;});carousel.append(track);root.append(carousel);if(items.length>1)root.append(dots);update();schedule();
+ carousel.addEventListener('pointercancel',()=>{startX=null;});carousel.append(track);if(items.length>1)carousel.append(dots);root.append(carousel);update();schedule();
+}
+function makeHomeReviewCard(review,full=false){
+ const card=document.createElement('article');card.className='home-review-card'+(full?' full':'');
+ const head=document.createElement('div');head.className='home-review-head';
+ const name=document.createElement('strong');name.className='home-review-name';name.textContent=String(review.display_name||'Клиент');
+ const date=document.createElement('time');date.className='home-review-date';const parsed=new Date(String(review.created_at||'').replace(' ','T')+'Z');date.textContent=Number.isNaN(parsed.getTime())?'':parsed.toLocaleDateString('ru-RU');
+ head.append(name,date);
+ const stars=document.createElement('div');stars.className='home-review-stars';const rating=Math.max(1,Math.min(5,Number(review.rating)||5));stars.textContent='★'.repeat(rating)+'☆'.repeat(5-rating);
+ const body=document.createElement('p');body.className='home-review-body';body.textContent=String(review.body||'');
+ card.append(head,stars,body);return card;
+}
+async function loadReviews(){
+ if(!initData)return;
+ try{
+  const data=await apiFetch('/api/reviews'),reviews=Array.isArray(data.reviews)?data.reviews:[];
+  const average=Number(data.average_rating||0),count=Number(data.total_reviews||0),ratingText=count?average.toFixed(1).replace('.',','):'—';
+  const avg=document.getElementById('homeReviewsAverage');if(avg)avg.textContent=ratingText;
+  const stars=document.getElementById('homeReviewsStars');if(stars){const rounded=count?Math.round(average):0;stars.textContent='★'.repeat(rounded)+'☆'.repeat(5-rounded);}
+  const countNode=document.getElementById('homeReviewsCount');if(countNode)countNode.textContent=count+' '+(count===1?'отзыв':count>1&&count<5?'отзыва':'отзывов');
+  const summary=document.getElementById('reviewsPageSummary');if(summary)summary.textContent=count+' '+(count===1?'отзыв':count>1&&count<5?'отзыва':'отзывов')+' · средняя оценка '+ratingText;
+  const home=document.getElementById('homeReviewsTrack');if(home){home.replaceChildren();if(!reviews.length){const empty=document.createElement('p');empty.className='muted';empty.textContent='Пока нет отзывов. Вы можете оставить первый!';home.append(empty);}else reviews.slice(0,8).forEach(item=>home.append(makeHomeReviewCard(item))); }
+  const page=document.getElementById('reviewsPageList');if(page){page.replaceChildren();if(!reviews.length){const empty=document.createElement('p');empty.className='muted';empty.textContent='Пока нет опубликованных отзывов.';page.append(empty);}else reviews.forEach(item=>page.append(makeHomeReviewCard(item,true)));}
+  const status=document.getElementById('reviewsPageStatus');if(status)status.textContent=count?'Всего отзывов: '+count:'Станьте первым, кто поделится впечатлением.';
+ }catch(error){const status=document.getElementById('reviewsPageStatus');if(status)status.textContent=error.message||'Не удалось загрузить отзывы.';const home=document.getElementById('homeReviewsTrack');if(home)home.textContent='Отзывы временно недоступны.';}
+}
+function toggleReviewForm(){const panel=document.getElementById('reviewFormPanel');if(panel)panel.classList.toggle('hidden');}
+async function submitReview(){
+ const button=document.getElementById('submitReviewButton'),rating=Number(document.getElementById('reviewRating')?.value||5),field=document.getElementById('reviewText'),status=document.getElementById('reviewFormStatus'),body=String(field?.value||'').trim();
+ if(body.length<5){if(status)status.textContent='Напишите немного подробнее — минимум 5 символов.';return;}
+ if(!Number.isInteger(rating)||rating<1||rating>5){if(status)status.textContent='Выберите оценку от 1 до 5.';return;}
+ if(button){button.disabled=true;button.textContent='Публикуем…';}
+ try{await apiFetch('/api/reviews',{method:'POST',body:JSON.stringify({rating,body})});if(field)field.value='';const panel=document.getElementById('reviewFormPanel');panel?.classList.add('hidden');toast('Спасибо за ваш отзыв! 💛');await loadReviews();}
+ catch(error){if(status)status.textContent=error.message||'Не удалось отправить отзыв.';}
+ finally{if(button){button.disabled=false;button.textContent='Опубликовать отзыв';}}
+}
+async function loadHomeWorks(){
+ const root=document.getElementById('homeWorksTrack');if(!root||!initData)return;
+ root.replaceChildren();const loading=document.createElement('p');loading.className='muted';loading.textContent='Загружаем новые работы…';root.append(loading);
+ try{
+  const data=await apiFetch('/api/products'),cutoff=Date.now()-25*24*60*60*1000;
+  const rows=(Array.isArray(data.products)?data.products:[]).filter(item=>{const time=new Date(String(item.created_at||'').replace(' ','T')+'Z').getTime();return Number.isFinite(time)&&time>=cutoff;}).sort((a,b)=>new Date(String(b.created_at).replace(' ','T')+'Z')-new Date(String(a.created_at).replace(' ','T')+'Z'));
+  root.replaceChildren();if(!rows.length){const empty=document.createElement('p');empty.className='muted';empty.textContent='За последние 25 дней новых работ пока нет. Загляните в каталог — там уже ждут другие работы.';root.append(empty);return;}
+  const addCard=item=>{const button=document.createElement('button');button.type='button';button.className='home-work-card';button.addEventListener('click',()=>openProductDetail(item));if(item.image_url&&/^https:\/\//i.test(item.image_url)){const img=document.createElement('img');img.src=item.image_url;img.alt=String(item.title||'Работа');img.loading='lazy';button.append(img);}else{const emoji=document.createElement('span');emoji.className='home-work-emoji';emoji.textContent=item.emoji||'🎁';button.append(emoji);}const title=document.createElement('span');title.className='home-work-title';title.textContent=String(item.title||'Новая работа');button.append(title);root.append(button);};
+  rows.forEach(addCard);if(rows.length>1)rows.forEach(addCard);else root.firstElementChild?.classList.add('single');
+  const viewport=document.getElementById('homeWorksViewport');if(viewport)viewport.classList.toggle('single-work',rows.length===1);
+ }catch(error){root.textContent=error.message||'Не удалось загрузить новые работы.';}
+}
+async function loadHomePromos(){
+ const status=document.getElementById('homePromosStatus'),root=document.getElementById('homePublicPromosList');if(!status||!root||!initData)return;
+ status.textContent='Загружаем промокоды…';root.replaceChildren();
+ try{const data=await apiFetch('/api/public/promos'),rows=Array.isArray(data.promos)?data.promos:[];if(!rows.length){status.textContent='Сейчас нет действующих публичных промокодов.';return;}status.textContent='Действующие предложения: '+rows.length;rows.slice(0,6).forEach(p=>{const card=document.createElement('div');card.className='admin-user-row';const info=document.createElement('div');const title=document.createElement('strong');title.textContent=String(p.code||'Промокод')+' · скидка '+Number(p.discount_percent||0)+'%';const detail=document.createElement('small');const ids=Array.isArray(p.product_ids)?p.product_ids:JSON.parse(p.product_ids||'[]');const cats=Array.isArray(p.category_ids)?p.category_ids:JSON.parse(p.category_ids||'[]');detail.textContent=ids.length||cats.length?'Для выбранных товаров или категорий':'Для всего каталога';info.append(title,detail);card.append(info);root.append(card);});}
+ catch(error){status.textContent='Не удалось загрузить промокоды.';}
+}
+async function loadHomeLeaderboard(){
+ const status=document.getElementById('homeLeaderboardStatus'),root=document.getElementById('homeLeaderboardList');if(!status||!root||!initData)return;
+ status.textContent='Загружаем таблицу лидеров…';root.replaceChildren();
+ try{const data=await apiFetch('/api/leaderboard'),rows=(data.leaderboard||[]).filter(item=>item.occupied);status.textContent=rows.length?'Рейтинг за '+data.month:'В этом месяце пока нет участников с баллами';rows.slice(0,10).forEach(item=>{const row=document.createElement('div');row.className='home-leader-row';const name=document.createElement('strong');name.textContent=item.place+'. '+String(item.name||'Участник');const points=document.createElement('span');points.textContent=Number(item.monthly_points||0).toLocaleString('ru-RU')+' баллов · '+String(item.rank||'');row.append(name,points);root.append(row);});}
+ catch(error){status.textContent=error.message||'Не удалось загрузить таблицу лидеров.';}
+}
+async function loadHomeStats(){
+ if(!initData)return;
+ try{const me=await apiFetch('/api/me'),s=me.savings||{},cashback=Number(s.cashback_stars||0),discount=Number(s.discount_stars||0),total=Number(s.total_stars??cashback+discount);
+  const set=(id,value)=>{const node=document.getElementById(id);if(node)node.textContent=Number(value).toLocaleString('ru-RU')+' ⭐';};
+  set('homeCashbackSaved',cashback);set('homeDiscountSaved',discount);set('homeTotalSaved',total);
+  const status=document.getElementById('homeVipStatus');if(status)status.textContent=me.vip?'Ваш статус: VIP активен':'Ваш статус: '+String(me.rank_label||'Обычный клиент')+' · скидка '+Number(me.rank_discount_percent||0)+'%';
+ }catch(error){const status=document.getElementById('homeVipStatus');if(status)status.textContent='Не удалось загрузить ваш статус и экономию.';}
 }
 async function loadAnnouncements(){
  if(!initData)return;
