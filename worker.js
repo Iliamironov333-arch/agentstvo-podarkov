@@ -903,7 +903,7 @@ async function handleWebhook(request, env) {
     const command = incomingMessage.text.trim().split(/\\s+/, 1)[0].split("@")[0].toLowerCase();
     if (command === "/start") {
       if (incomingMessage.from?.id) await ensureUser(env, incomingMessage.from);
-      const displayName = String(incomingMessage.from?.first_name || "друг").replace(/[\\r\\n]/g, " ").trim().slice(0, 64) || "друг";
+      const displayName = String(incomingMessage.from?.first_name || "друг").replace(/[\r\n]/g, " ").trim().slice(0, 64) || "друг";
       // Remove any legacy persistent reply keyboard still stored in the user's Telegram chat.
       await telegram(env, "sendMessage", {
         chat_id: incomingMessage.chat.id,
