@@ -1813,7 +1813,7 @@ html.motion-enabled button:active:not(:disabled){
  </section>
  <section class="home-section home-project-panel">
   <div class="sectionhead"><h2>🏢 Наш проект</h2><span>Агентство подарков</span></div>
-  <div class="home-project-about"><h3>Агентство подарков 🎁</h3><p>Авторские поделки, рисунки на бумаге, открытки и индивидуальные заказы. Можно выбрать готовую работу или описать собственную идею.</p>
+  <div class="home-project-about"><h3>Агентство подарков 🎁</h3><p>Авторские поделки, рисунки на бумаге, открытки и индивидуальные заказы. Можно выбрать готовую работу или описать собственную идею.</p><div class="lineitem"><span>Сезонная скидка</span><b>10%</b></div>
    <div class="home-project-links">
     <button class="secondary" type="button" onclick="showView('privacyPolicyView')">🔐 Политика конфиденциальности</button>
     <button class="secondary" type="button" onclick="showView('groupInviteView')">👥 Наша группа</button>
@@ -4324,7 +4324,7 @@ async function loadHomeWorks(){
 async function loadHomePromos(){
  const status=document.getElementById('homePromosStatus'),root=document.getElementById('homePublicPromosList');if(!status||!root||!initData)return;
  status.textContent='Загружаем промокоды…';root.replaceChildren();
- try{const data=await apiFetch('/api/public/promos'),rows=Array.isArray(data.promos)?data.promos:[];if(!rows.length){status.textContent='Сейчас нет действующих публичных промокодов.';return;}status.textContent='Действующие предложения: '+rows.length;rows.slice(0,6).forEach(p=>{const card=document.createElement('div');card.className='admin-user-row';const info=document.createElement('div');const title=document.createElement('strong');title.textContent=String(p.code||'Промокод')+' · скидка '+Number(p.discount_percent||0)+'%';const detail=document.createElement('small');const ids=Array.isArray(p.product_ids)?p.product_ids:JSON.parse(p.product_ids||'[]');const cats=Array.isArray(p.category_ids)?p.category_ids:JSON.parse(p.category_ids||'[]');detail.textContent=ids.length||cats.length?'Для выбранных товаров или категорий':'Для всего каталога';info.append(title,detail);card.append(info);root.append(card);});}
+ try{const data=await apiFetch('/api/public/promos'),rows=Array.isArray(data.promos)?data.promos:[];if(!rows.length){status.textContent='Сейчас нет действующих публичных промокодов.';return;}status.textContent='Действующие предложения: '+rows.length;rows.forEach(p=>{const card=document.createElement('div');card.className='admin-user-row';const info=document.createElement('div');const title=document.createElement('strong');title.textContent=String(p.code||'Промокод')+' · скидка '+Number(p.discount_percent||0)+'%';const detail=document.createElement('small');const ids=Array.isArray(p.product_ids)?p.product_ids:JSON.parse(p.product_ids||'[]');const cats=Array.isArray(p.category_ids)?p.category_ids:JSON.parse(p.category_ids||'[]');detail.textContent=ids.length||cats.length?'Для выбранных товаров или категорий':'Для всего каталога';info.append(title,detail);card.append(info);root.append(card);});}
  catch(error){status.textContent='Не удалось загрузить промокоды.';}
 }
 async function loadHomeLeaderboard(){
