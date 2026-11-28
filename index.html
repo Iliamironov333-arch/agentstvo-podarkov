@@ -1762,6 +1762,7 @@ html.motion-enabled button:active:not(:disabled){
 .announcement-carousel-dots{position:absolute;z-index:3;right:13px;bottom:8px;display:flex;justify-content:flex-end;gap:5px;padding:0}
 .home-works-viewport.single-work .home-works-track{animation:none;width:100%}
 .home-works-viewport.single-work .home-work-card{max-width:100%}
+.home-works-track.empty{animation:none;width:100%}
 </style>
 </head>
 <body>
@@ -4311,11 +4312,12 @@ async function submitReview(){
 }
 async function loadHomeWorks(){
  const root=document.getElementById('homeWorksTrack');if(!root||!initData)return;
- root.replaceChildren();const loading=document.createElement('p');loading.className='muted';loading.textContent='Загружаем новые работы…';root.append(loading);
+ root.replaceChildren();root.classList.add('empty');const loading=document.createElement('p');loading.className='muted';loading.textContent='Загружаем новые работы…';root.append(loading);
  try{
   const data=await apiFetch('/api/products'),cutoff=Date.now()-25*24*60*60*1000;
   const rows=(Array.isArray(data.products)?data.products:[]).filter(item=>{const time=new Date(String(item.created_at||'').replace(' ','T')+'Z').getTime();return Number.isFinite(time)&&time>=cutoff;}).sort((a,b)=>new Date(String(b.created_at).replace(' ','T')+'Z')-new Date(String(a.created_at).replace(' ','T')+'Z'));
   root.replaceChildren();if(!rows.length){const empty=document.createElement('p');empty.className='muted';empty.textContent='За последние 25 дней новых работ пока нет. Загляните в каталог — там уже ждут другие работы.';root.append(empty);return;}
+  root.classList.remove('empty');
   const addCard=item=>{const button=document.createElement('button');button.type='button';button.className='home-work-card';button.addEventListener('click',()=>openProductDetail(item));if(item.image_url&&/^https:\/\//i.test(item.image_url)){const img=document.createElement('img');img.src=item.image_url;img.alt=String(item.title||'Работа');img.loading='lazy';button.append(img);}else{const emoji=document.createElement('span');emoji.className='home-work-emoji';emoji.textContent=item.emoji||'🎁';button.append(emoji);}const title=document.createElement('span');title.className='home-work-title';title.textContent=String(item.title||'Новая работа');button.append(title);root.append(button);};
   rows.forEach(addCard);if(rows.length>1)rows.forEach(addCard);else root.firstElementChild?.classList.add('single');
   const viewport=document.getElementById('homeWorksViewport');if(viewport)viewport.classList.toggle('single-work',rows.length===1);
