@@ -1189,7 +1189,7 @@ html body > div.bottom button{
 .home-work-title{display:block;padding:10px;font-size:12px;font-weight:700;line-height:1.35;white-space:normal;min-height:48px}
 .home-rating-panel{display:flex;align-items:center;gap:14px;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--panel);margin-bottom:12px}
 .home-rating-panel>div:first-child{display:grid;gap:2px;min-width:78px;text-align:center}.home-rating-panel strong{font-size:30px;line-height:1.1}.home-rating-stars{color:#dba642;letter-spacing:1px;font-size:13px}.home-rating-panel>div:last-child{display:grid;gap:4px}.home-rating-panel small{font-size:11px;color:var(--muted)}
-.home-reviews-track{display:flex;gap:10px;overflow:hidden;padding:2px 0 8px}
+.home-reviews-track{display:flex;gap:10px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;padding:2px 0 8px;scrollbar-width:none}.home-reviews-track::-webkit-scrollbar{display:none}.home-review-card{scroll-snap-align:start}
 .home-review-card{box-sizing:border-box;flex:0 0 min(82vw,310px);border:1px solid var(--line);border-radius:15px;background:var(--panel);padding:13px;min-width:0}
 .home-review-card.full{width:100%;flex:auto;margin-bottom:10px}
 .home-review-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px}.home-review-name{font-weight:750;font-size:13px;overflow-wrap:anywhere}.home-review-date{font-size:10px;color:var(--muted);white-space:nowrap}.home-review-stars{color:#dba642;font-size:13px;letter-spacing:1px;margin-bottom:7px}.home-review-body{font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text)}
@@ -1753,6 +1753,15 @@ html.motion-enabled button:active:not(:disabled){
  .agent-thinking-dots i{animation:none;opacity:.8}
 }
 
+
+/* Final layout overrides: keep every announcement slide inside one viewport. */
+.announcement-stack{display:block;margin:10px 0 0}
+.announcement-carousel{position:relative;min-height:188px;overflow:hidden}
+.announcement-track{display:flex;width:100%;min-height:188px;align-items:stretch}
+.announcement-slide{box-sizing:border-box;flex:0 0 100%;min-width:0;min-height:188px;padding:18px 17px 30px}
+.announcement-carousel-dots{position:absolute;z-index:3;right:13px;bottom:8px;display:flex;justify-content:flex-end;gap:5px;padding:0}
+.home-works-viewport.single-work .home-works-track{animation:none;width:100%}
+.home-works-viewport.single-work .home-work-card{max-width:100%}
 </style>
 </head>
 <body>
