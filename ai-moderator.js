@@ -1235,8 +1235,19 @@ async function handleAiAdminRoute(path,method,request,env,telegramId,rootOwner,p
     const hasActiveRules=!!(settings.profanity||settings.spam||settings.advertising||settings.suspicious_links||settings.repeated_messages||settings.media_checks);
     let inspected={decision:"ok",reason:"Включённых категорий для проверки нет.",confidence:1};
     if(hasActiveRules){
-      try{inspected=await aiInspectText(env,text,settings);}
-      catch(error){
+      try{
+        try{
+          inspected=await aiInspectText(env,text,settings);
+        }catch(firstError){
+          const firstStatus=Number(firstError.status)||0;
+          const firstCode=String(firstError.code||"");
+          // Повторяем только временные серверные сбои провайдера.
+          // Лимиты (429), ошибки запроса и ошибки формата ответа не повторяем.
+          if(firstStatus<500 || firstStatus>599 || firstCode==="workers_ai_limit") throw firstError;
+          await new Promise(resolve=>setTimeout(resolve,500));
+          inspected=await aiInspectText(env,text,settings);
+        }
+      }catch(error){
         const upstreamStatus=Number(error.status)||0;
         const providerCode=String(error.code||"");
         let message="Не удалось выполнить ИИ-проверку. Попробуйте позже.";
