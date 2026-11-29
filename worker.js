@@ -1484,7 +1484,7 @@ export default {
           : await env.DB.prepare("DELETE FROM customer_reviews WHERE id=? AND telegram_id=?").bind(reviewId,telegramId).run();
         if(!Number(result.meta?.changes||0))return json({error:"Отзыв не найден или у вас нет права на его удаление."},404,origin);
         if(reviewBeforeDelete){
-          await notifyOwner(env,"🗑️ ОТЗЫВ УДАЛЁН В АГЕНТСТВЕ ПОДАРКОВ\\nID отзыва: "+reviewBeforeDelete.id+"\\nАвтор: "+String(reviewBeforeDelete.display_name||"Клиент")+"\\nОценка: "+Number(reviewBeforeDelete.rating||0)+"/5 ⭐\\nТекст отзыва:\\n"+String(reviewBeforeDelete.body||"").slice(0,1000));
+          await notifyOwner(env,"🗑️ ОТЗЫВ УДАЛЁН В АГЕНТСТВЕ ПОДАРКОВ\nID отзыва: "+reviewBeforeDelete.id+"\nАвтор: "+String(reviewBeforeDelete.display_name||"Клиент")+"\nОценка: "+Number(reviewBeforeDelete.rating||0)+"/5 ⭐\nТекст отзыва:\n"+String(reviewBeforeDelete.body||"").slice(0,1000));
         }
         return json({ok:true,deleted:true},200,origin);
       }
@@ -1500,7 +1500,7 @@ export default {
         const saved=await env.DB.prepare("INSERT INTO customer_reviews (telegram_id,display_name,rating,body) VALUES (?,?,?,?)").bind(telegramId,displayName,rating,reviewText).run();
         const review=await env.DB.prepare("SELECT id,display_name,rating,body,created_at FROM customer_reviews WHERE id=?").bind(Number(saved.meta?.last_row_id||0)).first();
         if(review){
-          await notifyOwner(env,"⭐ НОВЫЙ ОТЗЫВ В АГЕНТСТВЕ ПОДАРКОВ\\nID отзыва: "+review.id+"\\nАвтор: "+String(review.display_name||"Клиент")+"\\nОценка: "+Number(review.rating||0)+"/5 ⭐\\nТекст отзыва:\\n"+String(review.body||"").slice(0,1000));
+          await notifyOwner(env,"⭐ НОВЫЙ ОТЗЫВ В АГЕНТСТВЕ ПОДАРКОВ\nID отзыва: "+review.id+"\nАвтор: "+String(review.display_name||"Клиент")+"\nОценка: "+Number(review.rating||0)+"/5 ⭐\nТекст отзыва:\n"+String(review.body||"").slice(0,1000));
         }
         return json({ok:true,review},201,origin);
       }
