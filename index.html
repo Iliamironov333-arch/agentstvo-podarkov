@@ -4565,7 +4565,7 @@ async function submitReview(){
  if(body.length<5){if(status)status.textContent='Напишите немного подробнее — минимум 5 символов.';return;}
  if(!Number.isInteger(rating)||rating<1||rating>5){if(status)status.textContent='Выберите оценку от 1 до 5.';return;}
  if(button){button.disabled=true;button.textContent='Публикуем…';}
- try{await apiFetch('/api/reviews',{method:'POST',body:JSON.stringify({rating,body})});if(field)field.value='';const panel=document.getElementById('reviewFormPanel');panel?.classList.add('hidden');toast('Спасибо за ваш отзыв! 💛');await loadReviews();}
+ try{await apiFetch('/api/reviews',{method:'POST',body:JSON.stringify({rating,body})});if(field)field.value='';const panel=document.getElementById('reviewFormPanel');panel?.classList.add('hidden');showReviewSubmitAnimation(rating,body);await loadReviews();}
  catch(error){if(status)status.textContent=error.message||'Не удалось отправить отзыв.';}
  finally{if(button){button.disabled=false;button.textContent='Опубликовать отзыв';}}
 }
@@ -5340,6 +5340,30 @@ function showCartAddAnimation(product){
  copy.append(title,subtitle);card.append(copy);
  sceneBox.append(icon,card);overlay.append(waves,sceneBox);document.body.append(overlay);
  window.setTimeout(()=>{if(overlay.isConnected)overlay.remove();},1750);
+}
+function showReviewSubmitAnimation(rating,reviewText){
+ document.querySelectorAll('.cart-add-splash').forEach(node=>node.remove());
+ const season=getActiveSeasonForEffects();
+ const scenes={
+  autumn:{icon:'🍂',wave:'🍁',title:'Осенняя коллекция',bg:'linear-gradient(180deg,#fff0d8 0%,#d99a4c 58%,#8b4e22 100%)',color:'#704018',headline:'Спасибо за ваш отзыв!'},
+  winter:{icon:'🎄',wave:'❄️',title:'Новогоднее настроение',bg:'linear-gradient(180deg,#e5f7ff 0%,#75b9df 58%,#245b88 100%)',color:'#16496d',headline:'Ваш отзыв — частичка зимнего волшебства!'},
+  spring:{icon:'🌷',wave:'🌸',title:'Весеннее настроение',bg:'linear-gradient(180deg,#fff7d9 0%,#bde7bb 58%,#6eae79 100%)',color:'#315d39',headline:'Спасибо за тёплые слова!'},
+  summer:{icon:'🌊',wave:'☀️',title:'Летнее настроение',bg:'linear-gradient(180deg,#b9edff 0%,#65c8ed 48%,#168bbd 100%)',color:'#075273',headline:'Спасибо за ваш отзыв!'}
+ };
+ const scene=scenes[season]||scenes.autumn;
+ const overlay=document.createElement('div');overlay.className='cart-add-splash';overlay.dataset.season=season;overlay.setAttribute('aria-hidden','true');overlay.style.background=scene.bg;
+ const waves=document.createElement('div');waves.className='cart-add-splash-waves';waves.textContent=scene.wave+'   '+scene.wave+'   '+scene.wave;
+ const sceneBox=document.createElement('div');sceneBox.className='cart-add-scene';sceneBox.style.color=scene.color;
+ const icon=document.createElement('div');icon.className='cart-add-ring';icon.textContent=scene.icon;
+ const card=document.createElement('div');card.className='cart-add-confirm-card';
+ const copy=document.createElement('div');copy.className='cart-add-copy';
+ const title=document.createElement('strong');title.textContent=scene.headline;
+ const stars=document.createElement('span');stars.textContent='Ваша оценка: '+'★'.repeat(Math.max(1,Math.min(5,Number(rating)||1)))+'☆'.repeat(5-Math.max(1,Math.min(5,Number(rating)||1)));
+ const excerpt=document.createElement('span');excerpt.textContent=String(reviewText||'').trim().slice(0,100)+(String(reviewText||'').trim().length>100?'…':'');
+ const subtitle=document.createElement('span');subtitle.textContent=scene.title+' · Отзыв опубликован';
+ copy.append(title,stars,excerpt,subtitle);card.append(copy);
+ sceneBox.append(icon,card);overlay.append(waves,sceneBox);document.body.append(overlay);
+ window.setTimeout(()=>{if(overlay.isConnected)overlay.remove();},2100);
 }
 function showSeasonalSuccessReveal({icon='✨',title='Операция успешно завершена!',note='Изменения сохранены.',detail='Спасибо, что выбираете Агентство подарков.'}={}){
  document.querySelectorAll('.pack-reveal-overlay').forEach(node=>node.remove());
