@@ -1754,6 +1754,13 @@ html.motion-enabled button:active:not(:disabled){
 }
 
 
+/* Agent first-chat prompts: three compact comic-style conversation starters. */
+.agent-starter-prompts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:10px 0 4px}
+.agent-starter-card{position:relative;display:flex;align-items:center;gap:9px;min-width:0;min-height:74px;padding:12px;border:1px solid var(--line);border-radius:16px 16px 16px 5px;background:linear-gradient(145deg,var(--panel),var(--panel2));color:var(--text);font:inherit;font-size:13px;font-weight:650;line-height:1.35;text-align:left;white-space:normal;box-shadow:0 3px 12px #0000000b;cursor:pointer;transition:transform .18s ease,border-color .18s ease}
+.agent-starter-card:after{content:"";position:absolute;left:9px;bottom:-6px;width:10px;height:10px;background:var(--panel2);border-left:1px solid var(--line);border-bottom:1px solid var(--line);transform:skewY(-35deg) rotate(-8deg)}
+.agent-starter-card:active{transform:scale(.98)}
+.agent-starter-icon{display:grid;place-items:center;flex:0 0 30px;width:30px;height:30px;border-radius:10px;background:var(--panel2);font-size:17px}
+@media(max-width:560px){.agent-starter-prompts{grid-template-columns:1fr}.agent-starter-card{min-height:58px}}
 /* Final layout overrides: keep every announcement slide inside one viewport. */
 .announcement-stack{display:block;margin:10px 0 0}
 .announcement-carousel{position:relative;min-height:188px;overflow:hidden}
@@ -1930,9 +1937,9 @@ body.season-summer .secondary{background:#fff0df!important;color:#89532f!importa
   <div id="homeReviewsTrack" class="home-reviews-track"><p class="muted">Загружаем отзывы…</p></div>
   <button class="secondary home-wide-button" type="button" onclick="showView('reviewsView')">Все отзывы и добавить свой →</button>
  </section>
- <section class="home-section home-create-panel">
-  <div><small>ВАША ИДЕЯ — НАША РАБОТА</small><h2>🎨 Создать своё</h2><p>Расскажите, что хотите создать: открытку, рисунок, поделку или индивидуальный подарок.</p></div>
-  <button class="primary" type="button" onclick="openCustomWizard()">Создать свою работу →</button>
+ <section class="home-section home-create-panel home-ai-order-panel">
+  <div><small>ИНДИВИДУАЛЬНЫЙ ЗАКАЗ · ИИ-ПОМОЩНИК</small><h2>🤖 ИИ-заказ</h2><p><strong id="homeAiOrderAssistantLabel">Agent</strong> поможет заказать работу по вашему описанию. При активной VIP-подписке автоматически включится Agent Pro.</p></div>
+  <button class="primary" type="button" onclick="showView('supportView')">Перейти к Agent →</button>
  </section>
  <section class="home-section home-vip-panel">
   <div class="home-vip-heading"><div><small>БОЛЬШЕ ВОЗМОЖНОСТЕЙ</small><h2>👑 VIP Агентства</h2><p>Особые условия обслуживания и дополнительные преимущества.</p></div><span class="home-vip-crown">✦</span></div>
@@ -1955,6 +1962,10 @@ body.season-summer .secondary{background:#fff0df!important;color:#89532f!importa
    </div>
   </div>
   <div class="home-project-promos"><div class="sectionhead"><h3>🏷️ Промокоды и акции</h3><span>Действующие предложения</span></div><p id="homePromosStatus" class="muted">Загружаем промокоды…</p><div id="homePublicPromosList"></div></div>
+ </section>
+ <section class="home-section home-create-panel">
+  <div><small>ВАША ИДЕЯ — НАША РАБОТА</small><h2>🎨 Создать своё</h2><p>Расскажите, что хотите создать: открытку, рисунок, поделку или индивидуальный подарок.</p></div>
+  <button class="primary" type="button" onclick="openCustomWizard()">Создать свою работу →</button>
  </section>
  <section class="home-section home-leaderboard-panel">
   <div class="sectionhead"><h2>🏆 Активные клиенты</h2><span>Таблица лидеров месяца</span></div>
@@ -5750,8 +5761,16 @@ function renderSupportMessages(messages, actions = []) {
  root.replaceChildren();
  if (!messages.length) {
   const empty = document.createElement('p'); empty.className = 'muted';
-  empty.textContent = 'Привет! Я Agent Агентства подарков. Чем могу помочь?';
+  empty.textContent = 'Привет! Я Agent Агентства подарков. Выберите, с чего начнём:';
   root.appendChild(empty);
+  const starters=document.createElement('div');starters.className='agent-starter-prompts';
+  [['💡','Что ты умеешь?'],['🎨','Хочу заказать работу по описанию'],['🎟️','Активируй мой сертификат']].forEach(([icon,message])=>{
+   const button=document.createElement('button');button.type='button';button.className='agent-starter-card';
+   const mark=document.createElement('span');mark.className='agent-starter-icon';mark.textContent=icon;
+   const label=document.createElement('span');label.textContent=message;
+   button.append(mark,label);button.addEventListener('click',()=>sendAgentStarter(message));starters.append(button);
+  });
+  root.append(starters);
  } else {
   for (const item of messages) {
    const bubble = document.createElement('div');
@@ -5923,6 +5942,13 @@ function closeCraftInAssistant(){
  const newOrder=document.getElementById('supportNewCraftOrderButton');if(newOrder)newOrder.classList.add('hidden');
  loadSupportHistory(activeSupportConversationId);
 }
+function sendAgentStarter(message){
+ const input=document.getElementById('supportMessage');
+ if(!input||!message)return;
+ input.value=message;
+ sendSupport();
+}
+
 async function sendSupport() {
  const input = document.getElementById('supportMessage');
  const result = document.getElementById('supportResult');
@@ -5952,7 +5978,7 @@ async function sendSupport() {
  } finally { button.disabled = false; }
 }
 
-function setVipUi(v,verified=true){vipActive=!!v;vipStatusVerified=!!verified;const s=document.getElementById('vipStatus');if(s)s.textContent=v?'VIP-подписка активна. Расширенный режим ИИ помощника включается автоматически.':'Активной VIP-подписки пока нет. ИИ помощник работает в стандартном режиме.';updateDeliveryMethodUI();}
+function setVipUi(v,verified=true){vipActive=!!v;vipStatusVerified=!!verified;const s=document.getElementById('vipStatus');if(s)s.textContent=v?'VIP-подписка активна. Расширенный режим ИИ помощника включается автоматически.':'Активной VIP-подписки пока нет. ИИ помощник работает в стандартном режиме.';const homeAgent=document.getElementById('homeAiOrderAssistantLabel');if(homeAgent)homeAgent.textContent=vipActive?'Agent Pro':'Agent';updateDeliveryMethodUI();}
 let craftMessages=[];
 let craftQuestionCount=0;
 let craftConversationReady=false;
