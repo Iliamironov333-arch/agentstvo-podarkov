@@ -1783,6 +1783,47 @@ body.light-theme .add,body.light-theme .home-vip-panel .primary{background:var(-
 .home-reviews-track .home-review-card{flex:0 0 calc(100% - 10px);width:calc(100% - 10px);max-width:none}
 .home-reviews-track .home-review-card:not(:first-child){scroll-snap-align:start}
 
+ 
+/* Corrective polish: seasonal button colors, restored owner shortcut, controllable work ticker and full-width reviews. */
+body.season-autumn .primary,
+body.season-autumn .add:not(.added),
+body.season-autumn .home-vip-panel .primary{
+ background:linear-gradient(120deg,#d99a4e,#bd7430)!important;color:#fffaf2!important;border:1px solid #b87535!important;
+}
+body.season-winter .primary,
+body.season-winter .add:not(.added),
+body.season-winter .home-vip-panel .primary{
+ background:linear-gradient(120deg,#d9efff,#91c8e9)!important;color:#174d72!important;border:1px solid #91c9e8!important;
+}
+body.season-spring .primary,
+body.season-spring .add:not(.added),
+body.season-spring .home-vip-panel .primary{
+ background:linear-gradient(120deg,#d9efd9,#8fc79a)!important;color:#245a36!important;border:1px solid #a6cda7!important;
+}
+body.season-summer .primary,
+body.season-summer .add:not(.added),
+body.season-summer .home-vip-panel .primary{
+ background:linear-gradient(120deg,#ffe0b5,#f0a36f)!important;color:#713d20!important;border:1px solid #e8ad7b!important;
+}
+body.season-autumn .secondary{background:#f4eadb!important;color:#76502c!important;border-color:#dfc49e!important}
+body.season-winter .secondary{background:#e5f3ff!important;color:#286b98!important;border-color:#bfdeef!important}
+body.season-spring .secondary{background:#eaf4e8!important;color:#386b3f!important;border-color:#c5ddc1!important}
+body.season-summer .secondary{background:#fff0df!important;color:#89532f!important;border-color:#f0c9a5!important}
+.owner-admin-pill{display:inline-flex!important;grid-column:1/-1;justify-self:center;align-items:center;justify-content:center;min-width:190px;min-height:44px;margin:18px auto 10px;padding:0 28px;border-radius:999px!important;font-weight:800;letter-spacing:1.2px;box-shadow:0 5px 16px #0002}
+.owner-admin-pill.hidden{display:none!important}
+.home-works-controls{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 7px}
+.home-works-controls span{font-size:11px;line-height:1.35;color:var(--muted);min-width:0}
+.home-works-controls button{flex:0 0 auto;width:auto;margin:0;padding:7px 11px;font-size:12px}
+.home-works-viewport{overflow-x:auto!important;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-x;overscroll-behavior-x:contain;cursor:grab}
+.home-works-viewport::-webkit-scrollbar{display:none}
+.home-works-viewport:active{cursor:grabbing}
+.home-works-track{animation-duration:100s!important}
+.home-works-viewport.paused .home-works-track{animation-play-state:paused!important}
+.home-works-viewport.single-work{overflow-x:hidden!important}
+.home-reviews-track{padding:2px 0 8px!important;gap:0!important;scroll-padding-left:0!important}
+.home-reviews-track .home-review-card{box-sizing:border-box;flex:0 0 100%!important;width:100%!important;min-width:100%!important;max-width:100%!important;margin:0!important}
+.home-reviews-track .home-review-card:not(.full){scroll-snap-align:start}
+
 </style>
 </head>
 <body>
@@ -1817,7 +1858,7 @@ body.light-theme .add,body.light-theme .home-vip-panel .primary{background:var(-
  </div>
  <section class="home-section" id="homeWorksSection">
   <div class="sectionhead"><h2>✨ Новые работы</h2><span>За последние 25 дней</span></div>
-  <div id="homeWorksViewport" class="home-works-viewport"><div id="homeWorksTrack" class="home-works-track"><p class="muted">Загружаем новые работы…</p></div></div>
+  <div class="home-works-controls"><span>Листайте работы вручную или остановите прокрутку</span><button id="homeWorksPauseButton" class="secondary" type="button" onclick="toggleHomeWorksPause()" aria-pressed="false">Ⅱ Пауза</button></div><div id="homeWorksViewport" class="home-works-viewport"><div id="homeWorksTrack" class="home-works-track"><p class="muted">Загружаем новые работы…</p></div></div>
  </section>
  <section class="home-section">
   <div class="sectionhead"><h2>💬 Отзывы клиентов</h2><span id="homeReviewsCount">Загрузка…</span></div>
@@ -1861,7 +1902,7 @@ body.light-theme .add,body.light-theme .home-vip-panel .primary{background:var(-
   <div id="homeLeaderboardList"></div>
   <button class="secondary home-wide-button" type="button" onclick="showView('leaderboardView')">Открыть всю таблицу лидеров →</button>
  </section>
-
+ <button id="ownerAdminCard" class="owner-admin-pill hidden" type="button" onclick="showView('adminPanelView')" aria-label="Открыть панель владельца"><span>ПАНЕЛЬ ВЛАДЕЛЬЦА</span></button>
 </section>
 <section id="reviewsView" class="hidden">
  <div class="sectionhead"><h2>💬 Отзывы клиентов</h2><span id="reviewsPageSummary">Все отзывы</span></div>
@@ -4330,6 +4371,13 @@ async function submitReview(){
  try{await apiFetch('/api/reviews',{method:'POST',body:JSON.stringify({rating,body})});if(field)field.value='';const panel=document.getElementById('reviewFormPanel');panel?.classList.add('hidden');toast('Спасибо за ваш отзыв! 💛');await loadReviews();}
  catch(error){if(status)status.textContent=error.message||'Не удалось отправить отзыв.';}
  finally{if(button){button.disabled=false;button.textContent='Опубликовать отзыв';}}
+}
+function toggleHomeWorksPause(){
+ const viewport=document.getElementById('homeWorksViewport'),button=document.getElementById('homeWorksPauseButton');
+ if(!viewport||!button)return;
+ const paused=viewport.classList.toggle('paused');
+ button.textContent=paused?'▶ Продолжить':'Ⅱ Пауза';
+ button.setAttribute('aria-pressed',String(paused));
 }
 async function loadHomeWorks(){
  const root=document.getElementById('homeWorksTrack');if(!root||!initData)return;
