@@ -1824,6 +1824,67 @@ body.season-summer .secondary{background:#fff0df!important;color:#89532f!importa
 .home-reviews-track .home-review-card{box-sizing:border-box;flex:0 0 100%!important;width:100%!important;min-width:100%!important;max-width:100%!important;margin:0!important}
 .home-reviews-track .home-review-card:not(.full){scroll-snap-align:start}
 
+
+
+/* Точечная правка: сезонные цвета только для виджетов главного меню
+   и положения кнопки владельца. Остальные экраны и компоненты не затрагиваются. */
+#menuView .home-announcement-widget,
+#menuView .home-create-panel,
+#menuView .home-vip-panel{
+  background:var(--panel)!important;
+  color:var(--text)!important;
+  border:1px solid var(--line)!important;
+}
+#menuView .home-brand-copy,
+#menuView .home-brand-copy h2,
+#menuView .home-create-panel h2,
+#menuView .home-vip-heading h2{
+  color:var(--text)!important;
+}
+#menuView .home-brand-copy p,
+#menuView .home-create-panel p,
+#menuView .home-vip-heading p,
+#menuView .home-vip-status,
+#menuView .home-savings-row,
+#menuView .home-savings-total{
+  color:var(--muted)!important;
+}
+#menuView .home-brand-copy small,
+#menuView .home-create-panel small,
+#menuView .home-vip-heading small,
+#menuView .home-vip-crown,
+#menuView .home-savings-total strong{
+  color:var(--gold2)!important;
+}
+#menuView .home-savings,
+#menuView .home-savings-total{
+  border-color:var(--line)!important;
+}
+#menuView .home-savings-row b{color:var(--text)!important}
+
+/* Кнопка владельца: отдельная центрированная овальная кнопка,
+   цвета берутся из текущей сезонной темы. */
+#ownerAdminCard{
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  width:fit-content!important;
+  min-width:190px!important;
+  max-width:100%!important;
+  min-height:44px!important;
+  margin:18px auto 10px!important;
+  padding:0 28px!important;
+  grid-column:auto!important;
+  justify-self:auto!important;
+  border:1px solid var(--gold)!important;
+  border-radius:999px!important;
+  background:var(--panel2)!important;
+  color:var(--gold2)!important;
+  box-shadow:0 5px 16px #0002!important;
+  letter-spacing:1.2px!important;
+}
+#ownerAdminCard.hidden{display:none!important}
+
 </style>
 </head>
 <body>
