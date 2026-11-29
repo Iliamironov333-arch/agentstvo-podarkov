@@ -1478,10 +1478,14 @@ export default {
         const body=await readJson(request),reviewId=Number(body.id);
         if(!Number.isSafeInteger(reviewId)||reviewId<1)return json({error:"Некорректный отзыв."},400,origin);
         const isReviewOwner=telegramId==="7822470060"||(env.ADMIN_TELEGRAM_ID&&telegramId===String(env.ADMIN_TELEGRAM_ID).trim());
+        const reviewBeforeDelete=await env.DB.prepare("SELECT id,display_name,rating,body FROM customer_reviews WHERE id=?").bind(reviewId).first();
         const result=isReviewOwner
           ? await env.DB.prepare("DELETE FROM customer_reviews WHERE id=?").bind(reviewId).run()
           : await env.DB.prepare("DELETE FROM customer_reviews WHERE id=? AND telegram_id=?").bind(reviewId,telegramId).run();
         if(!Number(result.meta?.changes||0))return json({error:"Отзыв не найден или у вас нет права на его удаление."},404,origin);
+        if(reviewBeforeDelete){
+          await notifyOwner(env,"🗑️ ОТЗЫВ УДАЛЁН В АГЕНТСТВЕ ПОДАРКОВ\\nID отзыва: "+reviewBeforeDelete.id+"\\nАвтор: "+String(reviewBeforeDelete.display_name||"Клиент")+"\\nОценка: "+Number(reviewBeforeDelete.rating||0)+"/5 ⭐\\nТекст отзыва:\\n"+String(reviewBeforeDelete.body||"").slice(0,1000));
+        }
         return json({ok:true,deleted:true},200,origin);
       }
       if (path === "/api/reviews" && method === "POST") {
@@ -1495,6 +1499,9 @@ export default {
         const displayName=String(account?.display_name||account?.first_name||(account?.username?"@"+account.username:"Клиент")).replace(/[\\r\\n]/g," ").trim().slice(0,64)||"Клиент";
         const saved=await env.DB.prepare("INSERT INTO customer_reviews (telegram_id,display_name,rating,body) VALUES (?,?,?,?)").bind(telegramId,displayName,rating,reviewText).run();
         const review=await env.DB.prepare("SELECT id,display_name,rating,body,created_at FROM customer_reviews WHERE id=?").bind(Number(saved.meta?.last_row_id||0)).first();
+        if(review){
+          await notifyOwner(env,"⭐ НОВЫЙ ОТЗЫВ В АГЕНТСТВЕ ПОДАРКОВ\\nID отзыва: "+review.id+"\\nАвтор: "+String(review.display_name||"Клиент")+"\\nОценка: "+Number(review.rating||0)+"/5 ⭐\\nТекст отзыва:\\n"+String(review.body||"").slice(0,1000));
+        }
         return json({ok:true,review},201,origin);
       }
 
