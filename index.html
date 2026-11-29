@@ -1217,6 +1217,15 @@ html body > div.bottom button{
 body.light-theme .home-vip-benefit-card{background:linear-gradient(145deg,#fff8eb,#ffefd5);border-color:#e6c185;color:#493019}
 body.light-theme .home-vip-benefit-card small{color:#79634d}
 body.light-theme .home-promo-entry{background:linear-gradient(145deg,#fff,#fff5e6);border-color:var(--line)}
+/* Зимняя тема: кнопка промокодов использует ледяную палитру, а не общий золотой акцент. */
+body.season-winter #menuView .home-promo-entry{background:linear-gradient(135deg,#eaf6ff,#d8edfb)!important;border:1px solid #b8d9ef!important;color:#245b7e!important;box-shadow:0 5px 16px #3679a018}
+body.season-winter #menuView .home-promo-entry-copy strong{color:#245b7e!important}
+body.season-winter #menuView .home-promo-entry-copy small{color:#527b98!important}
+body.season-winter #menuView .home-promo-entry-arrow{color:#367eae!important}
+body.dark-theme.season-winter #menuView .home-promo-entry{background:linear-gradient(135deg,#1d3a50,#142b3d)!important;border-color:#416b88!important;color:#e5f5ff!important;box-shadow:0 5px 18px #0003}
+body.dark-theme.season-winter #menuView .home-promo-entry-copy strong{color:#e5f5ff!important}
+body.dark-theme.season-winter #menuView .home-promo-entry-copy small{color:#a9c8dc!important}
+body.dark-theme.season-winter #menuView .home-promo-entry-arrow{color:#9ed8fa!important}
 .motion-system-reduced .home-vip-benefits-track{animation:none!important}
 @media(prefers-reduced-motion:reduce){.home-vip-benefits-track{animation:none}}
 .home-reviews-list{margin:14px 0}
@@ -1925,6 +1934,8 @@ body.season-summer .secondary{background:#fff0df!important;color:#89532f!importa
 }
 #menuView .home-vip-benefits-viewport:hover .home-vip-benefits-track,
 #menuView .home-vip-benefits-viewport:active .home-vip-benefits-track{animation-play-state:paused!important}
+/* Явный режим паузы имеет приоритет над hover/active и любыми правилами анимации меню. */
+#menuView #homeVipBenefitsViewport.paused .home-vip-benefits-track{animation-play-state:paused!important}
 #menuView .home-vip-benefit-card{
  background:var(--panel2)!important;color:var(--text)!important;border:1px solid var(--line)!important;
  box-shadow:0 3px 12px #0000000c;
