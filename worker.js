@@ -579,7 +579,9 @@ function normalizeAgentPlainText(value) {
       }
 
       tableIndex++;
+      const skipNumberColumn = /^(?:№|#)$/.test(String(tableHeaders[0] || "").trim());
       const details = cells.map((cell, index) => {
+        if (skipNumberColumn && index === 0) return "";
         const heading = String(tableHeaders[index] || "").replace(/^[№#]+\s*/, "").trim();
         return heading ? heading + ": " + cell : cell;
       }).filter(Boolean);
