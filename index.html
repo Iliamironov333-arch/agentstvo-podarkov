@@ -1201,9 +1201,9 @@ html body > div.bottom button{
 .home-leader-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid var(--line);font-size:13px}.home-leader-row:last-child{border-bottom:0}.home-leader-row strong{min-width:0;overflow-wrap:anywhere}.home-leader-row span{color:var(--muted);font-size:11px;text-align:right}
 .home-vip-panel{border:1px solid #99713d;border-radius:20px;padding:16px;background:linear-gradient(140deg,#34291d,#211b15);color:#fff}.home-vip-heading{display:flex;justify-content:space-between;gap:12px}.home-vip-heading h2{font-size:21px;margin:6px 0}.home-vip-heading p{font-size:12px;line-height:1.45;color:#e4d7c6;margin:0}.home-vip-crown{font-size:38px;color:#e9bd72}.home-vip-status{font-size:13px;color:#f1d8ac;padding:12px 0 2px}.home-vip-panel .primary{background:linear-gradient(135deg,#f3cb7c,#dca34a);color:#38240d;border:0}
 .home-savings{border-top:1px solid #766044;margin-top:15px;padding-top:10px}.home-savings .sectionhead{margin:0 0 8px}.home-savings .sectionhead h3{font-size:14px;margin:0}.home-savings .sectionhead span{color:#d8c4a8}.home-savings-row,.home-savings-total{display:flex;justify-content:space-between;gap:10px;padding:7px 0;font-size:12px;color:#e9ddcc}.home-savings-row b{color:#fff}.home-savings-total{border-top:1px solid #766044;margin-top:5px;padding-top:12px;font-weight:800}.home-savings-total strong{font-size:20px;color:#f2c978}
-.home-vip-benefits-viewport{overflow:hidden;position:relative;width:100%;margin-top:14px;padding:2px 0 8px;mask-image:linear-gradient(to right,transparent,black 4%,black 96%,transparent)}
+.home-vip-benefits-viewport{overflow-x:auto;overflow-y:hidden;position:relative;width:100%;margin-top:14px;padding:2px 0 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-x;overscroll-behavior-x:contain;mask-image:none;-webkit-mask-image:none;cursor:grab}.home-vip-benefits-viewport::-webkit-scrollbar{display:none}.home-vip-benefits-viewport:active{cursor:grabbing}
 .home-vip-benefits-track{display:flex;gap:10px;width:max-content;animation:homeWorksMarquee 44s linear infinite;will-change:transform}
-.home-vip-benefits-viewport:hover .home-vip-benefits-track,.home-vip-benefits-viewport:active .home-vip-benefits-track{animation-play-state:paused}
+.home-vip-benefits-viewport:hover .home-vip-benefits-track,.home-vip-benefits-viewport:active .home-vip-benefits-track{animation-play-state:paused}.home-vip-benefits-viewport.paused .home-vip-benefits-track{animation-play-state:paused!important}
 .home-vip-benefit-card{flex:0 0 172px;min-height:132px;display:flex;flex-direction:column;align-items:flex-start;gap:7px;padding:13px;border:1px solid #80613a;border-radius:15px;background:linear-gradient(145deg,#493821,#2b2117);color:#fff7e8}
 .home-vip-benefit-icon{font-size:25px;line-height:1.1}
 .home-vip-benefit-card strong{font-size:13px;line-height:1.25}
@@ -1944,45 +1944,6 @@ body.season-spring #menuView .home-vip-panel>.primary{background-image:linear-gr
 body.season-summer #menuView .home-vip-panel>.primary{background-image:linear-gradient(110deg,#ffe0b5,#fff2d9,#f0a36f,#ffe0b5)!important}
 @media(prefers-reduced-motion:reduce){#menuView .home-vip-benefits-track,#menuView .home-vip-panel>.primary{animation:none!important}}
 </style>
-
-<style>
-/* Главная: единый вид карусели работ и VIP, без затемнения/размытия по краям. */
-#menuView .home-vip-benefits-viewport{
-  overflow-x:auto!important;overflow-y:hidden;scrollbar-width:none;
-  -webkit-overflow-scrolling:touch;touch-action:pan-x;
-  overscroll-behavior-x:contain;cursor:grab;mask-image:none!important;
-  -webkit-mask-image:none!important;
-}
-#menuView .home-vip-benefits-viewport::-webkit-scrollbar{display:none}
-#menuView .home-vip-benefits-viewport:active{cursor:grabbing}
-#menuView .home-vip-benefits-viewport.paused .home-vip-benefits-track{
-  animation-play-state:paused!important;
-}
-#menuView .home-vip-benefits-track{
-  animation:homeWorksMarquee 44s linear infinite!important;
-  will-change:transform;
-}
-#menuView .home-vip-benefits-viewport:hover .home-vip-benefits-track{
-  animation-play-state:paused!important;
-}
-/* Овальный сине-голубой градиент — фирменный акцент главного меню. */
-#ownerAdminCard{
-  border:1px solid #8bdcff!important;border-radius:999px!important;
-  background:linear-gradient(115deg,#2867d8 0%,#36a8ef 52%,#77d7ff 100%)!important;
-  color:#fff!important;box-shadow:0 5px 16px #1675c955!important;
-  min-height:44px!important;font-weight:800!important;
-}
-#menuView .home-ai-order-panel>.primary{
-  border:1px solid #8bdcff!important;border-radius:999px!important;
-  background:linear-gradient(115deg,#2867d8 0%,#36a8ef 52%,#77d7ff 100%)!important;
-  color:#fff!important;box-shadow:0 4px 14px #1675c933!important;
-}
-/* VIP-кнопка остаётся в общей сезонной палитре primary, без отдельной перекраски. */
-#menuView .home-vip-panel>.primary{
-  animation:none!important;background-image:none!important;
-}
-</style>
-
 </head>
 <body>
 <header>
@@ -2035,7 +1996,7 @@ body.season-summer #menuView .home-vip-panel>.primary{background-image:linear-gr
   <div class="home-vip-heading"><div><small>БОЛЬШЕ ВОЗМОЖНОСТЕЙ</small><h2>👑 VIP Агентства</h2><p>Особые условия обслуживания и дополнительные преимущества.</p></div><span class="home-vip-crown">✦</span></div>
   <div id="homeVipStatus" class="home-vip-status">Проверяем ваш статус…</div>
   <button class="primary home-wide-button" type="button" onclick="showView('vipView')">Оформить VIP →</button>
-  <div class="home-works-controls home-vip-controls"><span>Листайте преимущества вручную или остановите прокрутку</span><button id="homeVipPauseButton" class="secondary" type="button" onclick="toggleHomeVipPause()" aria-pressed="false">Ⅱ Пауза</button></div>
+  <div class="home-works-controls"><span>Листайте преимущества вручную или остановите прокрутку</span><button id="homeVipPauseButton" class="secondary" type="button" onclick="toggleHomeVipPause()" aria-pressed="false">Ⅱ Пауза</button></div>
   <div class="home-vip-benefits-viewport" id="homeVipBenefitsViewport" aria-label="Преимущества VIP">
    <div class="home-vip-benefits-track">
    <div class="home-vip-benefit-card"><span class="home-vip-benefit-icon">💸</span><strong>Кэшбэк 5%</strong><small>Возвращаем баллы на внутренний баланс после оплаты заказа.</small></div>
@@ -6968,6 +6929,8 @@ async function loadAiReports(){
 
 
 
+
+
 <script>
 function toggleHomeVipPause(){
  const viewport=document.getElementById('homeVipBenefitsViewport');
@@ -6978,6 +6941,5 @@ function toggleHomeVipPause(){
  button.setAttribute('aria-pressed',String(paused));
 }
 </script>
-
 </body>
 </html>
