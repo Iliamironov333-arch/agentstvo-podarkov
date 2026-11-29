@@ -1928,6 +1928,10 @@ body.season-summer .secondary{background:#fff0df!important;color:#89532f!importa
   <div class="sectionhead"><h2>✨ Новые работы</h2><span>За последние 25 дней</span></div>
   <div class="home-works-controls"><span>Листайте работы вручную или остановите прокрутку</span><button id="homeWorksPauseButton" class="secondary" type="button" onclick="toggleHomeWorksPause()" aria-pressed="false">Ⅱ Пауза</button></div><div id="homeWorksViewport" class="home-works-viewport"><div id="homeWorksTrack" class="home-works-track"><p class="muted">Загружаем новые работы…</p></div></div>
  </section>
+ <section class="home-section home-create-panel home-ai-order-panel">
+  <div><small>ИНДИВИДУАЛЬНЫЙ ЗАКАЗ · ИИ-ПОМОЩНИК</small><h2>🤖 ИИ-заказ</h2><p><strong id="homeAiOrderAssistantLabel">Agent</strong> поможет превратить вашу идею в понятное задание, уточнить детали и оформить индивидуальный заказ.</p></div>
+  <button class="primary" type="button" onclick="showView('supportView')">Перейти к Agent →</button>
+ </section>
  <section class="home-section">
   <div class="sectionhead"><h2>💬 Отзывы клиентов</h2><span id="homeReviewsCount">Загрузка…</span></div>
   <div class="home-rating-panel">
@@ -1936,10 +1940,6 @@ body.season-summer .secondary{background:#fff0df!important;color:#89532f!importa
   </div>
   <div id="homeReviewsTrack" class="home-reviews-track"><p class="muted">Загружаем отзывы…</p></div>
   <button class="secondary home-wide-button" type="button" onclick="showView('reviewsView')">Все отзывы и добавить свой →</button>
- </section>
- <section class="home-section home-create-panel home-ai-order-panel">
-  <div><small>ИНДИВИДУАЛЬНЫЙ ЗАКАЗ · ИИ-ПОМОЩНИК</small><h2>🤖 ИИ-заказ</h2><p><strong id="homeAiOrderAssistantLabel">Agent</strong> поможет превратить вашу идею в понятное задание, уточнить детали и оформить индивидуальный заказ.</p></div>
-  <button class="primary" type="button" onclick="showView('supportView')">Перейти к Agent →</button>
  </section>
  <section class="home-section home-vip-panel">
   <div class="home-vip-heading"><div><small>БОЛЬШЕ ВОЗМОЖНОСТЕЙ</small><h2>👑 VIP Агентства</h2><p>Особые условия обслуживания и дополнительные преимущества.</p></div><span class="home-vip-crown">✦</span></div>
@@ -1953,6 +1953,11 @@ body.season-summer .secondary{background:#fff0df!important;color:#89532f!importa
   </div>
  </section>
  <section class="home-section home-project-panel">
+  <div class="sectionhead"><h2>🏷️ Промокоды и акции</h2><span>Действующие предложения</span></div>
+  <p id="homePromosStatus" class="muted">Загружаем промокоды…</p>
+  <div id="homePublicPromosList"></div>
+ </section>
+ <section class="home-section home-project-panel">
   <div class="sectionhead"><h2>🏢 Наш проект</h2><span>Агентство подарков</span></div>
   <div class="home-project-about"><h3>Агентство подарков 🎁</h3><p>Авторские поделки, рисунки на бумаге, открытки и индивидуальные заказы. Можно выбрать готовую работу или описать собственную идею.</p><div class="lineitem"><span>Сезонная скидка</span><b>10%</b></div>
    <div class="home-project-links">
@@ -1961,11 +1966,6 @@ body.season-summer .secondary{background:#fff0df!important;color:#89532f!importa
     <button class="secondary" type="button" onclick="window.open('https://t.me/Iliya_Mironov_33','_blank')">Связаться с владельцем</button>
    </div>
   </div>
-  <div class="home-project-promos"><div class="sectionhead"><h3>🏷️ Промокоды и акции</h3><span>Действующие предложения</span></div><p id="homePromosStatus" class="muted">Загружаем промокоды…</p><div id="homePublicPromosList"></div></div>
- </section>
- <section class="home-section home-create-panel">
-  <div><small>ВАША ИДЕЯ — НАША РАБОТА</small><h2>🎨 Создать своё</h2><p>Расскажите, что хотите создать: открытку, рисунок, поделку или индивидуальный подарок.</p></div>
-  <button class="primary" type="button" onclick="openCustomWizard()">Создать свою работу →</button>
  </section>
  <section class="home-section home-leaderboard-panel">
   <div class="sectionhead"><h2>🏆 Активные клиенты</h2><span>Таблица лидеров месяца</span></div>
@@ -1974,6 +1974,16 @@ body.season-summer .secondary{background:#fff0df!important;color:#89532f!importa
   <div id="homeLeaderboardList"></div>
   <button class="secondary home-wide-button" type="button" onclick="showView('leaderboardView')">Открыть всю таблицу лидеров →</button>
  </section>
+ <section class="home-section home-create-panel">
+  <div><small>АЛЬТЕРНАТИВА ИИ-ЗАКАЗУ</small><h2>🎨 Предпочитаете заполнить форму самостоятельно?</h2><p>Заполните короткую форму и расскажите, какую открытку, рисунок, поделку или подарок хотите заказать.</p></div>
+  <button class="primary" type="button" onclick="openCustomWizard()">Заполнить форму →</button>
+ </section>
+ 
+ 
+ 
+ 
+ 
+ 
  <button id="ownerAdminCard" class="owner-admin-pill hidden" type="button" onclick="showView('adminPanelView')" aria-label="Открыть панель владельца"><span>ПАНЕЛЬ ВЛАДЕЛЬЦА</span></button>
 </section>
 <section id="reviewsView" class="hidden">
