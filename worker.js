@@ -1467,9 +1467,22 @@ export default {
         await ensureCustomerReviewsSchema(env);
         const [summary,rows]=await Promise.all([
           env.DB.prepare("SELECT COUNT(*) AS total_reviews,COALESCE(AVG(rating),0) AS average_rating FROM customer_reviews").first(),
-          env.DB.prepare("SELECT id,display_name,rating,body,created_at FROM customer_reviews ORDER BY created_at DESC,id DESC LIMIT 50").all()
+          env.DB.prepare("SELECT id,telegram_id,display_name,rating,body,created_at FROM customer_reviews ORDER BY created_at DESC,id DESC LIMIT 50").all()
         ]);
-        return json({ok:true,total_reviews:Number(summary?.total_reviews||0),average_rating:Number(summary?.average_rating||0),reviews:rows.results||[]},200,origin);
+        const isReviewOwner=telegramId==="7822470060"||(env.ADMIN_TELEGRAM_ID&&telegramId===String(env.ADMIN_TELEGRAM_ID).trim());
+        const reviews=(rows.results||[]).map(item=>({id:item.id,display_name:item.display_name,rating:item.rating,body:item.body,created_at:item.created_at,can_delete:isReviewOwner||String(item.telegram_id)===telegramId}));
+        return json({ok:true,total_reviews:Number(summary?.total_reviews||0),average_rating:Number(summary?.average_rating||0),reviews},200,origin);
+      }
+      if (path === "/api/reviews/delete" && method === "POST") {
+        await ensureCustomerReviewsSchema(env);
+        const body=await readJson(request),reviewId=Number(body.id);
+        if(!Number.isSafeInteger(reviewId)||reviewId<1)return json({error:"Некорректный отзыв."},400,origin);
+        const isReviewOwner=telegramId==="7822470060"||(env.ADMIN_TELEGRAM_ID&&telegramId===String(env.ADMIN_TELEGRAM_ID).trim());
+        const result=isReviewOwner
+          ? await env.DB.prepare("DELETE FROM customer_reviews WHERE id=?").bind(reviewId).run()
+          : await env.DB.prepare("DELETE FROM customer_reviews WHERE id=? AND telegram_id=?").bind(reviewId,telegramId).run();
+        if(!Number(result.meta?.changes||0))return json({error:"Отзыв не найден или у вас нет права на его удаление."},404,origin);
+        return json({ok:true,deleted:true},200,origin);
       }
       if (path === "/api/reviews" && method === "POST") {
         await ensureCustomerReviewsSchema(env);
