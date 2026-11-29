@@ -1201,6 +1201,24 @@ html body > div.bottom button{
 .home-leader-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid var(--line);font-size:13px}.home-leader-row:last-child{border-bottom:0}.home-leader-row strong{min-width:0;overflow-wrap:anywhere}.home-leader-row span{color:var(--muted);font-size:11px;text-align:right}
 .home-vip-panel{border:1px solid #99713d;border-radius:20px;padding:16px;background:linear-gradient(140deg,#34291d,#211b15);color:#fff}.home-vip-heading{display:flex;justify-content:space-between;gap:12px}.home-vip-heading h2{font-size:21px;margin:6px 0}.home-vip-heading p{font-size:12px;line-height:1.45;color:#e4d7c6;margin:0}.home-vip-crown{font-size:38px;color:#e9bd72}.home-vip-status{font-size:13px;color:#f1d8ac;padding:12px 0 2px}.home-vip-panel .primary{background:linear-gradient(135deg,#f3cb7c,#dca34a);color:#38240d;border:0}
 .home-savings{border-top:1px solid #766044;margin-top:15px;padding-top:10px}.home-savings .sectionhead{margin:0 0 8px}.home-savings .sectionhead h3{font-size:14px;margin:0}.home-savings .sectionhead span{color:#d8c4a8}.home-savings-row,.home-savings-total{display:flex;justify-content:space-between;gap:10px;padding:7px 0;font-size:12px;color:#e9ddcc}.home-savings-row b{color:#fff}.home-savings-total{border-top:1px solid #766044;margin-top:5px;padding-top:12px;font-weight:800}.home-savings-total strong{font-size:20px;color:#f2c978}
+.home-vip-benefits-viewport{overflow:hidden;position:relative;width:100%;margin-top:14px;padding:2px 0 8px;mask-image:linear-gradient(to right,transparent,black 4%,black 96%,transparent)}
+.home-vip-benefits-track{display:flex;gap:10px;width:max-content;animation:homeWorksMarquee 44s linear infinite;will-change:transform}
+.home-vip-benefits-viewport:hover .home-vip-benefits-track,.home-vip-benefits-viewport:active .home-vip-benefits-track{animation-play-state:paused}
+.home-vip-benefit-card{flex:0 0 172px;min-height:132px;display:flex;flex-direction:column;align-items:flex-start;gap:7px;padding:13px;border:1px solid #80613a;border-radius:15px;background:linear-gradient(145deg,#493821,#2b2117);color:#fff7e8}
+.home-vip-benefit-icon{font-size:25px;line-height:1.1}
+.home-vip-benefit-card strong{font-size:13px;line-height:1.25}
+.home-vip-benefit-card small{font-size:11px;line-height:1.4;color:#e4d7c6}
+.home-promo-entry{width:100%;display:flex;align-items:center;gap:12px;padding:15px;border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--text);text-align:left;box-shadow:0 4px 14px #0000000c}
+.home-promo-entry-icon{font-size:27px;flex:0 0 auto}
+.home-promo-entry-copy{display:grid;gap:4px;min-width:0;flex:1}
+.home-promo-entry-copy strong{font-size:14px}
+.home-promo-entry-copy small{font-size:11px;line-height:1.4;color:var(--muted)}
+.home-promo-entry-arrow{font-size:23px;color:var(--gold2);flex:0 0 auto}
+body.light-theme .home-vip-benefit-card{background:linear-gradient(145deg,#fff8eb,#ffefd5);border-color:#e6c185;color:#493019}
+body.light-theme .home-vip-benefit-card small{color:#79634d}
+body.light-theme .home-promo-entry{background:linear-gradient(145deg,#fff,#fff5e6);border-color:var(--line)}
+.motion-system-reduced .home-vip-benefits-track{animation:none!important}
+@media(prefers-reduced-motion:reduce){.home-vip-benefits-track{animation:none}}
 .home-reviews-list{margin:14px 0}
 body.light-theme .home-announcement-widget{background:linear-gradient(135deg,#ffedc9,#fffaf1);border-color:#e9c987}body.light-theme .home-brand-copy{color:#493019}body.light-theme .home-brand-copy p{color:#79634d}
 body.light-theme .home-create-panel{background:linear-gradient(135deg,#fff0d6,#fffaf3);color:#493019;border-color:#e6c185}body.light-theme .home-create-panel p{color:#79634d}
@@ -1945,17 +1963,33 @@ body.season-summer .secondary{background:#fff0df!important;color:#89532f!importa
   <div class="home-vip-heading"><div><small>БОЛЬШЕ ВОЗМОЖНОСТЕЙ</small><h2>👑 VIP Агентства</h2><p>Особые условия обслуживания и дополнительные преимущества.</p></div><span class="home-vip-crown">✦</span></div>
   <div id="homeVipStatus" class="home-vip-status">Проверяем ваш статус…</div>
   <button class="primary home-wide-button" type="button" onclick="showView('vipView')">Оформить VIP →</button>
-  <div class="home-savings">
-   <div class="sectionhead"><h3>Ваша экономия</h3><span>За всё время</span></div>
-   <div class="home-savings-row"><span>Получено кэшбэком</span><b id="homeCashbackSaved">— ⭐</b></div>
-   <div class="home-savings-row"><span>Сэкономлено на скидках</span><b id="homeDiscountSaved">— ⭐</b></div>
-   <div class="home-savings-total"><span>Всего сэкономлено</span><strong id="homeTotalSaved">— ⭐</strong></div>
+  <div class="home-vip-benefits-viewport" aria-label="Преимущества VIP">
+   <div class="home-vip-benefits-track">
+   <div class="home-vip-benefit-card"><span class="home-vip-benefit-icon">💸</span><strong>Кэшбэк 5%</strong><small>Возвращаем баллы на внутренний баланс после оплаты заказа.</small></div>
+   <div class="home-vip-benefit-card"><span class="home-vip-benefit-icon">🏷️</span><strong>Скидка VIP −5%</strong><small>Дополнительная скидка на покупки — поверх обычных скидок.</small></div>
+   <div class="home-vip-benefit-card"><span class="home-vip-benefit-icon">⚡</span><strong>Приоритетная доставка</strong><small>VIP-опция при оформлении заказа.</small></div>
+   <div class="home-vip-benefit-card"><span class="home-vip-benefit-icon">🤖</span><strong>Agent Pro</strong><small>Расширенный ИИ-помощник и до 5 активных диалогов.</small></div>
+   <div class="home-vip-benefit-card"><span class="home-vip-benefit-icon">✍️</span><strong>Имя профиля</strong><small>Можно настроить собственное имя в Агентстве.</small></div>
+   <div class="home-vip-benefit-card"><span class="home-vip-benefit-icon">👑</span><strong>VIP-значок</strong><small>Особая отметка участника в профиле.</small></div>
+   <div class="home-vip-benefit-card"><span class="home-vip-benefit-icon">⭐</span><strong>+20% Stars</strong><small>Больше Stars при продаже бонусов во время VIP.</small></div>
+   <div class="home-vip-benefit-card"><span class="home-vip-benefit-icon">🎁</span><strong>Больше возможностей</strong><small>Дополнительные функции и привилегии VIP в Агентстве.</small></div>
+   <div class="home-vip-benefit-card"><span class="home-vip-benefit-icon">💸</span><strong>Кэшбэк 5%</strong><small>Возвращаем баллы на внутренний баланс после оплаты заказа.</small></div>
+   <div class="home-vip-benefit-card"><span class="home-vip-benefit-icon">🏷️</span><strong>Скидка VIP −5%</strong><small>Дополнительная скидка на покупки — поверх обычных скидок.</small></div>
+   <div class="home-vip-benefit-card"><span class="home-vip-benefit-icon">⚡</span><strong>Приоритетная доставка</strong><small>VIP-опция при оформлении заказа.</small></div>
+   <div class="home-vip-benefit-card"><span class="home-vip-benefit-icon">🤖</span><strong>Agent Pro</strong><small>Расширенный ИИ-помощник и до 5 активных диалогов.</small></div>
+   <div class="home-vip-benefit-card"><span class="home-vip-benefit-icon">✍️</span><strong>Имя профиля</strong><small>Можно настроить собственное имя в Агентстве.</small></div>
+   <div class="home-vip-benefit-card"><span class="home-vip-benefit-icon">👑</span><strong>VIP-значок</strong><small>Особая отметка участника в профиле.</small></div>
+   <div class="home-vip-benefit-card"><span class="home-vip-benefit-icon">⭐</span><strong>+20% Stars</strong><small>Больше Stars при продаже бонусов во время VIP.</small></div>
+   <div class="home-vip-benefit-card"><span class="home-vip-benefit-icon">🎁</span><strong>Больше возможностей</strong><small>Дополнительные функции и привилегии VIP в Агентстве.</small></div>
+   </div>
   </div>
  </section>
  <section class="home-section home-project-panel">
-  <div class="sectionhead"><h2>🏷️ Промокоды и акции</h2><span>Действующие предложения</span></div>
-  <p id="homePromosStatus" class="muted">Загружаем промокоды…</p>
-  <div id="homePublicPromosList"></div>
+  <button class="home-promo-entry" type="button" onclick="showView('dealsView')">
+   <span class="home-promo-entry-icon">🏷️</span>
+   <span class="home-promo-entry-copy"><strong>Промокоды и акции</strong><small>Действующие предложения, условия и копирование кодов</small></span>
+   <span class="home-promo-entry-arrow">→</span>
+  </button>
  </section>
  <section class="home-section home-project-panel">
   <div class="sectionhead"><h2>🏢 Наш проект</h2><span>Агентство подарков</span></div>
@@ -3021,13 +3055,27 @@ async function loadPublicDeals(){
   status.textContent='Действующие публичные промокоды: '+rows.length;
   const parseList=value=>{try{const x=Array.isArray(value)?value:JSON.parse(value||'[]');return Array.isArray(x)?x:[]}catch{return[]}};
   rows.forEach(p=>{
+   const code=String(p.code||'').trim();
    const card=document.createElement('div');card.className='admin-user-row';
-   const info=document.createElement('div');const title=document.createElement('strong');title.textContent=String(p.code||'Промокод')+' · скидка '+Number(p.discount_percent||0)+'%';
+   const info=document.createElement('div');info.style.minWidth='0';info.style.flex='1';
+   const title=document.createElement('strong');title.textContent=code+' · скидка '+Number(p.discount_percent||0)+'%';
    const scope=document.createElement('small');const ids=parseList(p.product_ids),cats=parseList(p.category_ids);
    scope.textContent=ids.length||cats.length?'Действует на выбранные товары или категории':'Действует на весь каталог';
    const dates=document.createElement('small');dates.textContent=(p.starts_at?'С '+formatDate(p.starts_at):'Уже действует')+' · '+(p.ends_at?'до '+formatDate(p.ends_at):'без даты окончания');
    const limit=document.createElement('small');limit.textContent=p.max_uses?'Ограниченное количество применений':'Без общего лимита применений';
-   info.append(title,scope,dates,limit);card.append(info);root.append(card);
+   info.append(title,scope,dates,limit);
+   const actions=document.createElement('div');actions.className='home-promo-actions';
+   const copy=document.createElement('button');copy.type='button';copy.className='home-promo-copy secondary';copy.textContent='Копировать';
+   copy.setAttribute('aria-label','Скопировать промокод '+code);
+   copy.addEventListener('click',async()=>{
+    if(!code)return;
+    try{
+     if(navigator.clipboard&&navigator.clipboard.writeText)await navigator.clipboard.writeText(code);
+     else{const temp=document.createElement('textarea');temp.value=code;temp.style.position='fixed';temp.style.opacity='0';document.body.append(temp);temp.select();const ok=document.execCommand('copy');temp.remove();if(!ok)throw new Error('copy failed');}
+     copy.textContent='Скопировано ✓';toast('Промокод скопирован');setTimeout(()=>{copy.textContent='Копировать';},1500);
+    }catch(error){toast('Не удалось скопировать промокод.');}
+   });
+   actions.append(copy);card.append(info,actions);root.append(card);
   });
  }catch(error){status.textContent='Не удалось загрузить промокоды. Попробуйте позже.';}
 }
