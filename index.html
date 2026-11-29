@@ -1915,7 +1915,7 @@ body.season-summer .secondary{background:#fff0df!important;color:#89532f!importa
 #menuView .home-vip-benefits-viewport{
  overflow-x:auto!important;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;
  touch-action:pan-x;overscroll-behavior-x:contain;cursor:grab;
- mask-image:linear-gradient(to right,transparent,black 2%,black 98%,transparent);
+ mask-image:none!important;-webkit-mask-image:none!important;
 }
 #menuView .home-vip-benefits-viewport::-webkit-scrollbar{display:none}
 #menuView .home-vip-benefits-viewport:active{cursor:grabbing}
@@ -1932,6 +1932,20 @@ body.season-summer .secondary{background:#fff0df!important;color:#89532f!importa
 #menuView .home-vip-benefit-card strong{color:var(--text)!important}
 #menuView .home-vip-benefit-card small{color:var(--muted)!important}
 #menuView .home-vip-benefit-icon{color:var(--gold2)}
+/* Final home polish: keep VIP CTA inside its card and give promotions a warm golden accent. */
+#menuView .home-vip-panel>.primary{
+ box-sizing:border-box!important;display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;
+ margin:12px 0 14px!important;padding-left:16px!important;padding-right:16px!important;
+}
+#menuView .home-promo-entry{
+ box-sizing:border-box!important;width:100%!important;max-width:100%!important;min-width:0!important;
+ background:linear-gradient(115deg,#fff1bf,#ffe09a 58%,#ffedbd)!important;
+ border:1px solid #e8bd62!important;color:#68420d!important;
+ box-shadow:0 4px 14px #b9852418!important;
+}
+#menuView .home-promo-entry-copy strong{color:#68420d!important}
+#menuView .home-promo-entry-copy small{color:#8a6935!important}
+#menuView .home-promo-entry-arrow{color:#a76b12!important}
 /* Seasonal sheen on the VIP action button, matching the active palette. */
 @keyframes vipSeasonalSheen{0%{background-position:0% 50%}100%{background-position:200% 50%}}
 #menuView .home-vip-panel>.primary{
