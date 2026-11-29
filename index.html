@@ -1180,7 +1180,7 @@ html body > div.bottom button{
 .announcement-slide{min-height:188px;padding:18px 17px 30px}
 .announcement-carousel-dots{position:absolute;z-index:3;right:13px;bottom:8px;display:flex;justify-content:flex-end;gap:5px;padding:0}
 .home-works-viewport{overflow:hidden;position:relative;width:100%;padding:2px 0 8px}
-.home-works-track{display:flex;gap:12px;width:max-content;animation:homeWorksMarquee 32s linear infinite;will-change:transform}
+.home-works-track{display:flex;gap:12px;width:max-content;animation:homeWorksMarquee 46s linear infinite;will-change:transform}
 .home-works-viewport:active .home-works-track,.home-works-viewport:hover .home-works-track{animation-play-state:paused}
 @keyframes homeWorksMarquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 .home-work-card{flex:0 0 164px;width:164px;overflow:hidden;text-align:left;padding:0;border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--text);box-shadow:0 4px 14px #0000000c}
@@ -1763,6 +1763,24 @@ html.motion-enabled button:active:not(:disabled){
 .home-works-viewport.single-work .home-works-track{animation:none;width:100%}
 .home-works-viewport.single-work .home-work-card{max-width:100%}
 .home-works-track.empty{animation:none;width:100%}
+
+/* Home-page polish: theme-aware controls, tidy section headings and carousels. */
+.primary{background:var(--gold);color:var(--bg);border:1px solid color-mix(in srgb,var(--gold) 75%,var(--line));}
+.secondary{background:var(--panel2);color:var(--text);border-color:var(--line);}
+body.light-theme .primary{background:var(--gold);color:#fff;}
+body.light-theme .secondary{background:var(--panel2);color:var(--text);border-color:var(--line);}
+.home-leaderboard-panel .sectionhead{align-items:flex-start;gap:8px;flex-wrap:wrap}
+.home-leaderboard-panel .sectionhead h2{min-width:0;flex:1 1 150px}
+.home-leaderboard-panel .sectionhead span{flex:0 1 auto;max-width:48%;white-space:normal;text-align:right;line-height:1.35}
+.home-project-panel .sectionhead,.home-vip-panel .sectionhead{align-items:flex-start;gap:8px;flex-wrap:wrap}
+.home-promo-actions{display:flex;align-items:center;justify-content:flex-end;flex:0 0 auto}
+.home-project-promos .admin-user-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.home-project-promos .admin-user-row>div:first-child{min-width:0;flex:1}
+.home-promo-copy{font-size:11px;padding:7px 9px;white-space:nowrap;min-width:84px}
+.home-reviews-track{padding-left:10px;scroll-padding-left:10px;gap:10px}
+.home-reviews-track .home-review-card{flex:0 0 calc(100% - 10px);width:calc(100% - 10px);max-width:none}
+.home-reviews-track .home-review-card:not(:first-child){scroll-snap-align:start}
+
 </style>
 </head>
 <body>
@@ -1812,6 +1830,17 @@ html.motion-enabled button:active:not(:disabled){
   <div><small>ВАША ИДЕЯ — НАША РАБОТА</small><h2>🎨 Создать своё</h2><p>Расскажите, что хотите создать: открытку, рисунок, поделку или индивидуальный подарок.</p></div>
   <button class="primary" type="button" onclick="openCustomWizard()">Создать свою работу →</button>
  </section>
+ <section class="home-section home-vip-panel">
+  <div class="home-vip-heading"><div><small>БОЛЬШЕ ВОЗМОЖНОСТЕЙ</small><h2>👑 VIP Агентства</h2><p>Особые условия обслуживания и дополнительные преимущества.</p></div><span class="home-vip-crown">✦</span></div>
+  <div id="homeVipStatus" class="home-vip-status">Проверяем ваш статус…</div>
+  <button class="primary home-wide-button" type="button" onclick="showView('vipView')">Оформить VIP →</button>
+  <div class="home-savings">
+   <div class="sectionhead"><h3>Ваша экономия</h3><span>За всё время</span></div>
+   <div class="home-savings-row"><span>Получено кэшбэком</span><b id="homeCashbackSaved">— ⭐</b></div>
+   <div class="home-savings-row"><span>Сэкономлено на скидках</span><b id="homeDiscountSaved">— ⭐</b></div>
+   <div class="home-savings-total"><span>Всего сэкономлено</span><strong id="homeTotalSaved">— ⭐</strong></div>
+  </div>
+ </section>
  <section class="home-section home-project-panel">
   <div class="sectionhead"><h2>🏢 Наш проект</h2><span>Агентство подарков</span></div>
   <div class="home-project-about"><h3>Агентство подарков 🎁</h3><p>Авторские поделки, рисунки на бумаге, открытки и индивидуальные заказы. Можно выбрать готовую работу или описать собственную идею.</p><div class="lineitem"><span>Сезонная скидка</span><b>10%</b></div>
@@ -1830,17 +1859,7 @@ html.motion-enabled button:active:not(:disabled){
   <div id="homeLeaderboardList"></div>
   <button class="secondary home-wide-button" type="button" onclick="showView('leaderboardView')">Открыть всю таблицу лидеров →</button>
  </section>
- <section class="home-section home-vip-panel">
-  <div class="home-vip-heading"><div><small>БОЛЬШЕ ВОЗМОЖНОСТЕЙ</small><h2>👑 VIP Агентства</h2><p>Особые условия обслуживания и дополнительные преимущества.</p></div><span class="home-vip-crown">✦</span></div>
-  <div id="homeVipStatus" class="home-vip-status">Проверяем ваш статус…</div>
-  <button class="primary home-wide-button" type="button" onclick="showView('vipView')">Оформить VIP →</button>
-  <div class="home-savings">
-   <div class="sectionhead"><h3>Ваша экономия</h3><span>За всё время</span></div>
-   <div class="home-savings-row"><span>Получено кэшбэком</span><b id="homeCashbackSaved">— ⭐</b></div>
-   <div class="home-savings-row"><span>Сэкономлено на скидках</span><b id="homeDiscountSaved">— ⭐</b></div>
-   <div class="home-savings-total"><span>Всего сэкономлено</span><strong id="homeTotalSaved">— ⭐</strong></div>
-  </div>
- </section>
+
 </section>
 <section id="reviewsView" class="hidden">
  <div class="sectionhead"><h2>💬 Отзывы клиентов</h2><span id="reviewsPageSummary">Все отзывы</span></div>
@@ -4315,10 +4334,10 @@ async function loadHomeWorks(){
  root.replaceChildren();root.classList.add('empty');const loading=document.createElement('p');loading.className='muted';loading.textContent='Загружаем новые работы…';root.append(loading);
  try{
   const data=await apiFetch('/api/products'),cutoff=Date.now()-25*24*60*60*1000;
-  const rows=(Array.isArray(data.products)?data.products:[]).filter(item=>{const time=new Date(String(item.created_at||'').replace(' ','T')+'Z').getTime();return Number.isFinite(time)&&time>=cutoff;}).sort((a,b)=>new Date(String(b.created_at).replace(' ','T')+'Z')-new Date(String(a.created_at).replace(' ','T')+'Z'));
+  const rows=(Array.isArray(data.products)?data.products:[]).filter(item=>{const time=Date.parse(String(item.created_at||'').trim().replace(' ','T')+'Z');return Number.isFinite(time)&&time>=cutoff;}).sort((a,b)=>Date.parse(String(b.created_at||'').trim().replace(' ','T')+'Z')-Date.parse(String(a.created_at||'').trim().replace(' ','T')+'Z'));
   root.replaceChildren();if(!rows.length){const empty=document.createElement('p');empty.className='muted';empty.textContent='За последние 25 дней новых работ пока нет. Загляните в каталог — там уже ждут другие работы.';root.append(empty);return;}
   root.classList.remove('empty');
-  const addCard=item=>{const button=document.createElement('button');button.type='button';button.className='home-work-card';button.addEventListener('click',()=>openProductDetail(item));if(item.image_url&&/^https:\/\//i.test(item.image_url)){const img=document.createElement('img');img.src=item.image_url;img.alt=String(item.title||'Работа');img.loading='lazy';button.append(img);}else{const emoji=document.createElement('span');emoji.className='home-work-emoji';emoji.textContent=item.emoji||'🎁';button.append(emoji);}const title=document.createElement('span');title.className='home-work-title';title.textContent=String(item.title||'Новая работа');button.append(title);root.append(button);};
+  const addCard=item=>{const product=[String(item.id),String(item.title||'Новая работа'),Number(item.price_stars),item.emoji||'🎁',item.category||'art',item.image_url||null,item.description||'',Number(item.is_new)===1,item.created_at||''];const button=document.createElement('button');button.type='button';button.className='home-work-card';button.addEventListener('click',()=>openProductDetail(product));if(product[5]&&/^https:\/\//i.test(product[5])){const img=document.createElement('img');img.src=product[5];img.alt=product[1];img.loading='lazy';button.append(img);}else{const emoji=document.createElement('span');emoji.className='home-work-emoji';emoji.textContent=product[3]||'🎁';button.append(emoji);}const title=document.createElement('span');title.className='home-work-title';title.textContent=product[1];button.append(title);root.append(button);};
   rows.forEach(addCard);if(rows.length>1)rows.forEach(addCard);else root.firstElementChild?.classList.add('single');
   const viewport=document.getElementById('homeWorksViewport');if(viewport)viewport.classList.toggle('single-work',rows.length===1);
  }catch(error){root.textContent=error.message||'Не удалось загрузить новые работы.';}
@@ -4326,7 +4345,7 @@ async function loadHomeWorks(){
 async function loadHomePromos(){
  const status=document.getElementById('homePromosStatus'),root=document.getElementById('homePublicPromosList');if(!status||!root||!initData)return;
  status.textContent='Загружаем промокоды…';root.replaceChildren();
- try{const data=await apiFetch('/api/public/promos'),rows=Array.isArray(data.promos)?data.promos:[];if(!rows.length){status.textContent='Сейчас нет действующих публичных промокодов.';return;}status.textContent='Действующие предложения: '+rows.length;rows.forEach(p=>{const card=document.createElement('div');card.className='admin-user-row';const info=document.createElement('div');const title=document.createElement('strong');title.textContent=String(p.code||'Промокод')+' · скидка '+Number(p.discount_percent||0)+'%';const detail=document.createElement('small');const ids=Array.isArray(p.product_ids)?p.product_ids:JSON.parse(p.product_ids||'[]');const cats=Array.isArray(p.category_ids)?p.category_ids:JSON.parse(p.category_ids||'[]');detail.textContent=ids.length||cats.length?'Для выбранных товаров или категорий':'Для всего каталога';info.append(title,detail);card.append(info);root.append(card);});}
+ try{const data=await apiFetch('/api/public/promos'),rows=Array.isArray(data.promos)?data.promos:[];if(!rows.length){status.textContent='Сейчас нет действующих публичных промокодов.';return;}status.textContent='Действующие предложения: '+rows.length;rows.forEach(p=>{const card=document.createElement('div');card.className='admin-user-row';const info=document.createElement('div');const title=document.createElement('strong');title.textContent=String(p.code||'Промокод')+' · скидка '+Number(p.discount_percent||0)+'%';const detail=document.createElement('small');const ids=Array.isArray(p.product_ids)?p.product_ids:JSON.parse(p.product_ids||'[]');const cats=Array.isArray(p.category_ids)?p.category_ids:JSON.parse(p.category_ids||'[]');detail.textContent=ids.length||cats.length?'Для выбранных товаров или категорий':'Для всего каталога';info.append(title,detail);const actions=document.createElement('div');actions.className='home-promo-actions';const copy=document.createElement('button');copy.type='button';copy.className='home-promo-copy secondary';copy.textContent='Копировать';copy.setAttribute('aria-label','Скопировать промокод '+String(p.code||''));copy.addEventListener('click',async()=>{const code=String(p.code||'').trim();if(!code)return;try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(code);}else{const temp=document.createElement('textarea');temp.value=code;temp.style.position='fixed';temp.style.opacity='0';document.body.append(temp);temp.select();const ok=document.execCommand('copy');temp.remove();if(!ok)throw new Error('copy failed');}copy.textContent='Скопировано ✓';toast('Промокод скопирован');setTimeout(()=>{copy.textContent='Копировать';},1500);}catch(error){toast('Не удалось скопировать промокод.');}});actions.append(copy);card.append(info,actions);root.append(card);});}
  catch(error){status.textContent='Не удалось загрузить промокоды.';}
 }
 async function loadHomeLeaderboard(){
