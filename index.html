@@ -1193,6 +1193,7 @@ html body > div.bottom button{
 .home-review-card{box-sizing:border-box;flex:0 0 min(82vw,310px);border:1px solid var(--line);border-radius:15px;background:var(--panel);padding:13px;min-width:0}
 .home-review-card.full{width:100%;flex:auto;margin-bottom:10px}
 .home-review-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px}.home-review-name{font-weight:750;font-size:13px;overflow-wrap:anywhere}.home-review-date{font-size:10px;color:var(--muted);white-space:nowrap}.home-review-stars{color:#dba642;font-size:13px;letter-spacing:1px;margin-bottom:7px}.home-review-body{font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text)}
+.home-review-actions{display:flex;justify-content:flex-end;margin-top:10px}.home-review-delete{min-height:32px;padding:6px 12px;border-radius:999px;font-size:11px}
 .home-wide-button{width:100%;margin-top:10px}
 .home-create-panel{padding:18px;border:1px solid #9a6b32;border-radius:20px;background:linear-gradient(135deg,#493019,#282016);color:#fff}.home-create-panel h2{font-size:20px;margin:7px 0}.home-create-panel p{font-size:13px;line-height:1.5;color:#e6d8c6;margin:0 0 12px}
 .home-project-panel,.home-leaderboard-panel{border:1px solid var(--line);border-radius:18px;padding:14px;background:var(--panel)}
@@ -4527,7 +4528,22 @@ function makeHomeReviewCard(review,full=false){
  head.append(name,date);
  const stars=document.createElement('div');stars.className='home-review-stars';const rating=Math.max(1,Math.min(5,Number(review.rating)||5));stars.textContent='★'.repeat(rating)+'☆'.repeat(5-rating);
  const body=document.createElement('p');body.className='home-review-body';body.textContent=String(review.body||'');
- card.append(head,stars,body);return card;
+ card.append(head,stars,body);
+ if(review.can_delete){
+  const actions=document.createElement('div');actions.className='home-review-actions';
+  const remove=document.createElement('button');remove.type='button';remove.className='secondary home-review-delete';remove.textContent='Удалить отзыв';remove.addEventListener('click',()=>deleteReview(review.id));
+  actions.append(remove);card.append(actions);
+ }
+ return card;
+}
+async function deleteReview(id){
+ if(!Number.isSafeInteger(Number(id))||Number(id)<1)return;
+ if(!confirm('Удалить этот отзыв? Это действие нельзя отменить.'))return;
+ try{
+  await apiFetch('/api/reviews/delete',{method:'POST',body:JSON.stringify({id:Number(id)})});
+  toast('Отзыв удалён.');
+  await loadReviews();
+ }catch(error){toast(error.message||'Не удалось удалить отзыв.');}
 }
 async function loadReviews(){
  if(!initData)return;
