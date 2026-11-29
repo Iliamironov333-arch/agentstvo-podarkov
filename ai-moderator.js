@@ -28,10 +28,11 @@ const DEFAULT_AI_SETTINGS = {
   suspicious_links: true,
   repeated_messages: true,
   media_checks: true,
-  ai_answers: true,
+  ai_group_members_answers: true,
+  ai_group_owner_answers: true,
   ai_orders: true,
-  companion_mode: false,
-  companion_tone: "friendly",
+  ai_group_members_companion_mode: false,
+  ai_group_members_companion_tone: "friendly",
   global_tone: "respectful",
   owner_suggestions: true,
   punishment_default: "warning",
@@ -90,8 +91,16 @@ async function aiSettings(env) {
   const moderationTemporarilyDisabled=!!pause?.value && Date.parse(pause.value.replace(" ","T")+"Z")>Date.now();
   let saved = {};
   try { saved = JSON.parse(row?.settings_json || "{}"); } catch {}
+  // Мягкая миграция старых групповых настроек без потери пользовательских значений.
+  const normalizedSaved = { ...saved,
+    ai_group_members_answers: typeof saved.ai_group_members_answers === "boolean" ? saved.ai_group_members_answers : (typeof saved.ai_answers === "boolean" ? saved.ai_answers : DEFAULT_AI_SETTINGS.ai_group_members_answers),
+    ai_group_owner_answers: typeof saved.ai_group_owner_answers === "boolean" ? saved.ai_group_owner_answers : DEFAULT_AI_SETTINGS.ai_group_owner_answers,
+    ai_group_members_companion_mode: typeof saved.ai_group_members_companion_mode === "boolean" ? saved.ai_group_members_companion_mode : (typeof saved.companion_mode === "boolean" ? saved.companion_mode : DEFAULT_AI_SETTINGS.ai_group_members_companion_mode),
+    ai_group_members_companion_tone: typeof saved.ai_group_members_companion_tone === "string" ? saved.ai_group_members_companion_tone : (typeof saved.companion_tone === "string" ? saved.companion_tone : DEFAULT_AI_SETTINGS.ai_group_members_companion_tone)
+  };
+  delete normalizedSaved.ai_answers; delete normalizedSaved.companion_mode; delete normalizedSaved.companion_tone;
   const configuredEnabled=row ? row.enabled===1 : true;
-  return { ...DEFAULT_AI_SETTINGS, ...saved, enabled: configuredEnabled, configured_enabled:configuredEnabled,
+  return { ...DEFAULT_AI_SETTINGS, ...normalizedSaved, enabled: configuredEnabled, configured_enabled:configuredEnabled,
     moderation_temporarily_disabled: moderationTemporarilyDisabled, moderation_disabled_until: pause?.value || null,
     complaints_enabled: row ? row.complaints_enabled === 1 : true, group_chat_id: row?.group_chat_id || null,
     night_whitelist: String(env.ADMIN_TELEGRAM_ID || saved.night_whitelist || "") };
@@ -104,7 +113,7 @@ async function aiSaveSettings(env, settings, actor) {
     if (typeof DEFAULT_AI_SETTINGS[key] === "boolean") current[key] = value === true;
     else if (key === "answer_interval_seconds") current[key] = Math.max(5, Math.min(60, Number(value) || 5));
     else if (key === "global_tone") current[key] = ["friendly","respectful","promotional","creative"].includes(String(value)) ? String(value) : current[key];
-    else if (key === "companion_tone") current[key] = ["friendly","respectful","promotional"].includes(String(value)) ? String(value) : current[key];
+    else if (key === "ai_group_members_companion_tone") current[key] = ["friendly","respectful","promotional"].includes(String(value)) ? String(value) : current[key];
     else if (["warnings_before_restriction","warning_active_days","warning_history_days","mute_duration_minutes","restriction_duration_hours"].includes(key)) {
       const limits={warnings_before_restriction:[1,20],warning_active_days:[1,365],warning_history_days:[1,730],mute_duration_minutes:[1,10080],restriction_duration_hours:[1,8760]};
       const [min,max]=limits[key],number=Number(value);
@@ -622,9 +631,9 @@ async function aiReplyToGroup(env,chatId,user,text,settings,replyToMessageId=nul
     "Верните только JSON вида {\"answer\":\"ответ\",\"needs_owner\":true или false,\"ignore\":true или false}."
   ];
   instructions.push(aiToneInstruction(settings.global_tone));
-  if(settings.companion_mode){
+  if(settings.ai_group_members_companion_mode){
     const modes={friendly:"В режиме собеседника будьте особенно дружелюбным, поддерживающим и внимательным, без фамильярности.",respectful:"В режиме собеседника отвечайте спокойно, уважительно и сдержанно.",promotional:"В режиме собеседника мягко показывайте интересные возможности Агентства, но никогда не навязывайте заказ."};
-    instructions.push(modes[settings.companion_tone]||modes.friendly);
+    instructions.push(modes[settings.ai_group_members_companion_tone]||modes.friendly);
   }
   if(settings.ai_instructions)instructions.push("Дополнительные инструкции владельца:\n"+String(settings.ai_instructions).slice(0,6000));
   instructions.push("ОБЯЗАТЕЛЬНОЕ ПРАВИЛО: не предлагайте клиенту оформить заказ и не вставляйте предложение о заказе в разговор. Оформление начинается только по собственной ясной прямой просьбе клиента. Консультация, ориентация, вопросы о товарах, идеи и обычная беседа не являются согласием. При смене темы отвечайте на новую тему, не продолжайте прежний сценарий заказа. Черновик оформления в группе активен не дольше 30 минут бездействия; не считайте новые приветствия, благодарность или обычные вопросы ответами на старый заказ.");
@@ -1086,8 +1095,10 @@ async function aiHandleTelegramUpdateInner(update, env) {
     const relevant=aiAgencyIntent(text) || replied || mentionedBot || !!activeGroupOrder || pendingGroupOrderConsultation || gratitudeReply || socialSignal || !!message.photo || !!(message.document && /^image\//i.test(message.document.mime_type || "")) || (isOwner && /\b(?:ии|бот|помощник)\b/i.test(text)) || (!!recentImage && (/[?？]/.test(text) || /\b(?:она|он|это|этот|эта|из чего|какой материал|материал)\b/i.test(text)));
     // В группе ИИ только консультирует. Черновики заказов создаются исключительно
     // через Mini App: «Магазин» для готовых работ и «Создать своё» для индивидуального запроса.
-    if(settings.ai_answers && relevant && (!settings.night_mode || !aiNightNow(settings) || aiAgencyIntent(text) || gratitudeReply)) {
-      try { await aiReplyToGroup(env,chatId,user,text,settings,message.message_id,message.reply_to_message?.message_id||null); }
+    const groupAnswersEnabled = isOwner ? settings.ai_group_owner_answers : settings.ai_group_members_answers;
+    if(groupAnswersEnabled && relevant && (!settings.night_mode || !aiNightNow(settings) || aiAgencyIntent(text) || gratitudeReply)) {
+      const replySettings = isOwner ? { ...settings, ai_group_members_companion_mode: false } : settings;
+      try { await aiReplyToGroup(env,chatId,user,text,replySettings,message.message_id,message.reply_to_message?.message_id||null); }
       catch(error) {
           await aiGroupReply(env,chatId,user.id,"Извините, сейчас я не могу достоверно ответить на этот вопрос. Я передал его владельцу для уточнения.",message.message_id);
           let questionId=null;

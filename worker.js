@@ -859,18 +859,9 @@ function buildCraftOfferReply(reply, priceStars) {
 }
 
 async function getGlobalAiToneInstruction(env){
- try{
-  const row=await env.DB.prepare("SELECT settings_json FROM ai_moderator_settings WHERE id=1").first();
-  const saved=JSON.parse(row?.settings_json||"{}");
-  const tone=saved.global_tone||"respectful";
-  const map={
-   friendly:"Общий тон Агентства: дружелюбный, живой и поддерживающий, без фамильярности.",
-   respectful:"Общий тон Агентства: уважительный, спокойный, ясный и профессиональный.",
-   promotional:"Общий тон Агентства: мягко-рекламный, показывай полезные возможности и идеи без давления и навязывания покупки.",
-   creative:"Общий тон Агентства: творческий и вдохновляющий, предлагай интересные формулировки и идеи, не выдумывая факты."
-  };
-  return (map[tone]||map.respectful)+" Всегда обращайся к покупателям на «Вы», используй вежливые формы «Вы», «Вам», «Ваш». Не обращайся к клиентам на «ты» и не используй фамильярные формы или повелительные формы на «ты».";
- }catch{return "Общий тон Агентства: уважительный, спокойный и ясный. Всегда обращайся к покупателям на «Вы», «Вам», «Ваш», не используй обращение на «ты».";}
+ // Mini App tone is deliberately independent from Telegram group settings.
+ // Group global_tone is read only by ai-moderator.js and never changes Agent / Agent Pro.
+ return "Общий тон клиентского ИИ в Mini App: уважительный, спокойный, ясный и профессиональный. Всегда обращайся к покупателям на «Вы», используй вежливые формы «Вы», «Вам», «Ваш». Не используй фамильярные формы или обращение на «ты».";
 }
 async function createCraftAnswer(env,messages){
  if(!env.AI)throw new Error("ИИ-мастерская временно не подключена.");
