@@ -42,7 +42,7 @@ function normalizeUiMotion(input) {
 }
 const VIP_PRICES = { subscription: 500, lifetime: 2000 };
 // Пополнение доступно на любую целую сумму от 1 до 10 000 Stars.
-const CUSTOM_PRICE_OPTIONS = {"style":{"classic":0,"watercolor":80,"perspective":120,"autumn":40,"realistic":150,"artist_choice":0},"format":{"postcard":0,"a5":40,"a4":90,"large":140},"palette":{"natural":0,"bright":25,"pastel":35,"custom":55},"complexity":{"simple":0,"medium":45,"detailed":90},"deadline":{"standard":0,"priority":100}};
+const CUSTOM_PRICE_OPTIONS = {"style":{"classic":0,"watercolor":80,"perspective":120,"autumn":40,"realistic":150,"artist_choice":0,"custom":0},"format":{"postcard":0,"a3":140,"a4":90,"large":140},"palette":{"natural":0,"bright":25,"pastel":35,"custom":55},"complexity":{"simple":0,"medium":45,"detailed":90},"deadline":{"standard":0,"priority":100}};
 const PRODUCT_META = [
   ["0","Зима в горах","🏔️","winter"],["1","Тёплая зима","⛄","winter"],
   ["2","Новогодний ананас","🍍","winter"],["3","Тыква","🎃","art"],
@@ -3678,15 +3678,24 @@ if (path === "/api/admin/packs" && method === "GET") {
         const body = await readJson(request), a = body.answers && typeof body.answers === "object" ? body.answers : {};
         const subject = typeof a.subject === "string" ? a.subject.trim().slice(0,300) : "";
         const wishes = typeof a.wishes === "string" ? a.wishes.trim().slice(0,700) : "";
+        const styleDetails = typeof a.style_details === "string" ? a.style_details.trim().slice(0,700) : "";
+        const paletteDetails = typeof a.palette_details === "string" ? a.palette_details.trim().slice(0,700) : "";
+        const materialsOther = typeof a.materials_other === "string" ? a.materials_other.trim().slice(0,700) : "";
         for (const key of ["style","format","palette","complexity","deadline"]) if (!Object.prototype.hasOwnProperty.call(CUSTOM_PRICE_OPTIONS[key],a[key])) return json({error:"Проверь ответы опроса: выбран неизвестный вариант."},400,origin);
         if(subject.length<3)return json({error:"Опиши, что нужно изобразить (минимум 3 символа)."},400,origin);
+        if(a.style==="custom"&&!styleDetails)return json({error:"Опиши свой стиль работы."},400,origin);
+        if(a.palette==="custom"&&!paletteDetails)return json({error:"Опиши свою цветовую гамму."},400,origin);
         const p=CUSTOM_PRICE_OPTIONS,fallbackStars=Math.min(700,250+p.style[a.style]+p.format[a.format]+p.palette[a.palette]+p.complexity[a.complexity]+p.deadline[a.deadline]),id=makeId();
-        const materials=Array.isArray(a.materials)?[...new Set(a.materials.filter(x=>["watercolor","gouache","pastel","pencils","markers","liners"].includes(x)))]:[];if(!materials.length)return json({error:"Выберите хотя бы один художественный материал."},400,origin);
-        const estimate=await estimateCustomOrderPrice(env,{style:a.style,subject,format:a.format,palette:a.palette,materials,complexity:a.complexity,deadline:a.deadline,wishes,budget_rub:Number.isFinite(Number(a.budget_rub))&&Number(a.budget_rub)>0?Math.min(1000000,Number(a.budget_rub)):null},fallbackStars);
-        const total=estimate.price_stars,saved=JSON.stringify({style:a.style,subject,format:a.format,palette:a.palette,materials,complexity:a.complexity,deadline:a.deadline,wishes,ai_estimate_stars:total,ai_estimate_source:estimate.source,ai_estimate_note:estimate.note});
+        const allowedMaterials=["watercolor","gouache","pastel","pencils","markers","liners","other"];
+        const materials=Array.isArray(a.materials)?[...new Set(a.materials.filter(x=>allowedMaterials.includes(x)))]:[];
+        if(!materials.length)return json({error:"Выберите хотя бы один художественный материал."},400,origin);
+        if(materials.includes("other")&&!materialsOther)return json({error:"Укажите свой вариант материалов."},400,origin);
+        const estimate=await estimateCustomOrderPrice(env,{style:a.style,style_details:styleDetails,subject,format:a.format,palette:a.palette,palette_details:paletteDetails,materials,materials_other:materialsOther,complexity:a.complexity,deadline:a.deadline,wishes,budget_rub:Number.isFinite(Number(a.budget_rub))&&Number(a.budget_rub)>0?Math.min(1000000,Number(a.budget_rub)):null},fallbackStars);
+        const total=estimate.price_stars,saved=JSON.stringify({style:a.style,style_details:styleDetails,subject,format:a.format,palette:a.palette,palette_details:paletteDetails,materials,materials_other:materialsOther,complexity:a.complexity,deadline:a.deadline,wishes,ai_estimate_stars:total,ai_estimate_source:estimate.source,ai_estimate_note:estimate.note});
         await env.DB.prepare("INSERT INTO custom_orders (id,telegram_id,username,first_name,subject,answers_json,total_stars,status) VALUES (?,?,?,?,?,?,?,'new')").bind(id,telegramId,user.username||null,user.first_name||null,subject,saved,total).run();
-        const L={style:{classic:"Классический",watercolor:"Акварельный",perspective:"С перспективой",autumn:"Осенний",realistic:"Реалистичный",artist_choice:"На усмотрение художника"},format:{postcard:"Открытка",a5:"А5",a4:"А4",large:"Большой формат"},palette:{natural:"Естественная",bright:"Яркая",pastel:"Пастельная",custom:"На усмотрение художника"},materials:{watercolor:"Акварель",gouache:"Гуашь",pastel:"Пастель",pencils:"Цветные карандаши",markers:"Фломастеры",liners:"Линеры"},complexity:{simple:"Простая",medium:"Средняя",detailed:"Высокая"},deadline:{standard:"Обычный срок",priority:"Приоритетный заказ"}};
-        await notifyOwner(env,"🎨 НОВЫЙ ИНДИВИДУАЛЬНЫЙ ЗАКАЗ\nID: "+id+"\nПокупатель: "+(user.first_name||"Без имени")+(user.username?" (@"+user.username+")":"")+"\nTelegram ID: "+telegramId+"\n\nЧто изобразить: "+subject+"\nСтиль: "+L.style[a.style]+"\nФормат: "+L.format[a.format]+"\nЦвета: "+L.palette[a.palette]+"\nМатериалы: "+materials.map(x=>L.materials[x]).join(", ")+"\nСложность: "+L.complexity[a.complexity]+"\nСрок: "+L.deadline[a.deadline]+"\nПожелания: "+(wishes||"Не указаны")+"\n\nПредварительная оценка ИИ: "+total+" ⭐. "+estimate.note+"\nОкончательную цену подтверждает владелец.");
+        const L={style:{classic:"Классический",watercolor:"Акварельный",perspective:"С перспективой",autumn:"Осенний",realistic:"Реалистичный",artist_choice:"На усмотрение художника",custom:"Свой стиль"},format:{postcard:"Открытка",a3:"А3",a4:"А4",large:"Большой формат"},palette:{natural:"Естественная",bright:"Яркая",pastel:"Пастельная",custom:"Своя гамма"},materials:{watercolor:"Акварель",gouache:"Гуашь",pastel:"Пастель",pencils:"Цветные карандаши",markers:"Фломастеры",liners:"Линеры",other:"Свой вариант"}};
+        const materialLabels=materials.map(x=>L.materials[x]+(x==="other"&&materialsOther?": "+materialsOther:""));
+        await notifyOwner(env,"🎨 НОВЫЙ ИНДИВИДУАЛЬНЫЙ ЗАКАЗ\nID: "+id+"\nПокупатель: "+(user.first_name||"Без имени")+(user.username?" (@"+user.username+")":"")+"\nTelegram ID: "+telegramId+"\n\nЧто изобразить: "+subject+"\nСтиль: "+L.style[a.style]+(styleDetails?" — "+styleDetails:"")+"\nФормат: "+L.format[a.format]+"\nЦвета: "+L.palette[a.palette]+(paletteDetails?" — "+paletteDetails:"")+"\nМатериалы: "+materialLabels.join(", ")+"\nСложность: "+({simple:"Простая",medium:"Средняя",detailed:"Высокая"}[a.complexity])+"\nСрок: "+({standard:"Обычный срок",priority:"Приоритетный заказ"}[a.deadline])+"\nПожелания: "+(wishes||"Не указаны")+"\n\nПредварительная оценка ИИ: "+total+" ⭐. "+estimate.note+"\nОкончательную цену подтверждает владелец.");
         return json({ok:true,order_id:id,total_stars:total,estimate_source:estimate.source,estimate_note:estimate.note,status:"new"},200,origin);
       }
 
