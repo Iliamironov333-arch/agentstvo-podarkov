@@ -2431,9 +2431,11 @@ if (path === "/api/admin/packs" && method === "GET") {
           if(["cancelled","canceled"].includes(String(c.status)))return json({error:"Отменённый заказ нельзя выставить на оплату."},409,origin);
           const rankRow=await env.DB.prepare("SELECT rank_code FROM reputation_profiles WHERE telegram_id=?").bind(String(c.telegram_id)).first().catch(()=>null);
           const rankPercent=reputationRank(rankRow?.rank_code).discount;
+          const vipRow=await env.DB.prepare("SELECT 1 AS active FROM vip_subscriptions WHERE telegram_id=? AND status='active' AND (expires_at IS NULL OR expires_at>CURRENT_TIMESTAMP) LIMIT 1").bind(String(c.telegram_id)).first();
           const seasonalPercent=Math.max(0,Math.min(90,DISCOUNT_PERCENT));
           const afterSeason=Math.floor(originalPrice*(100-seasonalPercent)/100);
-          const finalPrice=Math.max(1,Math.floor(afterSeason*(100-rankPercent)/100));
+          const afterRank=Math.floor(afterSeason*(100-rankPercent)/100);
+          const finalPrice=Math.max(1,Math.floor(afterRank*(vipRow?0.95:1)));
           const discountStars=originalPrice-finalPrice,discountPercent=Math.round(discountStars*100/originalPrice);
           const old=await env.DB.prepare("SELECT payment_status,balance_applied_stars FROM orders WHERE id=? AND telegram_id=?").bind(id,String(c.telegram_id)).first();
           if(old?.payment_status==="paid")return json({error:"Заказ уже оплачен. Изменять цену нельзя."},409,origin);
@@ -3807,9 +3809,7 @@ if (path === "/api/admin/packs" && method === "GET") {
         const deliveryNote = typeof body.delivery_note === "string" ? body.delivery_note.trim().slice(0,500) : "";
         const priorityDelivery = deliveryMethod === "courier" && body.priority_delivery === true;
         const priorityOrder = body.priority_order === true;
-        const activeVipForOrder = (priorityDelivery || priorityOrder)
-          ? await env.DB.prepare("SELECT 1 AS active FROM vip_subscriptions WHERE telegram_id=? AND status='active' AND (expires_at IS NULL OR expires_at>CURRENT_TIMESTAMP) LIMIT 1").bind(telegramId).first()
-          : null;
+        const activeVipForOrder = await env.DB.prepare("SELECT 1 AS active FROM vip_subscriptions WHERE telegram_id=? AND status='active' AND (expires_at IS NULL OR expires_at>CURRENT_TIMESTAMP) LIMIT 1").bind(telegramId).first();
         if ((priorityDelivery || priorityOrder) && !activeVipForOrder) return json({error:"Приоритетная доставка и приоритетная обработка доступны только с действующей VIP-подпиской."},403,origin);
         if (deliveryMethod === "courier" && deliveryAddress.length < 8) return json({error:"Перед оформлением укажите адрес доставки в Екатеринбурге."},400,origin);
         const catalog = await getProducts(env);
@@ -3874,9 +3874,11 @@ if (path === "/api/admin/packs" && method === "GET") {
         const seasonalDiscount=Math.floor(discountBase*Math.max(0,Math.min(90,DISCOUNT_PERCENT))/100);
         const rankDiscount=Math.floor((discountBase-seasonalDiscount)*rankPercent/100);
         const afterGlobalDiscounts=discountBase-seasonalDiscount-rankDiscount;
-        const promoEligibleAfterGlobal=promoEligibleOriginal>0&&discountBase>0?Math.floor(promoEligibleOriginal*afterGlobalDiscounts/discountBase):0;
+        const vipDiscount=activeVipForOrder?Math.floor(afterGlobalDiscounts*0.05):0;
+        const afterVipDiscount=afterGlobalDiscounts-vipDiscount;
+        const promoEligibleAfterGlobal=promoEligibleOriginal>0&&discountBase>0?Math.floor(promoEligibleOriginal*afterVipDiscount/discountBase):0;
         const promoDiscount=promoPercent>0?Math.min(Math.max(0,promoEligibleAfterGlobal-1),Math.floor(promoEligibleAfterGlobal*promoPercent/100)):0;
-        const discount=seasonalDiscount+rankDiscount+promoDiscount;
+        const discount=seasonalDiscount+rankDiscount+vipDiscount+promoDiscount;
         const discountPercent=discountBase>0?Math.round(discount*100/discountBase):0;
         let delivery;
         if (deliveryMethod === "pickup") {
