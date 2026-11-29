@@ -1910,6 +1910,27 @@ body.season-summer .secondary{background:#fff0df!important;color:#89532f!importa
 }
 #ownerAdminCard.hidden{display:none!important}
 
+
+/* VIP carousel: inherit the active seasonal palette and allow manual browsing. */
+#menuView .home-vip-benefits-viewport{
+ overflow-x:auto!important;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;
+ touch-action:pan-x;overscroll-behavior-x:contain;cursor:grab;mask-image:linear-gradient(to right,transparent,black 2%,black 98%,transparent);
+ scroll-behavior:smooth;
+}
+#menuView .home-vip-benefits-viewport::-webkit-scrollbar{display:none}
+#menuView .home-vip-benefits-viewport:active{cursor:grabbing}
+#menuView .home-vip-benefits-track{animation:none!important;transform:none!important}
+#menuView .home-vip-benefit-card{
+ background:var(--panel2)!important;color:var(--text)!important;border:1px solid var(--line)!important;
+ box-shadow:0 3px 12px #0000000c;
+}
+#menuView .home-vip-benefit-card strong{color:var(--text)!important}
+#menuView .home-vip-benefit-card small{color:var(--muted)!important}
+#menuView .home-vip-benefit-icon{color:var(--gold2)}
+.home-vip-controls{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 0 0}
+.home-vip-controls>span{font-size:11px;color:var(--muted)}
+.home-vip-controls>div{display:flex;gap:6px}
+.home-vip-controls button{min-width:36px;padding:7px 10px;margin:0;font-size:13px}
 </style>
 </head>
 <body>
@@ -1963,7 +1984,8 @@ body.season-summer .secondary{background:#fff0df!important;color:#89532f!importa
   <div class="home-vip-heading"><div><small>БОЛЬШЕ ВОЗМОЖНОСТЕЙ</small><h2>👑 VIP Агентства</h2><p>Особые условия обслуживания и дополнительные преимущества.</p></div><span class="home-vip-crown">✦</span></div>
   <div id="homeVipStatus" class="home-vip-status">Проверяем ваш статус…</div>
   <button class="primary home-wide-button" type="button" onclick="showView('vipView')">Оформить VIP →</button>
-  <div class="home-vip-benefits-viewport" aria-label="Преимущества VIP">
+  <div class="home-vip-controls"><span>Листайте преимущества</span><div><button type="button" class="secondary" aria-label="Предыдущие преимущества" onclick="window.moveVipBenefits(-1)">‹</button><button type="button" class="secondary" aria-label="Следующие преимущества" onclick="window.moveVipBenefits(1)">›</button><button type="button" class="secondary" id="vipBenefitsPause" onclick="window.toggleVipBenefitsAutoplay()">Пауза</button></div></div>
+  <div class="home-vip-benefits-viewport" id="homeVipBenefitsViewport" aria-label="Преимущества VIP">
    <div class="home-vip-benefits-track">
    <div class="home-vip-benefit-card"><span class="home-vip-benefit-icon">💸</span><strong>Кэшбэк 5%</strong><small>Возвращаем баллы на внутренний баланс после оплаты заказа.</small></div>
    <div class="home-vip-benefit-card"><span class="home-vip-benefit-icon">🏷️</span><strong>Скидка VIP −5%</strong><small>Дополнительная скидка на покупки — поверх обычных скидок.</small></div>
@@ -6892,5 +6914,39 @@ async function loadAiReports(){
 })();
 </script>
 
+
+<script>
+(function(){
+ const viewport=document.getElementById('homeVipBenefitsViewport');
+ if(!viewport||viewport.dataset.ready==='1')return;
+ viewport.dataset.ready='1';
+ const track=viewport.querySelector('.home-vip-benefits-track');
+ let paused=false,interacting=false,last=0;
+ const pauseButton=document.getElementById('vipBenefitsPause');
+ function updateButton(){if(pauseButton)pauseButton.textContent=paused?'Продолжить':'Пауза'}
+ window.moveVipBenefits=function(direction){
+  paused=true;updateButton();
+  viewport.scrollBy({left:direction*190,behavior:'smooth'});
+ };
+ window.toggleVipBenefitsAutoplay=function(){paused=!paused;updateButton()};
+ viewport.addEventListener('pointerdown',()=>{interacting=true});
+ ['pointerup','pointercancel','pointerleave'].forEach(name=>viewport.addEventListener(name,()=>{interacting=false}));
+ viewport.addEventListener('mouseenter',()=>{interacting=true});
+ viewport.addEventListener('mouseleave',()=>{interacting=false});
+ viewport.addEventListener('focusin',()=>{interacting=true});
+ viewport.addEventListener('focusout',()=>{interacting=false});
+ function tick(now){
+  if(!last)last=now;
+  const delta=Math.min(40,now-last);last=now;
+  if(!paused&&!interacting&&track&&viewport.scrollWidth>viewport.clientWidth+4){
+   const half=track.scrollWidth/2;
+   viewport.scrollLeft+=delta*0.018;
+   if(half>0&&viewport.scrollLeft>=half)viewport.scrollLeft-=half;
+  }
+  requestAnimationFrame(tick);
+ }
+ updateButton();requestAnimationFrame(tick);
+})();
+</script>
 </body>
 </html>
