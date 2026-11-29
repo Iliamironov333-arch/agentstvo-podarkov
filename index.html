@@ -1960,6 +1960,18 @@ body.season-winter #menuView .home-vip-panel>.primary{background-image:linear-gr
 body.season-spring #menuView .home-vip-panel>.primary{background-image:linear-gradient(110deg,#d9efd9,#f7fff0,#8fc79a,#d9efd9)!important}
 body.season-summer #menuView .home-vip-panel>.primary{background-image:linear-gradient(110deg,#ffe0b5,#fff2d9,#f0a36f,#ffe0b5)!important}
 @media(prefers-reduced-motion:reduce){#menuView .home-vip-benefits-track,#menuView .home-vip-panel>.primary{animation:none!important}}
+
+/* Reviews: compact auto-rotating carousel, touch-friendly and without pause controls. */
+#menuView .home-reviews-track{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;overflow-y:hidden!important;scroll-snap-type:x mandatory!important;scroll-behavior:smooth!important;-webkit-overflow-scrolling:touch;gap:0!important;padding:2px 0 8px!important;scrollbar-width:none!important;touch-action:pan-x}
+#menuView .home-reviews-track::-webkit-scrollbar{display:none!important}
+#menuView .home-reviews-track .home-review-card{box-sizing:border-box!important;flex:0 0 100%!important;width:100%!important;min-width:100%!important;max-width:100%!important;margin:0!important;padding:12px!important;scroll-snap-align:start!important}
+#menuView .home-reviews-track .home-review-body{font-size:14px!important;line-height:1.45!important;margin:0!important;overflow-wrap:anywhere}
+#menuView .home-reviews-track .home-review-body.is-clamped{display:-webkit-box!important;-webkit-box-orient:vertical!important;-webkit-line-clamp:3!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:normal!important}
+#menuView .home-reviews-track .home-review-body.is-expanded{display:block!important;-webkit-line-clamp:unset!important;overflow:visible!important}
+#menuView .home-review-read-more{display:inline-flex;align-items:center;margin-top:7px;padding:4px 0;border:0;background:transparent;color:var(--gold);font:600 12px inherit;cursor:pointer}
+#menuView .home-reviews-track .home-review-stars{margin:0 0 6px!important}
+@media(prefers-reduced-motion:reduce){#menuView .home-reviews-track{scroll-behavior:auto!important}}
+
 </style>
 </head>
 <body>
@@ -4520,6 +4532,14 @@ function renderAnnouncementCarousel(root,items){
  carousel.addEventListener('pointerup',e=>{if(startX===null)return;const dx=e.clientX-startX;startX=null;if(Math.abs(dx)>38)move(dx<0?1:-1);});
  carousel.addEventListener('pointercancel',()=>{startX=null;});carousel.append(track);if(items.length>1)carousel.append(dots);root.append(carousel);update();schedule();
 }
+let homeReviewsCarouselTimer=null;
+function startHomeReviewsCarousel(track){
+ if(!track)return;
+ const cards=Array.from(track.querySelectorAll('.home-review-card'));
+ if(cards.length<2)return;
+ const advance=()=>{const width=track.clientWidth;if(!width)return;const current=Math.round(track.scrollLeft/width);const next=(current+1)%cards.length;track.scrollTo({left:next*width,behavior:'smooth'});};
+ homeReviewsCarouselTimer=setInterval(advance,6500);
+}
 function makeHomeReviewCard(review,full=false){
  const card=document.createElement('article');card.className='home-review-card'+(full?' full':'');
  const head=document.createElement('div');head.className='home-review-head';
@@ -4529,6 +4549,12 @@ function makeHomeReviewCard(review,full=false){
  const stars=document.createElement('div');stars.className='home-review-stars';const rating=Math.max(1,Math.min(5,Number(review.rating)||5));stars.textContent='★'.repeat(rating)+'☆'.repeat(5-rating);
  const body=document.createElement('p');body.className='home-review-body';body.textContent=String(review.body||'');
  card.append(head,stars,body);
+ if(!full&&body.textContent.length>150){
+  body.classList.add('is-clamped');
+  const more=document.createElement('button');more.type='button';more.className='home-review-read-more';more.textContent='Читать далее';
+  more.addEventListener('click',()=>{const expanded=body.classList.toggle('is-expanded');body.classList.toggle('is-clamped',!expanded);more.textContent=expanded?'Свернуть':'Читать далее';});
+  card.append(more);
+ }
  if(review.can_delete){
   const actions=document.createElement('div');actions.className='home-review-actions';
   const remove=document.createElement('button');remove.type='button';remove.className='secondary home-review-delete';remove.textContent='Удалить отзыв';remove.addEventListener('click',()=>deleteReview(review.id));
@@ -4554,7 +4580,7 @@ async function loadReviews(){
   const stars=document.getElementById('homeReviewsStars');if(stars){const rounded=count?Math.round(average):0;stars.textContent='★'.repeat(rounded)+'☆'.repeat(5-rounded);}
   const countNode=document.getElementById('homeReviewsCount');if(countNode)countNode.textContent=count+' '+(count===1?'отзыв':count>1&&count<5?'отзыва':'отзывов');
   const summary=document.getElementById('reviewsPageSummary');if(summary)summary.textContent=count+' '+(count===1?'отзыв':count>1&&count<5?'отзыва':'отзывов')+' · средняя оценка '+ratingText;
-  const home=document.getElementById('homeReviewsTrack');if(home){home.replaceChildren();if(!reviews.length){const empty=document.createElement('p');empty.className='muted';empty.textContent='Пока нет отзывов. Вы можете оставить первый!';home.append(empty);}else reviews.slice(0,8).forEach(item=>home.append(makeHomeReviewCard(item))); }
+  const home=document.getElementById('homeReviewsTrack');if(home){if(homeReviewsCarouselTimer){clearInterval(homeReviewsCarouselTimer);homeReviewsCarouselTimer=null;}home.replaceChildren();home.scrollLeft=0;if(!reviews.length){const empty=document.createElement('p');empty.className='muted';empty.textContent='Пока нет отзывов. Вы можете оставить первый!';home.append(empty);}else{reviews.slice(0,8).forEach(item=>home.append(makeHomeReviewCard(item)));startHomeReviewsCarousel(home);}}
   const page=document.getElementById('reviewsPageList');if(page){page.replaceChildren();if(!reviews.length){const empty=document.createElement('p');empty.className='muted';empty.textContent='Пока нет опубликованных отзывов.';page.append(empty);}else reviews.forEach(item=>page.append(makeHomeReviewCard(item,true)));}
   const status=document.getElementById('reviewsPageStatus');if(status)status.textContent=count?'Всего отзывов: '+count:'Станьте первым, кто поделится впечатлением.';
  }catch(error){const status=document.getElementById('reviewsPageStatus');if(status)status.textContent=error.message||'Не удалось загрузить отзывы.';const home=document.getElementById('homeReviewsTrack');if(home)home.textContent='Отзывы временно недоступны.';}
