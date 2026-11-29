@@ -553,6 +553,63 @@ async function createGiftBuilderAnswer(env,history,bundle,catalog,vipActive,allo
   const parsed=JSON.parse(match[0]);return {reply:String(parsed.reply||"Готово.").slice(0,3000),updates:parsed.updates&&typeof parsed.updates==="object"?parsed.updates:null};
 }
 
+function normalizeAgentPlainText(value) {
+  let text = String(value || "").replace(/\r\n?/g, "\n");
+  const lines = text.split("\n");
+  const output = [];
+  let tableHeaders = null;
+  let tableIndex = 0;
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim();
+    if (!line) {
+      if (output.length && output[output.length - 1] !== "") output.push("");
+      tableHeaders = null;
+      continue;
+    }
+
+    if (line.includes("|")) {
+      const cells = line.replace(/^\|+|\|+$/g, "").split("|").map(cell => cell.trim());
+      const isDivider = cells.length > 0 && cells.every(cell => /^:?-{3,}:?$/.test(cell));
+      if (isDivider) continue;
+
+      if (!tableHeaders) {
+        tableHeaders = cells;
+        continue;
+      }
+
+      tableIndex++;
+      const details = cells.map((cell, index) => {
+        const heading = String(tableHeaders[index] || "").replace(/^[№#]+\s*/, "").trim();
+        return heading ? heading + ": " + cell : cell;
+      }).filter(Boolean);
+      if (details.length) output.push(tableIndex + ". " + details.join(". "));
+      continue;
+    }
+
+    tableHeaders = null;
+    output.push(line);
+  }
+
+  text = output.join("\n");
+  text = text
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, "$1")
+    .replace(/<\/?(?:strong|b|em|i|u|code|p|div|span|br)[^>]*>/gi, "")
+    .replace(/^\s{0,3}#{1,6}\s*/gm, "")
+    .replace(/^\s*>\s?/gm, "")
+    .replace(/\*{1,3}|_{1,3}|~{2,}/g, "")
+    .replace(/`{1,3}/g, "")
+    .replace(/[|]/g, " — ")
+    .replace(/[«»„“”‘’"']/g, "")
+    .replace(/^\s*[-+]\s+/gm, "• ")
+    .replace(/^\s*---+\s*$/gm, "")
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+
+  return text.slice(0, 4000);
+}
+
 async function createSupportAnswer(env, history, isVip, customerContext = {}, navigationActions = [], catalogContext = {}) {
   if (!env.AI) throw new Error("ИИ-помощник временно недоступен: Workers AI не подключён.");
   const questionsUsed = history.reduce((total, item) => total + (item.role === "assistant" ? (String(item.content || "").match(/\?/g) || []).length : 0), 0);
@@ -644,7 +701,7 @@ async function createSupportAnswer(env, history, isVip, customerContext = {}, na
     failure.diagnostic = diagnostic;
     throw failure;
   }
-  return answer.trim().slice(0, 4000);
+  return normalizeAgentPlainText(answer);
 }
 
 
