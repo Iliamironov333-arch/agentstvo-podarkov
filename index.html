@@ -1944,6 +1944,45 @@ body.season-spring #menuView .home-vip-panel>.primary{background-image:linear-gr
 body.season-summer #menuView .home-vip-panel>.primary{background-image:linear-gradient(110deg,#ffe0b5,#fff2d9,#f0a36f,#ffe0b5)!important}
 @media(prefers-reduced-motion:reduce){#menuView .home-vip-benefits-track,#menuView .home-vip-panel>.primary{animation:none!important}}
 </style>
+
+<style>
+/* Главная: единый вид карусели работ и VIP, без затемнения/размытия по краям. */
+#menuView .home-vip-benefits-viewport{
+  overflow-x:auto!important;overflow-y:hidden;scrollbar-width:none;
+  -webkit-overflow-scrolling:touch;touch-action:pan-x;
+  overscroll-behavior-x:contain;cursor:grab;mask-image:none!important;
+  -webkit-mask-image:none!important;
+}
+#menuView .home-vip-benefits-viewport::-webkit-scrollbar{display:none}
+#menuView .home-vip-benefits-viewport:active{cursor:grabbing}
+#menuView .home-vip-benefits-viewport.paused .home-vip-benefits-track{
+  animation-play-state:paused!important;
+}
+#menuView .home-vip-benefits-track{
+  animation:homeWorksMarquee 44s linear infinite!important;
+  will-change:transform;
+}
+#menuView .home-vip-benefits-viewport:hover .home-vip-benefits-track{
+  animation-play-state:paused!important;
+}
+/* Овальный сине-голубой градиент — фирменный акцент главного меню. */
+#ownerAdminCard{
+  border:1px solid #8bdcff!important;border-radius:999px!important;
+  background:linear-gradient(115deg,#2867d8 0%,#36a8ef 52%,#77d7ff 100%)!important;
+  color:#fff!important;box-shadow:0 5px 16px #1675c955!important;
+  min-height:44px!important;font-weight:800!important;
+}
+#menuView .home-ai-order-panel>.primary{
+  border:1px solid #8bdcff!important;border-radius:999px!important;
+  background:linear-gradient(115deg,#2867d8 0%,#36a8ef 52%,#77d7ff 100%)!important;
+  color:#fff!important;box-shadow:0 4px 14px #1675c933!important;
+}
+/* VIP-кнопка остаётся в общей сезонной палитре primary, без отдельной перекраски. */
+#menuView .home-vip-panel>.primary{
+  animation:none!important;background-image:none!important;
+}
+</style>
+
 </head>
 <body>
 <header>
@@ -1996,6 +2035,7 @@ body.season-summer #menuView .home-vip-panel>.primary{background-image:linear-gr
   <div class="home-vip-heading"><div><small>БОЛЬШЕ ВОЗМОЖНОСТЕЙ</small><h2>👑 VIP Агентства</h2><p>Особые условия обслуживания и дополнительные преимущества.</p></div><span class="home-vip-crown">✦</span></div>
   <div id="homeVipStatus" class="home-vip-status">Проверяем ваш статус…</div>
   <button class="primary home-wide-button" type="button" onclick="showView('vipView')">Оформить VIP →</button>
+  <div class="home-works-controls home-vip-controls"><span>Листайте преимущества вручную или остановите прокрутку</span><button id="homeVipPauseButton" class="secondary" type="button" onclick="toggleHomeVipPause()" aria-pressed="false">Ⅱ Пауза</button></div>
   <div class="home-vip-benefits-viewport" id="homeVipBenefitsViewport" aria-label="Преимущества VIP">
    <div class="home-vip-benefits-track">
    <div class="home-vip-benefit-card"><span class="home-vip-benefit-icon">💸</span><strong>Кэшбэк 5%</strong><small>Возвращаем баллы на внутренний баланс после оплаты заказа.</small></div>
@@ -6926,6 +6966,18 @@ async function loadAiReports(){
 </script>
 
 
+
+
+<script>
+function toggleHomeVipPause(){
+ const viewport=document.getElementById('homeVipBenefitsViewport');
+ const button=document.getElementById('homeVipPauseButton');
+ if(!viewport||!button)return;
+ const paused=viewport.classList.toggle('paused');
+ button.textContent=paused?'▶ Продолжить':'Ⅱ Пауза';
+ button.setAttribute('aria-pressed',String(paused));
+}
+</script>
 
 </body>
 </html>
