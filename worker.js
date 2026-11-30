@@ -3439,18 +3439,64 @@ if (path === "/api/admin/packs" && method === "GET") {
           "SELECT id,title,description,image_url FROM products WHERE id=? AND is_active=1 LIMIT 1"
         ).bind(productId).first();
         if (!product) return json({ error: "Работа не найдена или больше не опубликована." }, 404, origin);
-        if (!(await tableExists(env, "product_images"))) {
-          return json({ error: "Фотография этой работы пока недоступна для анализа." }, 422, origin);
+        let imageBase64 = "";
+        let mimeType = "";
+        // The live catalog stores product photos in Cloudinary via products.image_url.
+        // product_images is an optional legacy upload table and is empty for catalog items.
+        if (await tableExists(env, "product_images")) {
+          const storedImage = await env.DB.prepare("SELECT mime_type,image_data FROM product_images WHERE product_id=?")
+            .bind(productId).first();
+          if (storedImage?.image_data) {
+            mimeType = String(storedImage.mime_type || "image/jpeg").toLowerCase();
+            imageBase64 = String(storedImage.image_data)
+              .replace(/^data:image\/[a-z0-9.+-]+;base64,/i, "")
+              .replace(/\s/g, "");
+          }
         }
-        const image = await env.DB.prepare("SELECT mime_type,image_data FROM product_images WHERE product_id=?")
-          .bind(productId).first();
-        if (!image?.image_data) return json({ error: "У этой работы пока нет фотографии для обзора." }, 422, origin);
-        const mimeType = String(image.mime_type || "image/jpeg").toLowerCase();
+        if (!imageBase64 && product.image_url) {
+          let imageUrl;
+          try { imageUrl = new URL(String(product.image_url)); } catch {}
+          if (!imageUrl || imageUrl.protocol !== "https:" || imageUrl.hostname !== "res.cloudinary.com") {
+            return json({ error: "Ссылка на фотографию работы недействительна." }, 422, origin);
+          }
+          try {
+            const imageResponse = await fetch(imageUrl.toString(), {
+              headers: { Accept: "image/webp,image/jpeg,image/png,image/gif;q=0.8" },
+              redirect: "follow"
+            });
+            if (!imageResponse.ok) {
+              console.error("Product image fetch failed:", imageResponse.status, imageUrl.pathname.slice(0,180));
+              return json({ error: "Не удалось загрузить фотографию работы из хранилища. Попробуйте позже." }, 502, origin);
+            }
+            const finalUrl = new URL(imageResponse.url || imageUrl.toString());
+            if (finalUrl.protocol !== "https:" || finalUrl.hostname !== "res.cloudinary.com") {
+              return json({ error: "Хранилище вернуло недопустимый адрес фотографии." }, 502, origin);
+            }
+            mimeType = String(imageResponse.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+            if (!/^image\/(jpeg|jpg|png|webp|gif)$/.test(mimeType)) {
+              console.error("Unsupported product image content type:", mimeType);
+              return json({ error: "Формат фотографии не поддерживается для обзора." }, 415, origin);
+            }
+            const imageBuffer = await imageResponse.arrayBuffer();
+            if (!imageBuffer.byteLength || imageBuffer.byteLength > 8 * 1024 * 1024) {
+              return json({ error: "Фотография слишком большая для анализа." }, 413, origin);
+            }
+            const bytes = new Uint8Array(imageBuffer);
+            let binary = "";
+            for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+              binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+            }
+            imageBase64 = btoa(binary);
+          } catch (imageError) {
+            console.error("Product image download error:", String(imageError).slice(0,300));
+            return json({ error: "Не удалось получить фотографию работы для анализа." }, 502, origin);
+          }
+        }
+        if (!imageBase64) return json({ error: "У этой работы пока нет доступной фотографии для обзора." }, 422, origin);
         if (!/^image\/(jpeg|jpg|png|webp|gif)$/.test(mimeType)) {
-          return json({ error: "Формат фотографии не поддерживается для обзора." }, 422, origin);
+          return json({ error: "Формат фотографии не поддерживается для обзора." }, 415, origin);
         }
-        const imageBase64 = String(image.image_data).replace(/^data:image\/[a-z0-9.+-]+;base64,/i, "").replace(/\s/g, "");
-        if (!imageBase64 || imageBase64.length > 10 * 1024 * 1024) {
+        if (imageBase64.length > 11 * 1024 * 1024) {
           return json({ error: "Фотография слишком большая для анализа." }, 413, origin);
         }
         const vip = await env.DB.prepare(
