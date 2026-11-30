@@ -1078,10 +1078,15 @@ async function handleWebhook(request, env) {
         try {
           const aiDraft = await env.DB.prepare("SELECT id,chat_id,telegram_id,details_json FROM ai_order_drafts WHERE order_id=? AND status='approved'").bind(order.id).first();
           if (aiDraft) {
-            await env.DB.prepare("UPDATE ai_order_drafts SET status='paid',updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(aiDraft.id).run();
             let draftDetails={};try{draftDetails=JSON.parse(aiDraft.details_json||"{}");}catch{}
+            const method=String(draftDetails.delivery_method||"");
+            const fulfillment=method==="pickup"?"awaiting_pickup":method==="delivery"?"in_transit":"awaiting_delivery";
+            await env.DB.prepare("UPDATE orders SET fulfillment_status=? WHERE id=? AND telegram_id=? AND payment_status='paid'").bind(fulfillment,order.id,telegramId).run();
+            await env.DB.prepare("UPDATE ai_order_drafts SET status='paid',updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(aiDraft.id).run();
             const customerChatId=draftDetails.source==="group"?String(aiDraft.telegram_id):String(aiDraft.chat_id);
-            await telegram(env,"sendMessage",{chat_id:customerChatId,text:"✅ Оплата Вашего индивидуального заказа успешно получена! Заказ передан владельцу в работу."});
+            const deliveryInfo=await env.DB.prepare("SELECT address,distance_km,delivery_stars FROM order_delivery WHERE order_id=?").bind(order.id).first();
+            const deliveryText=method==="pickup"?"Статус: ожидает в пункте выдачи.\\nАдрес: Новаторов, 8.":method==="delivery"?"Статус: доставляется.\\nАдрес: "+String(deliveryInfo?.address||"")+"\\nДоставка: "+Number(deliveryInfo?.distance_km||0)+" км · "+Number(deliveryInfo?.delivery_stars||0)+" ⭐.":"";
+            await telegram(env,"sendMessage",{chat_id:customerChatId,text:"✅ Оплата Вашего индивидуального заказа успешно получена! Заказ передан владельцу в работу.\\n\\n"+deliveryText});
           }
         } catch (error) { console.error("AI custom order confirmation failed:",String(error).slice(0,300)); }
         await notifyOwner(env,"🎨 Оплачен индивидуальный заказ\nID: "+order.id+"\nПокупатель: "+telegramId+"\nРабота: "+custom.subject+"\nИтого: "+order.total_stars+" ⭐\nСписано с баланса: "+Number(order.balance_applied_stars||0)+" ⭐\nОплачено Telegram: "+payment.total_amount+" ⭐");
@@ -4146,7 +4151,7 @@ if (path === "/api/admin/packs" && method === "GET") {
       }
 
       if (path === "/api/my/ai-orders" && method === "GET") {
-        const rows=await env.DB.prepare("SELECT id,chat_id,telegram_id,first_name,subject,details_json,status,created_at,updated_at,group_message_id,order_id,estimated_stars,approved_stars FROM ai_order_drafts WHERE telegram_id=? AND status IN ('collecting','review','approved','paid','cancelled') ORDER BY created_at DESC LIMIT 50").bind(String(telegramId)).all();
+        const rows=await env.DB.prepare("SELECT d.id,d.chat_id,d.telegram_id,d.first_name,d.subject,d.details_json,d.status,d.created_at,d.updated_at,d.group_message_id,d.order_id,d.estimated_stars,d.approved_stars,o.payment_status,o.fulfillment_status,od.address AS delivery_address,od.distance_km,od.delivery_stars FROM ai_order_drafts d LEFT JOIN orders o ON o.id=d.order_id LEFT JOIN order_delivery od ON od.order_id=d.order_id WHERE d.telegram_id=? AND d.status IN ('collecting','review','approved','paid','cancelled') ORDER BY d.created_at DESC LIMIT 50").bind(String(telegramId)).all();
         const orders=(rows.results||[]).map(row=>{
           let details={};try{details=JSON.parse(row.details_json||"{}");}catch{}
           const source=String(details.source||"");
@@ -4159,6 +4164,9 @@ if (path === "/api/admin/packs" && method === "GET") {
           return {id:row.id,subject:"Авторская работа",source,status:row.status,created_at:row.created_at,updated_at:row.updated_at,
             estimated_stars:Number(row.estimated_stars||0),approved_stars:Number(row.approved_stars||0),
             support_conversation_id:source==="miniapp_support_chat"?String(details.support_conversation_id||""):null,delivery_method:details.delivery_method||null,
+            delivery_address:row.delivery_address||details.delivery_quote?.address||details.delivery_address||null,distance_km:Number(row.distance_km??details.delivery_quote?.distance_km??0),delivery_stars:Number(row.delivery_stars??details.delivery_quote?.delivery_stars??0),
+            payment_status:row.payment_status||null,fulfillment_status:row.fulfillment_status||null,
+            display_status:row.status==="review"?"Изготавливается":row.status==="approved"?"Ожидает оплаты":row.status==="paid"?(row.fulfillment_status==="in_transit"?"Доставляется":row.fulfillment_status==="awaiting_pickup"?"Ожидает в пункте выдачи":"Оплачен"):row.status==="collecting"?"Сбор данных":String(row.status||""),
             group_url,can_cancel:["collecting","review"].includes(String(row.status))&&!row.order_id,
             chat_deleted:details.chat_deleted===true};
         }).filter(row=>!row.chat_deleted);
