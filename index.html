@@ -6501,7 +6501,7 @@ async function loadMe() {
   let aiDraftLoadFailed=false;
   const aiDraftData=await apiFetch('/api/my/ai-orders').catch(()=>{aiDraftLoadFailed=true;return {orders:[]};});
   const aiDrafts=Array.isArray(aiDraftData.orders)?aiDraftData.orders:[];
-  const unfinishedAi=aiDrafts.filter(x=>["collecting","review","approved"].includes(String(x.status))&&!x.chat_deleted);
+  const unfinishedAi=aiDrafts.filter(x=>["collecting","review","approved"].includes(String(x.status))&&!x.chat_deleted&&!x.order_id);
   const aiDraftCards=unfinishedAi.map(x=>{
     const id=String(x.id).replace(/[^a-zA-Z0-9_-]/g,"");
     const state=x.display_status|| (x.status==="review"?"Изготавливается":x.status==="approved"?"Ожидает оплаты":"Сбор данных");
