@@ -569,10 +569,10 @@ async function aiGroupOrderStep(env,chatId,user,text,settings,replyToMessageId,r
   details.conversation=Array.isArray(details.conversation)?details.conversation:[];
   if(details.delivery_choice_pending===true){
     const method=aiParseDeliveryMethod(text);let deliveryReply;
-    if(!method)deliveryReply="Пожалуйста, выберите способ получения.\\n\\n"+aiDeliveryChoicePrompt();
+    if(!method)deliveryReply="Пожалуйста, выберите способ получения.\n\n"+aiDeliveryChoicePrompt();
     else if(method==="pickup"){
       details.delivery_method="pickup";details.delivery_address="Самовывоз — пункт выдачи: Новаторов, 8";details.delivery_quote={address:details.delivery_address,distance_km:0,delivery_stars:0,total_delivery_stars:0};details.delivery_choice_pending=false;details.proposal_pending_customer=true;
-      deliveryReply=aiDeliverySummary(details)+"\\n\\nПроверьте, пожалуйста, всё ли верно. Если да, ответьте «Да, оформляем».";
+      deliveryReply=aiDeliverySummary(details)+"\n\nПроверьте, пожалуйста, всё ли верно. Если да, ответьте «Да, оформляем».";
     }else{
       details.delivery_method="delivery";details.delivery_choice_pending=false;details.delivery_address_pending=true;
       deliveryReply="Укажите полный адрес доставки в Екатеринбурге: улицу и номер дома. Я рассчитаю маршрут от пункта выдачи на Новаторов, 8 по тарифу 23 ⭐/км.";
@@ -583,8 +583,8 @@ async function aiGroupOrderStep(env,chatId,user,text,settings,replyToMessageId,r
   }
   if(details.delivery_address_pending===true){
     let deliveryReply;
-    try{const quote=await aiCalculateDeliveryQuote(text);details.delivery_quote=quote;details.delivery_address=quote.address;details.delivery_address_pending=false;details.proposal_pending_customer=true;deliveryReply="Адрес проверен!\\n\\n"+aiDeliverySummary(details)+"\\n\\nЕсли всё верно, ответьте «Да, оформляем». Если нужно изменить адрес — отправьте новый.";
-    }catch(error){deliveryReply=String(error?.message||"Не удалось рассчитать доставку.")+"\\nПожалуйста, отправьте адрес ещё раз.";}
+    try{const quote=await aiCalculateDeliveryQuote(text);details.delivery_quote=quote;details.delivery_address=quote.address;details.delivery_address_pending=false;details.proposal_pending_customer=true;deliveryReply="Адрес проверен!\n\n"+aiDeliverySummary(details)+"\n\nЕсли всё верно, ответьте «Да, оформляем». Если нужно изменить адрес — отправьте новый.";
+    }catch(error){deliveryReply=String(error?.message||"Не удалось рассчитать доставку.")+"\nПожалуйста, отправьте адрес ещё раз.";}
     details.conversation.push({role:"user",content:String(text).slice(0,1000)},{role:"assistant",content:deliveryReply});details.conversation=details.conversation.slice(-24);
     await env.DB.prepare("UPDATE ai_order_drafts SET details_json=?,updated_at=CURRENT_TIMESTAMP,last_activity_at=CURRENT_TIMESTAMP WHERE id=? AND status='collecting'").bind(JSON.stringify(details),active.id).run();
     await aiGroupOrderReply(env,chatId,user.id,active.id,details,deliveryReply,replyToMessageId);return true;
