@@ -4269,7 +4269,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
             conversation.push({role:"assistant",content:acceptedReply});conversation=conversation.slice(-24);
             const details={...previous,source:"miniapp_workshop",ai_enabled:true,proposal_pending_customer:false,customer_accepted:true,customer_accepted_at:new Date().toISOString(),conversation,owner_messages:ownerMessages};
             await env.DB.prepare("UPDATE ai_order_drafts SET subject=?,details_json=?,status='review',updated_at=CURRENT_TIMESTAMP,last_activity_at=CURRENT_TIMESTAMP WHERE id=? AND telegram_id=? AND status='collecting'").bind(subject,JSON.stringify(details),draftId,String(telegramId)).run();
-            await notifyOwner(env,"🎁 ПОКУПАТЕЛЬ СОГЛАСИЛСЯ ОФОРМИТЬ ИНДИВИДУАЛЬНЫЙ ЗАКАЗ\nID: "+draftId+"\nКлиент: "+(user.first_name||"Покупатель")+" · Telegram ID: "+telegramId+"\nПредварительная оценка: "+estimatedStars+" ⭐\nСпособ получения: "+aiDeliveryMethodLabel(details.delivery_method)+".\n\nПокупатель явно согласился с предложением. Проверьте описание и цену в Админ-панели → ИИ-заказы.");
+            await notifyOwner(env,"🎁 ПОКУПАТЕЛЬ СОГЛАСИЛСЯ ОФОРМИТЬ ИНДИВИДУАЛЬНЫЙ ЗАКАЗ\nID: "+draftId+"\nКлиент: "+(user.first_name||"Покупатель")+" · Telegram ID: "+telegramId+"\nПредварительная оценка: "+estimatedStars+" ⭐\n"+aiDeliverySummary(details)+"\n\nПокупатель явно согласился с предложением. Проверьте описание и цену в Админ-панели → ИИ-заказы.");
             return json({ok:true,reply:acceptedReply,ready:true,status:"review",questions_used:conversation.filter(m=>m.role==="user").length,draft_id:draftId,estimated_stars:estimatedStars,ai_enabled:true,handoff:false,conversation},200,origin);
           }
           if(previous.proposal_pending_customer===true)previous.proposal_pending_customer=false;
@@ -4348,7 +4348,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
         if(draft.status==="collecting"&&details.proposal_pending_customer===true&&await classifyCraftOrderAcceptance(env,details.conversation)){
           reply="Спасибо! Ваше согласие записано. Я передал предложение владельцу Агентства для проверки описания и окончательной цены. После подтверждения Вы получите дальнейшие инструкции. ✨";
           details.proposal_pending_customer=false;details.customer_accepted=true;details.customer_accepted_at=new Date().toISOString();nextStatus="review";
-          await notifyOwner(env,"🎁 ПОКУПАТЕЛЬ СОГЛАСИЛСЯ ОФОРМИТЬ ИНДИВИДУАЛЬНЫЙ ЗАКАЗ\nID: "+draftId+"\nКлиент: "+telegramId+"\nПредварительная оценка: "+estimatedStars+" ⭐\nСпособ получения: "+aiDeliveryMethodLabel(details.delivery_method)+".\n\nПокупатель явно согласился с предложением. Проверьте описание и цену в Админ-панели → ИИ-заказы.");
+          await notifyOwner(env,"🎁 ПОКУПАТЕЛЬ СОГЛАСИЛСЯ ОФОРМИТЬ ИНДИВИДУАЛЬНЫЙ ЗАКАЗ\nID: "+draftId+"\nКлиент: "+telegramId+"\nПредварительная оценка: "+estimatedStars+" ⭐\n"+aiDeliverySummary(details)+"\n\nПокупатель явно согласился с предложением. Проверьте описание и цену в Админ-панели → ИИ-заказы.");
           details.conversation.push({role:"assistant",content:reply});details.conversation=details.conversation.slice(-24);
         }else if(details.ai_enabled!==false){try{
           if(draft.status==="collecting"){
@@ -4633,7 +4633,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
               await notifyOwner(env,"🟢 НОВЫЙ ЧЕРНОВИК ИНДИВИДУАЛЬНОЙ РАБОТЫ ИЗ ЧАТА ПОМОЩНИКА\nID: "+draftId+"\nКлиент: "+(user.first_name||"Покупатель")+" · Telegram ID: "+telegramId+"\nДиалог Mini App: "+conversationId+"\n\nПокупатель явно попросил заказать индивидуальную работу. Черновик сохранён в Админ-панели → ИИ-заказы.");
             }
             if(customerAccepted){
-              await notifyOwner(env,"🎁 ПОКУПАТЕЛЬ СОГЛАСИЛСЯ ОФОРМИТЬ ИНДИВИДУАЛЬНЫЙ ЗАКАЗ\nID: "+draftId+"\nКлиент: "+telegramId+"\nПредварительная оценка: "+estimatedStars+" ⭐\nСпособ получения: "+aiDeliveryMethodLabel(draftDetails.delivery_method)+".\n\nПокупатель явно согласился с предложением. Проверьте описание и цену в Админ-панели → ИИ-заказы.");
+              await notifyOwner(env,"🎁 ПОКУПАТЕЛЬ СОГЛАСИЛСЯ ОФОРМИТЬ ИНДИВИДУАЛЬНЫЙ ЗАКАЗ\nID: "+draftId+"\nКлиент: "+telegramId+"\nПредварительная оценка: "+estimatedStars+" ⭐\n"+aiDeliverySummary(draftDetails)+"\n\nПокупатель явно согласился с предложением. Проверьте описание и цену в Админ-панели → ИИ-заказы.");
             }
             const refreshed = await env.DB.prepare("SELECT id,assistant_type,title,created_at,updated_at FROM support_conversations WHERE telegram_id=? AND deleted_at IS NULL ORDER BY updated_at DESC LIMIT ?")
               .bind(telegramId,chatLimit).all();
