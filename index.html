@@ -3442,7 +3442,7 @@ async function loadWorkDetailOverview(product,section,modal){
  section.replaceChildren();
  const header=document.createElement("div");header.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px;";
  const title=document.createElement("strong");title.textContent="✦ Обзор от ИИ";title.style.cssText="font-size:15px;font-weight:750;color:var(--text,inherit);";
- const status=document.createElement("span");status.textContent="Agent думает…";status.style.cssText="font-size:12px;color:var(--muted,#8b929c);white-space:nowrap;";
+ const status=document.createElement("span");status.textContent=vipStatusVerified&&vipActive?"Agent Pro думает…":"Agent думает…";status.style.cssText="font-size:12px;color:var(--muted,#8b929c);white-space:nowrap;";
  header.append(title,status);
  const body=document.createElement("p");body.textContent="Изучаем фотографию работы и сведения автора…";body.style.cssText="margin:0;font-size:14px;line-height:1.6;color:var(--text,inherit);";
  section.append(header,body);
