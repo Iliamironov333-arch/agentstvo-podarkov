@@ -377,6 +377,18 @@ function aiOrderAcceptance(message){
  const value=String(message||"").trim().toLowerCase().replace(/ё/g,"е").replace(/[!.,;:]+$/g,"").trim();
  return /^(?:да|ага|угу|согласен(?:на)?|подтверждаю|оформляем|заказываем|беру|подходит|все подходит|мне подходит|мне все подходит|меня устраивает|мне все устраивает|да,?\s*(?:мне\s+)?(?:все\s+)?(?:подходит|устраивает)|да,?\s*давайте\s*(?:оформим|закажем)|да,?\s*оформляем|да,?\s*заказываем)$/i.test(value);
 }
+function aiParseDeliveryMethod(value){
+  const text=String(value||"").toLowerCase().replace(/ё/g,"е").trim();
+  if(/самовывоз|пункт[еа] выдачи|заберу сам|заберу сама|самостоятельно заберу|сам приеду|сама приеду/.test(text))return "pickup";
+  if(/доставк|курьер|привез|на дом/.test(text))return "delivery";
+  return null;
+}
+function aiDeliveryMethodLabel(method){
+  return method==="pickup"?"Самовывоз — клиент заберёт заказ в пункте выдачи":"Доставка — курьером";
+}
+function aiDeliveryChoicePrompt(){
+  return "Как Вам удобнее получить готовую работу? Напишите «Доставка» или «Самовывоз» (самостоятельно заберу из пункта выдачи).";
+}
 async function aiApplyPromoToDraft(env,draftId,telegramId,message,details,estimatedStars=0){
  const raw=String(message||"").trim();
   let match=raw.match(/^(?:промокод|промо[- ]?код|код)\s*[:№-]?\s*([A-Z0-9_-]{3,32})$/i);
@@ -530,6 +542,19 @@ async function aiGroupOrderStep(env,chatId,user,text,settings,replyToMessageId,r
     return true;
   }
   details.conversation=Array.isArray(details.conversation)?details.conversation:[];
+  if(details.delivery_choice_pending===true){
+    const method=aiParseDeliveryMethod(text);
+    let deliveryReply;
+    if(!method)deliveryReply="Пожалуйста, выберите способ получения: доставка курьером или самовывоз из пункта выдачи.\n\n"+aiDeliveryChoicePrompt();
+    else{
+      details.delivery_method=method;details.delivery_choice_pending=false;details.proposal_pending_customer=true;
+      deliveryReply="Записал способ получения: "+aiDeliveryMethodLabel(method)+".\n\nПроверьте, пожалуйста, всё ли верно. Если да, напишите «Да, оформляем». Если нужно что-то изменить — напишите, что именно. ✨";
+    }
+    details.conversation.push({role:"user",content:String(text).slice(0,1000)},{role:"assistant",content:deliveryReply});details.conversation=details.conversation.slice(-24);
+    await env.DB.prepare("UPDATE ai_order_drafts SET details_json=?,updated_at=CURRENT_TIMESTAMP,last_activity_at=CURRENT_TIMESTAMP WHERE id=? AND status='collecting'").bind(JSON.stringify(details),active.id).run();
+    await aiGroupOrderReply(env,chatId,user.id,active.id,details,deliveryReply,replyToMessageId);
+    return true;
+  }
   if(details.proposal_pending_customer===true&&aiOrderAcceptance(text)){
     details.conversation.push({role:"user",content:String(text).slice(0,1000)});
     details.customer_accepted=true;details.customer_accepted_at=new Date().toISOString();details.proposal_pending_customer=false;
@@ -591,11 +616,11 @@ async function aiGroupOrderStep(env,chatId,user,text,settings,replyToMessageId,r
         await aiLog(env,{chat_id:chatId,actor:"ai_order_estimator",target:user.id,type:"group_order_estimate_failed",details:{draft_id:active.id,error:String(error).slice(0,180)}});
       }
       details.estimated_stars=estimatedStars;
-      details.proposal_pending_customer=true;details.customer_accepted=false;
+      details.delivery_choice_pending=true;details.proposal_pending_customer=false;details.customer_accepted=false;
       await env.DB.prepare("UPDATE ai_order_drafts SET subject=?,details_json=?,estimated_stars=?,status='collecting',updated_at=CURRENT_TIMESTAMP,last_activity_at=CURRENT_TIMESTAMP WHERE id=? AND status='collecting'").bind(subject,JSON.stringify(details),estimatedStars,active.id).run();
       const estimateNotice=estimatedStars?"\nПредварительная оценка: "+estimatedStars+" ⭐.":"\nВладелец уточнит цену после проверки.";
       const promoNotice=details.promo_code?"\nПромокод "+details.promo_code+" · скидка "+details.promo_discount_percent+"% будет учтена при подтверждении.":"";
-      await aiGroupOrderReply(env,chatId,user.id,active.id,details,"Проверьте итоговое предложение:\n\n"+details.summary+estimateNotice+promoNotice+"\n\nЕсли всё подходит, напишите «Да, оформляем». Если хотите изменить детали — напишите, что поправить. Счёт появится только после Вашего согласия и подтверждения владельцем. ✨",replyToMessageId);
+      await aiGroupOrderReply(env,chatId,user.id,active.id,details,"Проверьте итоговое предложение:\n\n"+details.summary+estimateNotice+promoNotice+"\n\n"+aiDeliveryChoicePrompt(),replyToMessageId);
       await aiLog(env,{chat_id:chatId,actor:user.id,target:env.ADMIN_TELEGRAM_ID,type:"group_order_proposal_sent",details:{draft_id:active.id}});return true;
     }
     details.step="item";details.order_fields={};
@@ -707,6 +732,13 @@ async function aiApproveOrder(env, callback) {
     if(realCallback)await aiTelegram(env,"answerCallbackQuery",{callback_query_id:callback.id,text:"Покупатель ещё не согласился с предложением. Подтверждение заказа пока недоступно.",show_alert:true});
     return false;
   }
+  if(!["delivery","pickup"].includes(String(draftDetails.delivery_method||""))){
+    if(realCallback)await aiTelegram(env,"answerCallbackQuery",{callback_query_id:callback.id,text:"Покупатель ещё не выбрал доставку или самовывоз. Попросите его указать способ получения.",show_alert:true});
+    await aiNotifyOwner(env,"⚠️ ИИ-заказ "+id+": не выбран способ получения. Попросите клиента ответить в чате «Доставка» или «Самовывоз».");
+    return false;
+  }
+  const deliveryMethod=draftDetails.delivery_method;
+  const deliveryAddress=deliveryMethod==="pickup"?"Самовывоз — пункт выдачи: Новаторов, 8":"Доставка — адрес будет уточнён с покупателем после оплаты";
   const isGroupOrder=draftDetails.source==="group";
   if(isGroupOrder){
     try{
@@ -752,7 +784,9 @@ async function aiApproveOrder(env, callback) {
       .bind(orderId,String(draft.telegram_id),title,baseAmount,discountPercent,amount,promoCode||null,discountStars),
     env.DB.prepare("INSERT INTO custom_orders(id,telegram_id,username,first_name,subject,answers_json,total_stars,status) SELECT ?,?,?,?,?,?, ?,'pending' WHERE changes()=1")
       .bind(orderId,String(draft.telegram_id),draft.username,draft.first_name,title,draft.details_json,amount),
-    ...(promo?[env.DB.prepare("INSERT INTO promo_redemptions(order_id,code,telegram_id,discount_stars,status) SELECT ?,?,?,?,'reserved' WHERE changes()=1").bind(orderId,promoCode,String(draft.telegram_id),promoDiscountStars)]:[])
+    ...(promo?[env.DB.prepare("INSERT INTO promo_redemptions(order_id,code,telegram_id,discount_stars,status) SELECT ?,?,?,?,'reserved' WHERE changes()=1").bind(orderId,promoCode,String(draft.telegram_id),promoDiscountStars)]:[]),
+    env.DB.prepare("INSERT INTO order_delivery(order_id,telegram_id,address,delivery_details,delivery_note,distance_km,delivery_stars,priority_delivery,priority_stars) SELECT ?,?,?,?,?,0,0,0,0 WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND telegram_id=?)")
+      .bind(orderId,String(draft.telegram_id),deliveryAddress,JSON.stringify({method:deliveryMethod,source:"ai_order"}),null,orderId,String(draft.telegram_id))
   ]);
   if(!created[0]?.meta?.changes || created[0].meta.changes!==1 || !created[1]?.meta?.changes || created[1].meta.changes!==1 || !created[2]?.meta?.changes || created[2].meta.changes!==1 || (promo&&(!created[3]?.meta?.changes||created[3].meta.changes!==1))){
     if(promoReserved)await env.DB.prepare("UPDATE promo_codes SET reserved_count=MAX(0,reserved_count-1) WHERE code=?").bind(promoCode).run();
@@ -770,8 +804,8 @@ async function aiApproveOrder(env, callback) {
     if(debit[0]?.meta?.changes===1)balanceUsed=requested;
   }
   const due=Math.max(0,amount-balanceUsed);
-  await env.DB.prepare("UPDATE orders SET balance_applied_stars=?,payment_status=CASE WHEN ?=total_stars THEN 'paid' ELSE 'pending' END,fulfillment_status=CASE WHEN ?=total_stars THEN 'awaiting_delivery' ELSE 'awaiting_payment' END,paid_at=CASE WHEN ?=total_stars THEN CURRENT_TIMESTAMP ELSE NULL END WHERE id=?")
-    .bind(balanceUsed,balanceUsed,balanceUsed,balanceUsed,orderId).run();
+  await env.DB.prepare("UPDATE orders SET balance_applied_stars=?,payment_status=CASE WHEN ?=total_stars THEN 'paid' ELSE 'pending' END,fulfillment_status=CASE WHEN ?=total_stars THEN CASE WHEN ?='pickup' THEN 'awaiting_pickup' ELSE 'in_transit' END ELSE 'awaiting_payment' END,paid_at=CASE WHEN ?=total_stars THEN CURRENT_TIMESTAMP ELSE NULL END WHERE id=?")
+    .bind(balanceUsed,balanceUsed,balanceUsed,deliveryMethod,balanceUsed,orderId).run();
   await env.DB.prepare("UPDATE custom_orders SET status=CASE WHEN ?=total_stars THEN 'new' ELSE 'pending' END WHERE id=?").bind(balanceUsed,orderId).run();
   await env.DB.prepare("UPDATE ai_order_drafts SET status=CASE WHEN ?=0 THEN 'paid' ELSE 'approved' END,updated_at=CURRENT_TIMESTAMP WHERE id=? AND order_id=?")
     .bind(due,id,orderId).run();
@@ -806,12 +840,12 @@ async function aiApproveOrder(env, callback) {
       return false;
     }
     try{
-      await aiTelegram(env,"sendMessage",{chat_id:String(draft.telegram_id),text:"✅ Владелец подтвердил Ваш индивидуальный заказ!\n\n"+title+"\nИтого: "+amount+" ⭐"+discountLine+"\nСписано с баланса: "+balanceUsed+" ⭐\nОсталось оплатить: "+due+" ⭐\nДля оплаты нажмите кнопку ниже.",reply_markup:{inline_keyboard:[[{text:"Оплатить заказ · "+due+" ⭐",url:invoiceUrl}]]}});
+      await aiTelegram(env,"sendMessage",{chat_id:String(draft.telegram_id),text:"✅ Владелец подтвердил Ваш индивидуальный заказ!\n\n"+title+"\nИтого: "+amount+" ⭐"+discountLine+"\nСпособ получения: "+aiDeliveryMethodLabel(deliveryMethod)+".\nСписано с баланса: "+balanceUsed+" ⭐\nОсталось оплатить: "+due+" ⭐\nДля оплаты нажмите кнопку ниже.",reply_markup:{inline_keyboard:[[{text:"Оплатить заказ · "+due+" ⭐",url:invoiceUrl}]]}});
     }catch(error){return await aiRollbackOrderDelivery(env,{draft,id,orderId,balanceUsed,error,realCallback,callback,isGroupOrder});}
     await aiNotifyOwner(env,"⭐ ИИ-заказ подтверждён\nID: "+orderId+"\nКлиент: "+draft.telegram_id+"\nЦена: "+amount+" ⭐\nСписано с баланса: "+balanceUsed+" ⭐\nСчёт: "+due+" ⭐");
   }else{
     try{
-      await aiTelegram(env,"sendMessage",{chat_id:String(draft.telegram_id),text:"✅ Владелец подтвердил Ваш индивидуальный заказ!\n\n"+title+"\nИтого: "+amount+" ⭐"+discountLine+"\nЗаказ полностью оплачен с внутреннего баланса. Счёт отправлять не нужно."});
+      await aiTelegram(env,"sendMessage",{chat_id:String(draft.telegram_id),text:"✅ Владелец подтвердил Ваш индивидуальный заказ!\n\n"+title+"\nИтого: "+amount+" ⭐"+discountLine+"\nСпособ получения: "+aiDeliveryMethodLabel(deliveryMethod)+".\nЗаказ полностью оплачен с внутреннего баланса. Счёт отправлять не нужно."});
     }catch(error){return await aiRollbackOrderDelivery(env,{draft,id,orderId,balanceUsed,error,realCallback,callback,isGroupOrder});}
     await aiNotifyOwner(env,"💰 ИИ-заказ полностью оплачен с баланса\nID: "+orderId+"\nКлиент: "+draft.telegram_id+"\nСписано: "+balanceUsed+" ⭐");
   }
