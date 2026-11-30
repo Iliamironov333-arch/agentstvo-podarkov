@@ -6540,9 +6540,10 @@ async function loadMe() {
     const cancelButton=canCancel?'<button type="button" class="secondary order-action-btn" data-order-action="cancel" data-order-id="'+id+'">Отменить заказ</button>':'';
     const orderTitle=escapeOrderText(o.title||o.order_id);
     const chatTitle=escapeOrderText(o.title||'Заказ');
+    const deliveryLabel=o.delivery_method==='pickup'?'Самовывоз из пункта выдачи':o.delivery_method==='delivery'?'Доставка курьером':'';
     const chatButton='<button type="button" class="secondary order-action-btn" data-order-chat="1" data-order-id="'+id+'" data-order-type="'+(o.order_type==='custom'?'custom':'product')+'" data-order-title="'+chatTitle+'">💬 Чат заказа</button>';
     const actions='<div class="order-actions">'+(payable?'<button type="button" class="primary order-action-btn" data-order-action="pay" data-order-id="'+id+'">Оплатить</button>':'')+cancelButton+chatButton+'</div>';
-    return '<div class="order-card"><div class="lineitem"><span><b>'+orderTitle+'</b><br><small>'+(o.order_type==='custom'?'Индивидуальный заказ':'Заказ из каталога')+' · '+formatDate(o.created_at)+'</small></span><b>'+money(o.amount)+'<br><small>'+escapeOrderText(state)+'</small></b></div>'+actions+'</div>';
+    return '<div class="order-card"><div class="lineitem"><span><b>'+orderTitle+'</b><br><small>'+(o.order_type==='custom'?'Индивидуальный заказ':'Заказ из каталога')+' · '+formatDate(o.created_at)+'</small>'+(deliveryLabel?'<br><small>Получение: '+deliveryLabel+'</small>':'')+'</span><b>'+money(o.amount)+'<br><small>'+escapeOrderText(state)+'</small></b></div>'+actions+'</div>';
    };
    const cancelledOrders=orders.filter(o=>['cancelled','canceled'].includes(String(o.status||'').toLowerCase())||['cancelled','canceled'].includes(String(o.payment_status||'').toLowerCase()));
    const paidOrders=orders.filter(o=>!cancelledOrders.includes(o)&&(String(o.status||'').toLowerCase()==='paid'||String(o.payment_status||'').toLowerCase()==='paid'));
@@ -6833,7 +6834,7 @@ async function loadAiOrders(){
    const card=aiAdminNode('div',undefined,'admin-user-detail');
    const sourceLabel=source==='group'?'👥 ИИ-заказ из группы':source==='miniapp_workshop'?'🤖 ИИ-помощник · творческий диалог':'🤖 ИИ-помощник';
    card.append(aiAdminNode('h4',sourceLabel+' · '+(o.subject||'Индивидуальный заказ')));
-   const consentLabel=o.status==='paid'||o.payment_status==='paid'?'Оплачен':o.status==='approved'?'Ожидает оплаты':details.proposal_pending_customer?'Ожидает согласия клиента':details.customer_accepted===true?'Клиент согласился':o.status==='review'?'Изготавливается':o.status==='collecting'?'Сбор данных':o.status==='cancelled'?'Отменён':String(o.status||'—');
+   const consentLabel=o.status==='paid'||o.payment_status==='paid'?'Оплачен':o.status==='approved'?'Ожидает оплаты':o.status==='review'?'Изготавливается':o.status==='collecting'?'Сбор данных':o.status==='cancelled'?'Отменён':String(o.status||'—');
     const paymentLabel=o.payment_status==='paid'||o.status==='paid'?'Оплачен':o.status==='approved'?'Счёт отправлен':o.payment_status==='pending'?'Ожидает оплаты':'Без счёта';
     card.append(aiAdminNode('p','Клиент: '+(o.first_name||'Участник')+' · Telegram ID: '+o.telegram_id+' · '+formatDate(o.created_at)+' · Этап: '+consentLabel+' · Оплата: '+paymentLabel,'muted'));
     if(details.delivery_method)card.append(aiAdminNode('p','Получение: '+(details.delivery_method==='pickup'?'Самовывоз из пункта выдачи':'Доставка курьером'),'muted'));
