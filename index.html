@@ -3486,7 +3486,7 @@ function openProductDetail(product){
  const addItem=()=>addProductToCart(product[0]);
  add.onclick=()=>{addItem();toast('Работа добавлена в корзину.');};
  buy.onclick=()=>{addItem();cancelWorkDetailOverview();modal.classList.remove('open');showView('cartView');};
- const overview=document.createElement("section");overview.className="work-ai-overview";overview.setAttribute("aria-live","polite");overview.style.cssText="margin-top:18px;padding:16px;border:1px solid rgba(148,163,184,.24);border-radius:20px;background:linear-gradient(145deg,rgba(148,163,184,.10),rgba(148,163,184,.035));";
+ const overview=document.createElement("section");overview.className="work-ai-overview";overview.setAttribute("aria-live","polite");overview.style.cssText="margin-top:18px;margin-bottom:30px;padding:16px;border:1px solid rgba(148,163,184,.24);border-radius:20px;background:linear-gradient(145deg,rgba(148,163,184,.10),rgba(148,163,184,.035));";
  content.append(price,actions,overview,description);
  modal.classList.add('open');
  loadWorkDetailOverview(product,overview,modal);
