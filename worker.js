@@ -86,6 +86,18 @@ async function readJson(request) {
   try { return await request.json(); } catch { return {}; }
 }
 function makeId() { return crypto.randomUUID(); }
+function parseAiDeliveryMethod(value) {
+  const text=String(value||"").toLowerCase().replace(/ё/g,"е").trim();
+  if(/самовывоз|пункт[еа] выдачи|заберу сам|заберу сама|самостоятельно заберу|сам приеду|сама приеду/.test(text))return "pickup";
+  if(/доставк|курьер|привез|на дом/.test(text))return "delivery";
+  return null;
+}
+function aiDeliveryMethodLabel(method) {
+  return method==="pickup"?"Самовывоз — клиент заберёт заказ в пункте выдачи":"Доставка — курьером";
+}
+function aiDeliveryChoicePrompt() {
+  return "Как Вам удобнее получить готовую работу? Напишите «Доставка» или «Самовывоз» (самостоятельно заберу из пункта выдачи).";
+}
 function isMissingTableError(error, tableName) {
   const message = String(error || "").toLowerCase();
   return message.includes("no such table") && message.includes(String(tableName).toLowerCase());
@@ -1034,7 +1046,7 @@ async function handleWebhook(request, env) {
       const statements = [
         env.DB.prepare("UPDATE payment_intents SET status='paid',charge_id=?,paid_at=CURRENT_TIMESTAMP WHERE payload=? AND status='pending' AND telegram_id=? AND amount_stars=?")
           .bind(chargeId, payload, telegramId, payment.total_amount),
-        env.DB.prepare("UPDATE orders SET payment_status='paid',fulfillment_status='awaiting_delivery',paid_at=CURRENT_TIMESTAMP WHERE id=? AND telegram_id=? AND payment_status='pending' AND EXISTS (SELECT 1 FROM payment_intents WHERE payload=? AND status='paid' AND charge_id=?)")
+        env.DB.prepare("UPDATE orders SET payment_status='paid',fulfillment_status=CASE WHEN EXISTS (SELECT 1 FROM ai_order_drafts d WHERE d.order_id=orders.id) THEN CASE WHEN EXISTS (SELECT 1 FROM order_delivery od WHERE od.order_id=orders.id AND od.address LIKE 'Самовывоз%') THEN 'awaiting_pickup' ELSE 'in_transit' END ELSE 'awaiting_delivery' END,paid_at=CURRENT_TIMESTAMP WHERE id=? AND telegram_id=? AND payment_status='pending' AND EXISTS (SELECT 1 FROM payment_intents WHERE payload=? AND status='paid' AND charge_id=?)")
           .bind(order.id, telegramId, payload, chargeId),
         env.DB.prepare("INSERT OR IGNORE INTO payments (order_id,telegram_id,telegram_payment_charge_id,currency,amount_stars,status,confirmed_at) SELECT ?,?,?,'XTR',?,'paid',CURRENT_TIMESTAMP WHERE changes()=1")
           .bind(order.id, telegramId, chargeId, payment.total_amount)
@@ -3683,7 +3695,7 @@ if (path === "/api/admin/packs" && method === "GET") {
         return json({error:"Этот заказ уже отменён или имеет закрытый статус."},409,origin);
       }
       if (path === "/api/orders" && method === "GET") {
-        const result = await env.DB.prepare("SELECT id AS order_id,'product' AS order_type,product_title AS title,total_stars AS amount,payment_status AS status,payment_status,fulfillment_status,created_at FROM orders WHERE telegram_id=? AND fulfillment_status<>'superseded' UNION ALL SELECT c.id AS order_id,'custom' AS order_type,'Индивидуальный заказ: ' || c.subject AS title,c.total_stars AS amount,CASE WHEN o.payment_status='paid' THEN c.status WHEN o.payment_status IS NOT NULL THEN o.payment_status ELSE 'awaiting_price' END AS status,o.payment_status AS payment_status,o.fulfillment_status,c.created_at FROM custom_orders c LEFT JOIN orders o ON o.id=c.id AND o.telegram_id=c.telegram_id WHERE c.telegram_id=? AND c.status<>'superseded' ORDER BY created_at DESC LIMIT 50")
+        const result = await env.DB.prepare("SELECT id AS order_id,'product' AS order_type,product_title AS title,total_stars AS amount,payment_status AS status,payment_status,fulfillment_status,created_at FROM orders WHERE telegram_id=? AND fulfillment_status<>'superseded' UNION ALL SELECT c.id AS order_id,'custom' AS order_type,'Индивидуальный заказ: ' || c.subject AS title,c.total_stars AS amount,CASE WHEN o.payment_status='paid' THEN c.status WHEN o.payment_status IS NOT NULL THEN o.payment_status ELSE 'awaiting_price' END AS status,o.payment_status AS payment_status,o.fulfillment_status,COALESCE((SELECT json_extract(d.details_json,'$.delivery_method') FROM ai_order_drafts d WHERE d.order_id=c.id AND json_valid(d.details_json)=1 ORDER BY d.created_at DESC LIMIT 1),'') AS delivery_method,c.created_at FROM custom_orders c LEFT JOIN orders o ON o.id=c.id AND o.telegram_id=c.telegram_id WHERE c.telegram_id=? AND c.status<>'superseded' ORDER BY created_at DESC LIMIT 50")
           .bind(telegramId, telegramId).all();
         return json({ orders: result.results || [] }, 200, origin);
       }
@@ -4142,7 +4154,7 @@ if (path === "/api/admin/packs" && method === "GET") {
           }
           return {id:row.id,subject:"Авторская работа",source,status:row.status,created_at:row.created_at,updated_at:row.updated_at,
             estimated_stars:Number(row.estimated_stars||0),approved_stars:Number(row.approved_stars||0),
-            support_conversation_id:source==="miniapp_support_chat"?String(details.support_conversation_id||""):null,
+            support_conversation_id:source==="miniapp_support_chat"?String(details.support_conversation_id||""):null,delivery_method:details.delivery_method||null,
             group_url,can_cancel:["collecting","review"].includes(String(row.status))&&!row.order_id,
             chat_deleted:details.chat_deleted===true};
         }).filter(row=>!row.chat_deleted);
@@ -4217,6 +4229,19 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
             await notifyOwner(env,"💬 Новое сообщение в заказе ИИ-помощника (автоответы выключены)\nЗаказ: "+draftId+"\nПокупатель: "+telegramId+"\n\n"+String(latest.content||"").slice(0,700)+"\n\nОтветьте вручную в Админ-панели → ИИ-заказы.");
             return json({ok:true,reply:handoff,ready:false,questions_used:conversation.filter(m=>m.role==="user").length,draft_id:draftId,estimated_stars:estimatedStars,ai_enabled:false,handoff:true,conversation},200,origin);
           }
+          if(existing&&previous.delivery_choice_pending===true){
+            const method=parseAiDeliveryMethod(latest.content);
+            let deliveryReply;
+            if(!method)deliveryReply="Пожалуйста, выберите способ получения: доставка курьером или самовывоз из пункта выдачи.\n\n"+aiDeliveryChoicePrompt();
+            else{
+              previous.delivery_method=method;previous.delivery_choice_pending=false;previous.proposal_pending_customer=true;
+              deliveryReply="Записал способ получения: "+aiDeliveryMethodLabel(method)+".\n\nПроверьте, пожалуйста, всё ли верно. Если да, напишите «Да, оформляем». Если нужно что-то изменить — напишите, что именно. ✨";
+            }
+            conversation.push({role:"assistant",content:deliveryReply});conversation=conversation.slice(-24);
+            const details={...previous,source:"miniapp_workshop",conversation,owner_messages:ownerMessages};
+            await env.DB.prepare("UPDATE ai_order_drafts SET details_json=?,updated_at=CURRENT_TIMESTAMP,last_activity_at=CURRENT_TIMESTAMP WHERE id=? AND telegram_id=? AND status='collecting'").bind(JSON.stringify(details),draftId,String(telegramId)).run();
+            return json({ok:true,reply:deliveryReply,ready:false,status:"collecting",draft_id:draftId,estimated_stars:estimatedStars,offer_pending:previous.proposal_pending_customer===true,conversation},200,origin);
+          }
           if(existing&&previous.proposal_pending_customer===true&&await classifyCraftOrderAcceptance(env,conversation)){
             const acceptedReply="Спасибо! Ваше согласие записано. Я передал предложение владельцу Агентства для проверки описания и окончательной цены. После подтверждения Вы получите дальнейшие инструкции. ✨";
             conversation.push({role:"assistant",content:acceptedReply});conversation=conversation.slice(-24);
@@ -4232,7 +4257,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
           let offerPending=false;
           if(result.ready){
             const estimate=await estimateCustomOrderPrice(env,{source:"miniapp_workshop",conversation:aiMessages,proposal:result.reply},200);
-            estimatedStars=estimate.price_stars;reply=buildCraftOfferReply(reply,estimatedStars);offerPending=true;
+            estimatedStars=estimate.price_stars;reply=buildCraftOfferReply(reply,estimatedStars)+"\n\n"+aiDeliveryChoicePrompt();offerPending=true;previous.delivery_choice_pending=true;previous.proposal_pending_customer=false;
             previous.estimate_note=String(estimate.note||"").slice(0,180);
           }
           conversation.push({role:"assistant",content:reply.slice(0,1200)});conversation=conversation.slice(-24);
@@ -4282,6 +4307,14 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
          details.conversation.push({role:"user",content:message});details.conversation=details.conversation.slice(-24);
         details.owner_messages=Array.isArray(details.owner_messages)?details.owner_messages.slice(-12):[];
         let reply=null,handoff=false,nextStatus=draft.status,estimatedStars=Number(draft.estimated_stars||0);
+        if(draft.status==="collecting"&&details.delivery_choice_pending===true){
+          const method=parseAiDeliveryMethod(message);
+          if(method){details.delivery_method=method;details.delivery_choice_pending=false;details.proposal_pending_customer=true;reply="Записал способ получения: "+aiDeliveryMethodLabel(method)+".\n\nПроверьте, пожалуйста, всё ли верно. Если да, напишите «Да, оформляем». Если нужно что-то изменить — напишите, что именно. ✨";}
+          else reply="Пожалуйста, выберите способ получения: доставка курьером или самовывоз из пункта выдачи.\n\n"+aiDeliveryChoicePrompt();
+          details.conversation.push({role:"assistant",content:reply});details.conversation=details.conversation.slice(-24);
+          await env.DB.prepare("UPDATE ai_order_drafts SET details_json=?,updated_at=CURRENT_TIMESTAMP,last_activity_at=CURRENT_TIMESTAMP WHERE id=? AND telegram_id=? AND status='collecting'").bind(JSON.stringify(details),draftId,String(telegramId)).run();
+          return json({ok:true,reply,conversation:details.conversation,status:"collecting",estimated_stars:draft.estimated_stars||0,delivery_method:details.delivery_method||null},200,origin);
+        }
         if(draft.status==="collecting"&&details.proposal_pending_customer===true&&await classifyCraftOrderAcceptance(env,details.conversation)){
           reply="Спасибо! Ваше согласие записано. Я передал предложение владельцу Агентства для проверки описания и окончательной цены. После подтверждения Вы получите дальнейшие инструкции. ✨";
           details.proposal_pending_customer=false;details.customer_accepted=true;details.customer_accepted_at=new Date().toISOString();nextStatus="review";
@@ -4520,10 +4553,18 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
               .slice(-24).map(item => ({ role: item.role === "owner" ? "assistant" : item.role, content: String(item.content || "").slice(0,1500) }));
             let craftReply = "";
             let offerReady = false;
-            const customerAccepted = !!(activeCraftDraft&&draftDetails.proposal_pending_customer===true&&await classifyCraftOrderAcceptance(env,draftConversation));
+            const deliveryChoicePending=!!(activeCraftDraft&&draftDetails.delivery_choice_pending===true);
+            const chosenDeliveryMethod=deliveryChoicePending?parseAiDeliveryMethod(message):null;
+            const customerAccepted = !!(!deliveryChoicePending&&activeCraftDraft&&draftDetails.proposal_pending_customer===true&&await classifyCraftOrderAcceptance(env,draftConversation));
             let estimatedStars = Number(activeCraftDraft?.estimated_stars || 0);
             let status = "collecting";
-            if(customerAccepted){
+            if(deliveryChoicePending){
+              if(!chosenDeliveryMethod)craftReply="Пожалуйста, выберите способ получения: доставка курьером или самовывоз из пункта выдачи.\n\n"+aiDeliveryChoicePrompt();
+              else{
+                draftDetails.delivery_method=chosenDeliveryMethod;draftDetails.delivery_choice_pending=false;draftDetails.proposal_pending_customer=true;
+                craftReply="Записал способ получения: "+aiDeliveryMethodLabel(chosenDeliveryMethod)+".\n\nПроверьте, пожалуйста, всё ли верно. Если да, напишите «Да, оформляем». Если нужно что-то изменить — напишите, что именно. ✨";
+              }
+            }else if(customerAccepted){
               craftReply="Спасибо! Ваше согласие записано. Я передал предложение владельцу Агентства для проверки описания и окончательной цены. После подтверждения Вы получите дальнейшие инструкции. ✨";
               draftDetails.proposal_pending_customer=false;draftDetails.customer_accepted=true;draftDetails.customer_accepted_at=new Date().toISOString();status="review";
             }else{
@@ -4533,7 +4574,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
               if(craftResult.ready){
                 const estimate=await estimateCustomOrderPrice(env,{source:"miniapp_support_chat",conversation:aiMessages,proposal:craftReply},200);
                 estimatedStars=estimate.price_stars;draftDetails.estimate_note=String(estimate.note||"").slice(0,180);
-                craftReply=buildCraftOfferReply(craftReply,estimatedStars);offerReady=true;draftDetails.proposal_pending_customer=true;
+                craftReply=buildCraftOfferReply(craftReply,estimatedStars)+"\n\n"+aiDeliveryChoicePrompt();offerReady=true;draftDetails.delivery_choice_pending=true;draftDetails.proposal_pending_customer=false;
               }
             }
             draftConversation.push({ role: "assistant", content: craftReply.slice(0,1200) });
