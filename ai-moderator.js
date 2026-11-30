@@ -387,7 +387,32 @@ function aiDeliveryMethodLabel(method){
   return method==="pickup"?"Самовывоз — клиент заберёт заказ в пункте выдачи":"Доставка — курьером";
 }
 function aiDeliveryChoicePrompt(){
-  return "Как Вам удобнее получить готовую работу? Напишите «Доставка» или «Самовывоз» (самостоятельно заберу из пункта выдачи).";
+  return "Как Вам удобнее получить готовую работу?\\n\\n🏠 Самовывоз — пункт выдачи: Новаторов, 8 (бесплатно).\\n🚚 Доставка — 23 ⭐ за километр. Я уточню адрес и рассчитаю стоимость маршрута.";
+}
+async function aiCalculateDeliveryQuote(address){
+  const clean=String(address||"").trim().replace(/\\s+/g," ").slice(0,350);
+  if(clean.length<8)throw new Error("Укажите полный адрес доставки: улицу и номер дома.");
+  const headers={"User-Agent":"AgentstvoPodarkov/1.1 (delivery calculation)","Accept-Language":"ru"};
+  const queries=[clean+", Екатеринбург, Свердловская область, Россия",clean+", Екатеринбург, Россия",clean+", Екатеринбург"];
+  let candidates=[];
+  for(const query of queries){
+    const response=await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=5&countrycodes=ru&q="+encodeURIComponent(query),{headers});
+    if(!response.ok)throw new Error("Сервис проверки адреса временно недоступен. Попробуйте ещё раз.");
+    const results=await response.json();if(Array.isArray(results))candidates=candidates.concat(results);if(candidates.length)break;
+  }
+  const place=candidates.find(p=>{const a=p?.address||{};return [a.city,a.town,a.municipality,a.city_district,a.county,p?.display_name].filter(Boolean).join(" ").toLowerCase().includes("екатеринбург");})||null;
+  if(!place){if(candidates.length)throw new Error("Доставка доступна только по Екатеринбургу. Проверьте город в адресе.");throw new Error("Адрес не найден. Укажите улицу и номер дома в Екатеринбурге.");}
+  const lat=Number(place.lat),lon=Number(place.lon);if(!Number.isFinite(lat)||!Number.isFinite(lon))throw new Error("Не удалось определить координаты адреса. Уточните адрес.");
+  const route=await fetch("https://router.project-osrm.org/route/v1/driving/60.601094,56.908881;"+lon+","+lat+"?overview=false&steps=false&alternatives=false");
+  if(!route.ok)throw new Error("Сервис расчёта маршрута временно недоступен. Попробуйте ещё раз.");
+  const data=await route.json(),meters=Number(data.routes?.[0]?.distance);
+  if(!data.routes?.length||!Number.isFinite(meters)||meters<=0)throw new Error("Не удалось построить автомобильный маршрут. Проверьте адрес.");
+  const distanceKm=Math.round(meters/1000*100)/100,deliveryStars=Math.min(450,Math.ceil(distanceKm*23));
+  return {address:clean,distance_km:distanceKm,delivery_stars:deliveryStars,total_delivery_stars:deliveryStars};
+}
+function aiDeliverySummary(details){
+  if(details.delivery_method==="pickup")return "Получение: самовывоз, пункт выдачи Новаторов, 8 · бесплатно.";
+  const q=details.delivery_quote||{};return "Получение: доставка по адресу "+String(q.address||details.delivery_address||"не указан")+".\\nРасстояние: "+Number(q.distance_km||0)+" км · доставка: "+Number(q.delivery_stars||0)+" ⭐ (23 ⭐/км).";
 }
 async function aiApplyPromoToDraft(env,draftId,telegramId,message,details,estimatedStars=0){
  const raw=String(message||"").trim();
