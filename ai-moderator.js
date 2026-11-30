@@ -561,7 +561,7 @@ async function aiGroupOrderStep(env,chatId,user,text,settings,replyToMessageId,r
     const acceptedReply="Спасибо! Ваше согласие записано. Я передал заказ владельцу Агентства для проверки и окончательного подтверждения. ✨";
     details.conversation.push({role:"assistant",content:acceptedReply});
     await env.DB.prepare("UPDATE ai_order_drafts SET details_json=?,status='review',updated_at=CURRENT_TIMESTAMP,last_activity_at=CURRENT_TIMESTAMP WHERE id=? AND status='collecting'").bind(JSON.stringify(details),active.id).run();
-    await aiNotifyOwner(env,"🎁 ПОКУПАТЕЛЬ СОГЛАСИЛСЯ С ПРЕДЛОЖЕНИЕМ ИЗ ГРУППЫ\nID: "+active.id+"\nКлиент: "+aiSafeName(user)+" ("+user.id+")\n\nПроверьте описание и итоговую цену в Mini App → ИИ-заказы.");
+    await aiNotifyOwner(env,"🎁 ПОКУПАТЕЛЬ СОГЛАСИЛСЯ С ПРЕДЛОЖЕНИЕМ ИЗ ГРУППЫ\nID: "+active.id+"\nКлиент: "+aiSafeName(user)+" ("+user.id+")\nСпособ получения: "+aiDeliveryMethodLabel(details.delivery_method)+".\n\nПроверьте описание и итоговую цену в Mini App → ИИ-заказы.");
     await aiGroupReply(env,chatId,user.id,acceptedReply,replyToMessageId);
     return true;
   }
