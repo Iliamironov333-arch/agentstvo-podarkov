@@ -3429,13 +3429,42 @@ async function addGiftBuilderToCart(){
  finally{if(add)add.disabled=false;}
 }
 function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
+let workDetailOverviewController=null;
+let workDetailOverviewSequence=0;
+function cancelWorkDetailOverview(){
+ if(workDetailOverviewController){try{workDetailOverviewController.abort();}catch{}workDetailOverviewController=null;}
+ workDetailOverviewSequence++;
+}
+async function loadWorkDetailOverview(product,section,modal){
+ cancelWorkDetailOverview();
+ const requestId=workDetailOverviewSequence;
+ const controller=new AbortController();workDetailOverviewController=controller;
+ section.replaceChildren();
+ const header=document.createElement("div");header.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px;";
+ const title=document.createElement("strong");title.textContent="✦ Обзор от ИИ";title.style.cssText="font-size:15px;font-weight:750;color:var(--text,inherit);";
+ const status=document.createElement("span");status.textContent="Agent думает…";status.style.cssText="font-size:12px;color:var(--muted,#8b929c);white-space:nowrap;";
+ header.append(title,status);
+ const body=document.createElement("p");body.textContent="Изучаем фотографию работы и сведения автора…";body.style.cssText="margin:0;font-size:14px;line-height:1.6;color:var(--text,inherit);";
+ section.append(header,body);
+ try{
+  const data=await apiFetch("/api/product-ai-overview",{method:"POST",body:JSON.stringify({product_id:String(product[0])}),signal:controller.signal});
+  if(requestId!==workDetailOverviewSequence||!modal.classList.contains("open"))return;
+  status.textContent=data.assistant==="Agent Pro"?"Agent Pro · VIP":"Agent";
+  body.textContent=String(data.overview||"");
+  if(workDetailOverviewController===controller)workDetailOverviewController=null;
+ }catch(error){
+  if(error?.name==="AbortError"||requestId!==workDetailOverviewSequence)return;
+  status.textContent="";body.textContent=error.message||"Не удалось подготовить обзор. Попробуйте открыть карточку позже.";
+  if(workDetailOverviewController===controller)workDetailOverviewController=null;
+ }
+}
 function openProductDetail(product){
  let modal=document.getElementById('workDetailModal');
  if(!modal){
   modal=document.createElement('div');modal.id='workDetailModal';modal.className='work-detail-overlay';
   modal.innerHTML='<div class="work-detail-panel" role="dialog" aria-modal="true" aria-label="Страница товара"><div class="work-detail-topbar"><button type="button" class="work-detail-close" aria-label="Вернуться в каталог"><span aria-hidden="true">‹</span><span>Назад</span></button><span class="work-detail-kicker">АГЕНТСТВО ПОДАРКОВ</span></div><div class="work-detail-content"></div></div><div class="work-image-viewer" aria-label="Просмотр изображения"><button type="button" class="work-image-viewer-back">← Назад</button><img alt="Полный просмотр работы"></div>';
-  modal.addEventListener('click',e=>{if(e.target===modal)modal.classList.remove('open')});
-  modal.querySelector('.work-detail-close').addEventListener('click',()=>modal.classList.remove('open'));
+  modal.addEventListener('click',e=>{if(e.target===modal){cancelWorkDetailOverview();modal.classList.remove('open');}});
+  modal.querySelector('.work-detail-close').addEventListener('click',()=>{cancelWorkDetailOverview();modal.classList.remove('open');});
   const viewer=modal.querySelector('.work-image-viewer');const viewerImg=viewer.querySelector('img');
   const closeViewer=()=>viewer.classList.remove('open');
   viewer.querySelector('.work-image-viewer-back').addEventListener('click',closeViewer);
@@ -3456,9 +3485,11 @@ function openProductDetail(product){
  add.disabled=buy.disabled=product[2]==null;
  const addItem=()=>addProductToCart(product[0]);
  add.onclick=()=>{addItem();toast('Работа добавлена в корзину.');};
- buy.onclick=()=>{addItem();modal.classList.remove('open');showView('cartView');};
- content.append(price,actions,description);
+ buy.onclick=()=>{addItem();cancelWorkDetailOverview();modal.classList.remove('open');showView('cartView');};
+ const overview=document.createElement("section");overview.className="work-ai-overview";overview.setAttribute("aria-live","polite");overview.style.cssText="margin-top:18px;padding:16px;border:1px solid rgba(148,163,184,.24);border-radius:20px;background:linear-gradient(145deg,rgba(148,163,184,.10),rgba(148,163,184,.035));";
+ content.append(price,actions,description,overview);
  modal.classList.add('open');
+ loadWorkDetailOverview(product,overview,modal);
 }
 function updateDeliveryMethodUI(){
  const vipReady=vipStatusVerified&&vipActive;
