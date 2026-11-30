@@ -387,10 +387,10 @@ function aiDeliveryMethodLabel(method){
   return method==="pickup"?"Самовывоз — клиент заберёт заказ в пункте выдачи":"Доставка — курьером";
 }
 function aiDeliveryChoicePrompt(){
-  return "Как Вам удобнее получить готовую работу?\\n\\n🏠 Самовывоз — пункт выдачи: Новаторов, 8 (бесплатно).\\n🚚 Доставка — 23 ⭐ за километр. Я уточню адрес и рассчитаю стоимость маршрута.";
+  return "Как Вам удобнее получить готовую работу?\n\n🏠 Самовывоз — пункт выдачи: Новаторов, 8 (бесплатно).\n🚚 Доставка — 23 ⭐ за километр. Я уточню адрес и рассчитаю стоимость маршрута.";
 }
 async function aiCalculateDeliveryQuote(address){
-  const clean=String(address||"").trim().replace(/\\s+/g," ").slice(0,350);
+  const clean=String(address||"").trim().replace(/\s+/g," ").slice(0,350);
   if(clean.length<8)throw new Error("Укажите полный адрес доставки: улицу и номер дома.");
   const headers={"User-Agent":"AgentstvoPodarkov/1.1 (delivery calculation)","Accept-Language":"ru"};
   const queries=[clean+", Екатеринбург, Свердловская область, Россия",clean+", Екатеринбург, Россия",clean+", Екатеринбург"];
@@ -412,7 +412,7 @@ async function aiCalculateDeliveryQuote(address){
 }
 function aiDeliverySummary(details){
   if(details.delivery_method==="pickup")return "Получение: самовывоз, пункт выдачи Новаторов, 8 · бесплатно.";
-  const q=details.delivery_quote||{};return "Получение: доставка по адресу "+String(q.address||details.delivery_address||"не указан")+".\\nРасстояние: "+Number(q.distance_km||0)+" км · доставка: "+Number(q.delivery_stars||0)+" ⭐ (23 ⭐/км).";
+  const q=details.delivery_quote||{};return "Получение: доставка по адресу "+String(q.address||details.delivery_address||"не указан")+".\nРасстояние: "+Number(q.distance_km||0)+" км · доставка: "+Number(q.delivery_stars||0)+" ⭐ (23 ⭐/км).";
 }
 async function aiApplyPromoToDraft(env,draftId,telegramId,message,details,estimatedStars=0){
  const raw=String(message||"").trim();
