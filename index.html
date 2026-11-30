@@ -6504,15 +6504,16 @@ async function loadMe() {
   const unfinishedAi=aiDrafts.filter(x=>["collecting","review","approved"].includes(String(x.status))&&!x.chat_deleted);
   const aiDraftCards=unfinishedAi.map(x=>{
     const id=String(x.id).replace(/[^a-zA-Z0-9_-]/g,"");
-    const state=x.status==="review"?"Изготавливается":x.status==="approved"?"Ожидает оплаты":"Сбор данных";
-    const deliveryLabel=x.delivery_method==="pickup"?"Самовывоз из пункта выдачи":x.delivery_method==="delivery"?"Доставка курьером":"";
+    const state=x.display_status|| (x.status==="review"?"Изготавливается":x.status==="approved"?"Ожидает оплаты":"Сбор данных");
+    const deliveryLabel=x.delivery_method==="pickup"?"Самовывоз · Новаторов, 8":x.delivery_method==="delivery"?"Доставка курьером":"";
+    const deliveryDetails=x.delivery_method==="delivery"&&x.delivery_address?'<br><small>'+String(x.delivery_address).replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]))+' · '+Number(x.distance_km||0)+' км · '+Number(x.delivery_stars||0)+' ⭐</small>':'';
     const action=x.source==="group"
       ?(x.group_url?'<button type="button" class="secondary order-action-btn" data-ai-draft-action="group" data-ai-group-url="'+x.group_url+'">👥 Перейти в группу</button>':'<span class="muted">Откройте группу, где Вы начали заказ.</span>')
       :x.source==="miniapp_support_chat"
         ?'<button type="button" class="secondary order-action-btn" data-ai-draft-action="support" data-ai-draft-id="'+id+'" data-ai-support-id="'+String(x.support_conversation_id||"").replace(/[^a-zA-Z0-9_-]/g,"")+'">💬 Перейти в чат</button>'
         :'<button type="button" class="secondary order-action-btn" data-ai-draft-action="craft" data-ai-draft-id="'+id+'">💬 Перейти в чат</button>';
     const cancel=x.can_cancel?'<button type="button" class="secondary order-action-btn" data-ai-draft-action="cancel" data-ai-draft-id="'+id+'">Отменить</button>':'';
-    return '<div class="order-card"><div class="lineitem"><span><b>🎨 Авторская работа</b><br><small>'+formatDate(x.created_at)+' · '+state+'</small>'+(deliveryLabel?'<br><small>Получение: '+deliveryLabel+'</small>':'')+'</span><b>'+Number(x.approved_stars||x.estimated_stars||0)+' ⭐</b></div><div class="order-actions">'+action+cancel+'</div></div>';
+    return '<div class="order-card"><div class="lineitem"><span><b>🎨 Авторская работа</b><br><small>'+formatDate(x.created_at)+' · '+state+'</small>'+(deliveryLabel?'<br><small>Получение: '+deliveryLabel+'</small>':'')+deliveryDetails+'</span><b>'+Number(x.approved_stars||x.estimated_stars||0)+' ⭐</b></div><div class="order-actions">'+action+cancel+'</div></div>';
   }).join("");
   
   orders.forEach(observeOrderMotionStatus);
@@ -6837,7 +6838,8 @@ async function loadAiOrders(){
    const consentLabel=o.status==='paid'||o.payment_status==='paid'?'Оплачен':o.status==='approved'?'Ожидает оплаты':o.status==='review'?'Изготавливается':o.status==='collecting'?'Сбор данных':o.status==='cancelled'?'Отменён':String(o.status||'—');
     const paymentLabel=o.payment_status==='paid'||o.status==='paid'?'Оплачен':o.status==='approved'?'Счёт отправлен':o.payment_status==='pending'?'Ожидает оплаты':'Без счёта';
     card.append(aiAdminNode('p','Клиент: '+(o.first_name||'Участник')+' · Telegram ID: '+o.telegram_id+' · '+formatDate(o.created_at)+' · Этап: '+consentLabel+' · Оплата: '+paymentLabel,'muted'));
-    if(details.delivery_method)card.append(aiAdminNode('p','Получение: '+(details.delivery_method==='pickup'?'Самовывоз из пункта выдачи':'Доставка курьером'),'muted'));
+    if(details.delivery_method)card.append(aiAdminNode('p','Получение: '+(details.delivery_method==='pickup'?'Самовывоз · Новаторов, 8':'Доставка курьером'),'muted'));
+    if(details.delivery_method==='delivery'&&details.delivery_quote)card.append(aiAdminNode('p','Адрес: '+String(details.delivery_quote.address||'')+' · '+Number(details.delivery_quote.distance_km||0)+' км · доставка '+Number(details.delivery_quote.delivery_stars||0)+' ⭐','muted'));
     if(details.promo_code)card.append(aiAdminNode('p','🎟️ Промокод: '+details.promo_code+' · скидка '+Number(details.promo_discount_percent||0)+'%'+(Number(o.order_discount_stars||0)>0?' · −'+Number(o.order_discount_stars)+' ⭐ · к оплате '+Number(o.final_total_stars||0)+' ⭐':o.payment_status==='paid'?' · применён':' · ожидает оплаты'),'muted'));
    const summary=aiAdminNode('textarea');summary.rows=4;summary.value=(details.summary||(details.messages||[]).join('\n'))+(details.change_requests?.length?'\n\nИзменения после согласования:\n'+details.change_requests.map(x=>x.text).join('\n'):'');summary.placeholder='Пожелания клиента';card.append(summary);
    const subject=aiAdminNode('input');subject.value=o.subject||'';subject.placeholder='Название заказа';card.append(subject);
