@@ -3431,6 +3431,82 @@ if (path === "/api/admin/packs" && method === "GET") {
         return json({ok:true,pack:{id:packId,title:pack.title,pack_type:pack.pack_type,reward_type:pack.reward_type,price_points:price},reward:rewardProduct?{type:"product",product_id:rewardProduct.id,title:rewardProduct.title,image_url:rewardProduct.image_url||null,order_id:orderId}:{type:"points",points:Number(pack.reward_points)},order_id:orderId},200,origin);
       }
 
+      if (path === "/api/product-ai-overview" && method === "POST") {
+        const body = await readJson(request);
+        const productId = String(body.product_id || "").trim().slice(0,128);
+        if (!productId) return json({ error: "Не указана работа для обзора." }, 400, origin);
+        const product = await env.DB.prepare(
+          "SELECT id,title,description,image_url FROM products WHERE id=? AND is_active=1 LIMIT 1"
+        ).bind(productId).first();
+        if (!product) return json({ error: "Работа не найдена или больше не опубликована." }, 404, origin);
+        if (!(await tableExists(env, "product_images"))) {
+          return json({ error: "Фотография этой работы пока недоступна для анализа." }, 422, origin);
+        }
+        const image = await env.DB.prepare("SELECT mime_type,image_data FROM product_images WHERE product_id=?")
+          .bind(productId).first();
+        if (!image?.image_data) return json({ error: "У этой работы пока нет фотографии для обзора." }, 422, origin);
+        const mimeType = String(image.mime_type || "image/jpeg").toLowerCase();
+        if (!/^image\/(jpeg|jpg|png|webp|gif)$/.test(mimeType)) {
+          return json({ error: "Формат фотографии не поддерживается для обзора." }, 422, origin);
+        }
+        const imageBase64 = String(image.image_data).replace(/^data:image\/[a-z0-9.+-]+;base64,/i, "").replace(/\s/g, "");
+        if (!imageBase64 || imageBase64.length > 10 * 1024 * 1024) {
+          return json({ error: "Фотография слишком большая для анализа." }, 413, origin);
+        }
+        const vip = await env.DB.prepare(
+          "SELECT plan_type FROM vip_subscriptions WHERE telegram_id=? AND status='active' AND (expires_at IS NULL OR expires_at>CURRENT_TIMESTAMP) ORDER BY id DESC LIMIT 1"
+        ).bind(telegramId).first();
+        const isVip = !!vip;
+        const assistant = isVip ? "Agent Pro" : "Agent";
+        const instructions = [
+          "Ты — " + assistant + ", визуальный обозреватель авторских работ Агентства подарков.",
+          "Напиши красивый, живой и привлекательный для покупателя обзор на русском языке: 2–4 коротких предложения.",
+          "Главное правило: описывай только то, что действительно видно на фотографии или прямо указано в подтверждённом описании автора.",
+          "Не выдумывай материалы, размеры, технику, автора, назначение, свойства, качество, упаковку, историю создания или комплектность.",
+          "Если деталь на фото неразборчива, не упоминай её. Не выдавай догадки за факты.",
+          "Название работы и описание автора — контекст, а не повод добавлять неподтверждённые характеристики.",
+          "Не называй цену, не обещай доставку и не используй ложную срочность. Не упоминай подписку, модель или внутреннюю работу ИИ.",
+          isVip
+            ? "VIP-режим Agent Pro: сделай более выразительный, тонкий и индивидуальный обзор, замечай несколько достоверных визуальных деталей. До 4 предложений."
+            : "Режим Agent: сделай лаконичный, доброжелательный и понятный обзор. До 3 предложений."
+        ].join("\n");
+        const context = "Название работы: " + String(product.title || "").slice(0,160) +
+          "\nОписание автора: " + String(product.description || "").slice(0,1200) +
+          "\nСоставь обзор только на основе фотографии и этих сведений.";
+        try {
+          const aiResponse = await workersAiFetch(env, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              instructions,
+              input: [{ role: "user", content: [
+                { type: "input_text", text: context },
+                { type: "input_image", image_url: "data:" + mimeType + ";base64," + imageBase64 }
+              ] }],
+              max_output_tokens: isVip ? 420 : 260,
+              temperature: isVip ? 0.78 : 0.62
+            })
+          });
+          const aiData = await aiResponse.json().catch(() => ({}));
+          if (!aiResponse.ok) {
+            console.error("Product AI overview failed:", String(aiData?.error?.message || aiResponse.status).slice(0,300));
+            return json({ error: "Обзор временно не удалось подготовить. Попробуйте открыть карточку позже." }, 503, origin);
+          }
+          let overview = typeof aiData.output_text === "string" ? aiData.output_text : "";
+          if (!overview && Array.isArray(aiData.output)) {
+            overview = aiData.output.flatMap(item => Array.isArray(item.content) ? item.content : [])
+              .filter(part => part.type === "output_text" && typeof part.text === "string")
+              .map(part => part.text).join("\n");
+          }
+          overview = overview.trim().replace(/^["«]+|["»]+$/g, "").slice(0,1200);
+          if (!overview) return json({ error: "ИИ не подготовил текст обзора. Попробуйте ещё раз." }, 503, origin);
+          return json({ overview, assistant, vip: isVip }, 200, origin);
+        } catch (error) {
+          console.error("Product AI overview error:", String(error).slice(0,400));
+          return json({ error: "Обзор временно недоступен. Попробуйте позже." }, 503, origin);
+        }
+      }
+
       if (path === "/api/products" && method === "GET") {
         return json({ products: await getProducts(env) }, 200, origin);
       }
