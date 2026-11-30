@@ -788,7 +788,8 @@ async function aiApproveOrder(env, callback) {
     env.DB.prepare("INSERT INTO order_delivery(order_id,telegram_id,address,delivery_details,delivery_note,distance_km,delivery_stars,priority_delivery,priority_stars) SELECT ?,?,?,?,?,0,0,0,0 WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND telegram_id=?)")
       .bind(orderId,String(draft.telegram_id),deliveryAddress,JSON.stringify({method:deliveryMethod,source:"ai_order"}),null,orderId,String(draft.telegram_id))
   ]);
-  if(!created[0]?.meta?.changes || created[0].meta.changes!==1 || !created[1]?.meta?.changes || created[1].meta.changes!==1 || !created[2]?.meta?.changes || created[2].meta.changes!==1 || (promo&&(!created[3]?.meta?.changes||created[3].meta.changes!==1))){
+  const deliveryInsert=created[promo?4:3];
+  if(!created[0]?.meta?.changes || created[0].meta.changes!==1 || !created[1]?.meta?.changes || created[1].meta.changes!==1 || !created[2]?.meta?.changes || created[2].meta.changes!==1 || (promo&&(!created[3]?.meta?.changes||created[3].meta.changes!==1)) || !deliveryInsert?.meta?.changes || deliveryInsert.meta.changes!==1){
     if(promoReserved)await env.DB.prepare("UPDATE promo_codes SET reserved_count=MAX(0,reserved_count-1) WHERE code=?").bind(promoCode).run();
     if(realCallback)await aiTelegram(env,"answerCallbackQuery",{callback_query_id:callback.id,text:"Заказ уже подтверждён или изменён. Обновите раздел ИИ-заказов.",show_alert:true});
     return false;
