@@ -4161,7 +4161,7 @@ if (path === "/api/admin/packs" && method === "GET") {
             const messageId=Number(row.group_message_id||0);
             group_url="https://t.me/c/"+internal+(messageId>0?"/"+messageId:"");
           }
-          return {id:row.id,subject:"Авторская работа",source,status:row.status,created_at:row.created_at,updated_at:row.updated_at,
+          return {id:row.id,order_id:row.order_id||null,subject:"Авторская работа",source,status:row.status,created_at:row.created_at,updated_at:row.updated_at,
             estimated_stars:Number(row.estimated_stars||0),approved_stars:Number(row.approved_stars||0),
             support_conversation_id:source==="miniapp_support_chat"?String(details.support_conversation_id||""):null,delivery_method:details.delivery_method||null,
             delivery_address:row.delivery_address||details.delivery_quote?.address||details.delivery_address||null,distance_km:Number(row.distance_km??details.delivery_quote?.distance_km??0),delivery_stars:Number(row.delivery_stars??details.delivery_quote?.delivery_stars??0),
