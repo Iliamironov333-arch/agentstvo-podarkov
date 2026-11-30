@@ -772,7 +772,14 @@ async function aiApproveOrder(env, callback) {
     return false;
   }
   const deliveryMethod=draftDetails.delivery_method;
-  const deliveryAddress=deliveryMethod==="pickup"?"Самовывоз — пункт выдачи: Новаторов, 8":"Доставка — адрес будет уточнён с покупателем после оплаты";
+  const deliveryQuote=draftDetails.delivery_quote&&typeof draftDetails.delivery_quote==="object"?draftDetails.delivery_quote:{};
+  if(deliveryMethod==="delivery"&&(!deliveryQuote.address||!Number.isFinite(Number(deliveryQuote.delivery_stars)))){
+    if(realCallback)await aiTelegram(env,"answerCallbackQuery",{callback_query_id:callback.id,text:"Для доставки ещё не указан и не рассчитан адрес. Попросите клиента отправить полный адрес в чате заказа.",show_alert:true});
+    return false;
+  }
+  const deliveryAddress=deliveryMethod==="pickup"?"Самовывоз — пункт выдачи: Новаторов, 8":String(deliveryQuote.address||"");
+  const deliveryDistance=deliveryMethod==="pickup"?0:Number(deliveryQuote.distance_km||0);
+  const deliveryStars=deliveryMethod==="pickup"?0:Number(deliveryQuote.delivery_stars||0);
   const isGroupOrder=draftDetails.source==="group";
   if(isGroupOrder){
     try{
@@ -804,7 +811,8 @@ async function aiApproveOrder(env, callback) {
   if(promo)promoDiscountStars=Math.min(Math.max(0,afterGlobalDiscounts-1),Math.floor(afterGlobalDiscounts*Number(promo.discount_percent)/100));
   discountStars=seasonalDiscount+rankDiscount+promoDiscountStars;
   const discountPercent=Math.round(discountStars*100/baseAmount);
-  const amount=baseAmount-discountStars;
+  const goodsAmount=baseAmount-discountStars;
+  const amount=goodsAmount+deliveryStars;
   let promoReserved=false;
   if(promo){
     const reserve=await env.DB.prepare("UPDATE promo_codes SET reserved_count=reserved_count+1,updated_at=CURRENT_TIMESTAMP WHERE code=? AND is_active=1 AND (max_uses IS NULL OR reserved_count+redeemed_count<max_uses) AND (starts_at IS NULL OR datetime(starts_at)<=datetime('now')) AND (ends_at IS NULL OR datetime(ends_at)>datetime('now'))").bind(promoCode).run();
@@ -819,8 +827,8 @@ async function aiApproveOrder(env, callback) {
     env.DB.prepare("INSERT INTO custom_orders(id,telegram_id,username,first_name,subject,answers_json,total_stars,status) SELECT ?,?,?,?,?,?, ?,'pending' WHERE changes()=1")
       .bind(orderId,String(draft.telegram_id),draft.username,draft.first_name,title,draft.details_json,amount),
     ...(promo?[env.DB.prepare("INSERT INTO promo_redemptions(order_id,code,telegram_id,discount_stars,status) SELECT ?,?,?,?,'reserved' WHERE changes()=1").bind(orderId,promoCode,String(draft.telegram_id),promoDiscountStars)]:[]),
-    env.DB.prepare("INSERT INTO order_delivery(order_id,telegram_id,address,delivery_details,delivery_note,distance_km,delivery_stars,priority_delivery,priority_stars) SELECT ?,?,?,?,?,0,0,0,0 WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND telegram_id=?)")
-      .bind(orderId,String(draft.telegram_id),deliveryAddress,JSON.stringify({method:deliveryMethod,source:"ai_order"}),null,orderId,String(draft.telegram_id))
+    env.DB.prepare("INSERT INTO order_delivery(order_id,telegram_id,address,delivery_details,delivery_note,distance_km,delivery_stars,priority_delivery,priority_stars) SELECT ?,?,?,?,?,?,?,0,0 WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND telegram_id=?)")
+      .bind(orderId,String(draft.telegram_id),deliveryAddress,JSON.stringify({method:deliveryMethod,source:"ai_order",rate_per_km:23}),null,deliveryDistance,deliveryStars,orderId,String(draft.telegram_id))
   ]);
   const deliveryInsert=created[promo?4:3];
   if(!created[0]?.meta?.changes || created[0].meta.changes!==1 || !created[1]?.meta?.changes || created[1].meta.changes!==1 || !created[2]?.meta?.changes || created[2].meta.changes!==1 || (promo&&(!created[3]?.meta?.changes||created[3].meta.changes!==1)) || !deliveryInsert?.meta?.changes || deliveryInsert.meta.changes!==1){
@@ -875,12 +883,12 @@ async function aiApproveOrder(env, callback) {
       return false;
     }
     try{
-      await aiTelegram(env,"sendMessage",{chat_id:String(draft.telegram_id),text:"✅ Владелец подтвердил Ваш индивидуальный заказ!\n\n"+title+"\nИтого: "+amount+" ⭐"+discountLine+"\nСпособ получения: "+aiDeliveryMethodLabel(deliveryMethod)+".\nСписано с баланса: "+balanceUsed+" ⭐\nОсталось оплатить: "+due+" ⭐\nДля оплаты нажмите кнопку ниже.",reply_markup:{inline_keyboard:[[{text:"Оплатить заказ · "+due+" ⭐",url:invoiceUrl}]]}});
+      await aiTelegram(env,"sendMessage",{chat_id:String(draft.telegram_id),text:"✅ Владелец подтвердил Ваш индивидуальный заказ!\n\n"+title+"\nТовары после скидок: "+goodsAmount+" ⭐"+(deliveryStars>0?"\nДоставка: "+deliveryDistance+" км × 23 ⭐ = "+deliveryStars+" ⭐":"\nДоставка: бесплатно")+"\nИтого: "+amount+" ⭐"+discountLine+"\nСпособ получения: "+aiDeliveryMethodLabel(deliveryMethod)+".\nАдрес: "+deliveryAddress+"\nСписано с баланса: "+balanceUsed+" ⭐\nОсталось оплатить: "+due+" ⭐\nДля оплаты нажмите кнопку ниже.",reply_markup:{inline_keyboard:[[{text:"Оплатить заказ · "+due+" ⭐",url:invoiceUrl}]]}});
     }catch(error){return await aiRollbackOrderDelivery(env,{draft,id,orderId,balanceUsed,error,realCallback,callback,isGroupOrder});}
-    await aiNotifyOwner(env,"⭐ ИИ-заказ подтверждён\nID: "+orderId+"\nКлиент: "+draft.telegram_id+"\nЦена: "+amount+" ⭐\nСписано с баланса: "+balanceUsed+" ⭐\nСчёт: "+due+" ⭐");
+    await aiNotifyOwner(env,"⭐ ИИ-заказ подтверждён\nID: "+orderId+"\nКлиент: "+draft.telegram_id+"\nТовары после скидок: "+goodsAmount+" ⭐\n"+aiDeliverySummary(draftDetails)+"\nИтого: "+amount+" ⭐\nСписано с баланса: "+balanceUsed+" ⭐\nСчёт: "+due+" ⭐");
   }else{
     try{
-      await aiTelegram(env,"sendMessage",{chat_id:String(draft.telegram_id),text:"✅ Владелец подтвердил Ваш индивидуальный заказ!\n\n"+title+"\nИтого: "+amount+" ⭐"+discountLine+"\nСпособ получения: "+aiDeliveryMethodLabel(deliveryMethod)+".\nЗаказ полностью оплачен с внутреннего баланса. Счёт отправлять не нужно."});
+      await aiTelegram(env,"sendMessage",{chat_id:String(draft.telegram_id),text:"✅ Владелец подтвердил Ваш индивидуальный заказ!\n\n"+title+"\nТовары после скидок: "+goodsAmount+" ⭐"+(deliveryStars>0?"\nДоставка: "+deliveryDistance+" км × 23 ⭐ = "+deliveryStars+" ⭐":"\nДоставка: бесплатно")+"\nИтого: "+amount+" ⭐"+discountLine+"\nСпособ получения: "+aiDeliveryMethodLabel(deliveryMethod)+".\nАдрес: "+deliveryAddress+"\nЗаказ полностью оплачен с внутреннего баланса. Счёт отправлять не нужно."});
     }catch(error){return await aiRollbackOrderDelivery(env,{draft,id,orderId,balanceUsed,error,realCallback,callback,isGroupOrder});}
     await aiNotifyOwner(env,"💰 ИИ-заказ полностью оплачен с баланса\nID: "+orderId+"\nКлиент: "+draft.telegram_id+"\nСписано: "+balanceUsed+" ⭐");
   }
