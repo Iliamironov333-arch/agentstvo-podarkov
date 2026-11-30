@@ -96,11 +96,11 @@ function aiDeliveryMethodLabel(method) {
   return method==="pickup"?"Самовывоз — клиент заберёт заказ в пункте выдачи":"Доставка — курьером";
 }
 function aiDeliveryChoicePrompt() {
-  return "Как Вам удобнее получить готовую работу?\\n\\n🏠 Самовывоз — пункт выдачи: Новаторов, 8 (бесплатно).\\n🚚 Доставка — 23 ⭐ за километр. Я уточню адрес и рассчитаю стоимость маршрута.";
+  return "Как Вам удобнее получить готовую работу?\n\n🏠 Самовывоз — пункт выдачи: Новаторов, 8 (бесплатно).\n🚚 Доставка — 23 ⭐ за километр. Я уточню адрес и рассчитаю стоимость маршрута.";
 }
 function aiDeliverySummary(details) {
   if(details.delivery_method==="pickup")return "Получение: самовывоз, пункт выдачи Новаторов, 8 · бесплатно.";
-  const q=details.delivery_quote||{};return "Получение: доставка по адресу "+String(q.address||details.delivery_address||"не указан")+".\\nРасстояние: "+Number(q.distance_km||0)+" км · доставка: "+Number(q.delivery_stars||0)+" ⭐ (23 ⭐/км).";
+  const q=details.delivery_quote||{};return "Получение: доставка по адресу "+String(q.address||details.delivery_address||"не указан")+".\nРасстояние: "+Number(q.distance_km||0)+" км · доставка: "+Number(q.delivery_stars||0)+" ⭐ (23 ⭐/км).";
 }
 function isMissingTableError(error, tableName) {
   const message = String(error || "").toLowerCase();
@@ -4243,10 +4243,10 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
           }
           if(existing&&previous.delivery_choice_pending===true){
             const method=parseAiDeliveryMethod(latest.content);let deliveryReply;
-            if(!method)deliveryReply="Пожалуйста, выберите способ получения.\\n\\n"+aiDeliveryChoicePrompt();
+            if(!method)deliveryReply="Пожалуйста, выберите способ получения.\n\n"+aiDeliveryChoicePrompt();
             else if(method==="pickup"){
               previous.delivery_method="pickup";previous.delivery_address="Самовывоз — пункт выдачи: Новаторов, 8";previous.delivery_quote={address:previous.delivery_address,distance_km:0,delivery_stars:0,total_delivery_stars:0};previous.delivery_choice_pending=false;previous.proposal_pending_customer=true;
-              deliveryReply=aiDeliverySummary(previous)+"\\n\\nПроверьте, пожалуйста, всё ли верно. Если да, напишите «Да, оформляем».";
+              deliveryReply=aiDeliverySummary(previous)+"\n\nПроверьте, пожалуйста, всё ли верно. Если да, напишите «Да, оформляем».";
             }else{
               previous.delivery_method="delivery";previous.delivery_choice_pending=false;previous.delivery_address_pending=true;
               deliveryReply="Укажите полный адрес доставки в Екатеринбурге: улицу и номер дома. Я рассчитаю маршрут от пункта выдачи на Новаторов, 8 по тарифу 23 ⭐/км.";
@@ -4258,8 +4258,8 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
           }
           if(existing&&previous.delivery_address_pending===true){
             let deliveryReply;
-            try{const quote=await calculateDeliveryQuote(latest.content,false);previous.delivery_quote=quote;previous.delivery_address=quote.address;previous.delivery_address_pending=false;previous.proposal_pending_customer=true;deliveryReply="Адрес проверен!\\n\\n"+aiDeliverySummary(previous)+"\\n\\nЕсли всё верно, ответьте «Да, оформляем». Если нужно изменить адрес — отправьте новый.";}
-            catch(error){deliveryReply=String(error?.message||"Не удалось рассчитать доставку.")+"\\nПожалуйста, отправьте адрес ещё раз.";}
+            try{const quote=await calculateDeliveryQuote(latest.content,false);previous.delivery_quote=quote;previous.delivery_address=quote.address;previous.delivery_address_pending=false;previous.proposal_pending_customer=true;deliveryReply="Адрес проверен!\n\n"+aiDeliverySummary(previous)+"\n\nЕсли всё верно, ответьте «Да, оформляем». Если нужно изменить адрес — отправьте новый.";}
+            catch(error){deliveryReply=String(error?.message||"Не удалось рассчитать доставку.")+"\nПожалуйста, отправьте адрес ещё раз.";}
             conversation.push({role:"assistant",content:deliveryReply});conversation=conversation.slice(-24);const details={...previous,source:"miniapp_workshop",conversation,owner_messages:ownerMessages};
             await env.DB.prepare("UPDATE ai_order_drafts SET details_json=?,updated_at=CURRENT_TIMESTAMP,last_activity_at=CURRENT_TIMESTAMP WHERE id=? AND telegram_id=? AND status='collecting'").bind(JSON.stringify(details),draftId,String(telegramId)).run();
             return json({ok:true,reply:deliveryReply,ready:false,status:"collecting",draft_id:draftId,estimated_stars:estimatedStars,offer_pending:previous.proposal_pending_customer===true,conversation},200,origin);
@@ -4331,16 +4331,16 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
         let reply=null,handoff=false,nextStatus=draft.status,estimatedStars=Number(draft.estimated_stars||0);
         if(draft.status==="collecting"&&details.delivery_choice_pending===true){
           const method=parseAiDeliveryMethod(message);
-          if(method==="pickup"){details.delivery_method="pickup";details.delivery_address="Самовывоз — пункт выдачи: Новаторов, 8";details.delivery_quote={address:details.delivery_address,distance_km:0,delivery_stars:0,total_delivery_stars:0};details.delivery_choice_pending=false;details.proposal_pending_customer=true;reply=aiDeliverySummary(details)+"\\n\\nПроверьте, пожалуйста, всё ли верно. Если да, напишите «Да, оформляем».";}
+          if(method==="pickup"){details.delivery_method="pickup";details.delivery_address="Самовывоз — пункт выдачи: Новаторов, 8";details.delivery_quote={address:details.delivery_address,distance_km:0,delivery_stars:0,total_delivery_stars:0};details.delivery_choice_pending=false;details.proposal_pending_customer=true;reply=aiDeliverySummary(details)+"\n\nПроверьте, пожалуйста, всё ли верно. Если да, напишите «Да, оформляем».";}
           else if(method==="delivery"){details.delivery_method="delivery";details.delivery_choice_pending=false;details.delivery_address_pending=true;reply="Укажите полный адрес доставки в Екатеринбурге: улицу и номер дома. Я рассчитаю маршрут от пункта выдачи на Новаторов, 8 по тарифу 23 ⭐/км.";}
-          else reply="Пожалуйста, выберите способ получения.\\n\\n"+aiDeliveryChoicePrompt();
+          else reply="Пожалуйста, выберите способ получения.\n\n"+aiDeliveryChoicePrompt();
           details.conversation.push({role:"assistant",content:reply});details.conversation=details.conversation.slice(-24);
           await env.DB.prepare("UPDATE ai_order_drafts SET details_json=?,updated_at=CURRENT_TIMESTAMP,last_activity_at=CURRENT_TIMESTAMP WHERE id=? AND telegram_id=? AND status='collecting'").bind(JSON.stringify(details),draftId,String(telegramId)).run();
           return json({ok:true,reply,conversation:details.conversation,status:"collecting",estimated_stars:draft.estimated_stars||0,delivery_method:details.delivery_method||null},200,origin);
         }
         if(draft.status==="collecting"&&details.delivery_address_pending===true){
-          try{const quote=await calculateDeliveryQuote(message,false);details.delivery_quote=quote;details.delivery_address=quote.address;details.delivery_address_pending=false;details.proposal_pending_customer=true;reply="Адрес проверен!\\n\\n"+aiDeliverySummary(details)+"\\n\\nЕсли всё верно, ответьте «Да, оформляем». Если нужно изменить адрес — отправьте новый.";}
-          catch(error){reply=String(error?.message||"Не удалось рассчитать доставку.")+"\\nПожалуйста, отправьте адрес ещё раз.";}
+          try{const quote=await calculateDeliveryQuote(message,false);details.delivery_quote=quote;details.delivery_address=quote.address;details.delivery_address_pending=false;details.proposal_pending_customer=true;reply="Адрес проверен!\n\n"+aiDeliverySummary(details)+"\n\nЕсли всё верно, ответьте «Да, оформляем». Если нужно изменить адрес — отправьте новый.";}
+          catch(error){reply=String(error?.message||"Не удалось рассчитать доставку.")+"\nПожалуйста, отправьте адрес ещё раз.";}
           details.conversation.push({role:"assistant",content:reply});details.conversation=details.conversation.slice(-24);
           await env.DB.prepare("UPDATE ai_order_drafts SET details_json=?,updated_at=CURRENT_TIMESTAMP,last_activity_at=CURRENT_TIMESTAMP WHERE id=? AND telegram_id=? AND status='collecting'").bind(JSON.stringify(details),draftId,String(telegramId)).run();
           return json({ok:true,reply,conversation:details.conversation,status:"collecting",estimated_stars:draft.estimated_stars||0,delivery_method:details.delivery_method||null},200,origin);
@@ -4584,16 +4584,22 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
             let craftReply = "";
             let offerReady = false;
             const deliveryChoicePending=!!(activeCraftDraft&&draftDetails.delivery_choice_pending===true);
+            const deliveryAddressPending=!!(activeCraftDraft&&draftDetails.delivery_address_pending===true);
             const chosenDeliveryMethod=deliveryChoicePending?parseAiDeliveryMethod(message):null;
-            const customerAccepted = !!(!deliveryChoicePending&&activeCraftDraft&&draftDetails.proposal_pending_customer===true&&await classifyCraftOrderAcceptance(env,draftConversation));
+            const customerAccepted = !!(!deliveryChoicePending&&!deliveryAddressPending&&activeCraftDraft&&draftDetails.proposal_pending_customer===true&&await classifyCraftOrderAcceptance(env,draftConversation));
             let estimatedStars = Number(activeCraftDraft?.estimated_stars || 0);
             let status = "collecting";
             if(deliveryChoicePending){
-              if(!chosenDeliveryMethod)craftReply="Пожалуйста, выберите способ получения: доставка курьером или самовывоз из пункта выдачи.\n\n"+aiDeliveryChoicePrompt();
-              else{
-                draftDetails.delivery_method=chosenDeliveryMethod;draftDetails.delivery_choice_pending=false;draftDetails.proposal_pending_customer=true;
-                craftReply="Записал способ получения: "+aiDeliveryMethodLabel(chosenDeliveryMethod)+".\n\nПроверьте, пожалуйста, всё ли верно. Если да, напишите «Да, оформляем». Если нужно что-то изменить — напишите, что именно. ✨";
-              }
+              if(chosenDeliveryMethod==="pickup"){
+                draftDetails.delivery_method="pickup";draftDetails.delivery_address="Самовывоз — пункт выдачи: Новаторов, 8";draftDetails.delivery_quote={address:draftDetails.delivery_address,distance_km:0,delivery_stars:0,total_delivery_stars:0};draftDetails.delivery_choice_pending=false;draftDetails.proposal_pending_customer=true;
+                craftReply=aiDeliverySummary(draftDetails)+"\n\nПроверьте, пожалуйста, всё ли верно. Если да, напишите «Да, оформляем».";
+              }else if(chosenDeliveryMethod==="delivery"){
+                draftDetails.delivery_method="delivery";draftDetails.delivery_choice_pending=false;draftDetails.delivery_address_pending=true;
+                craftReply="Укажите полный адрес доставки в Екатеринбурге: улицу и номер дома. Я рассчитаю маршрут от пункта выдачи на Новаторов, 8 по тарифу 23 ⭐/км.";
+              }else craftReply="Пожалуйста, выберите способ получения.\n\n"+aiDeliveryChoicePrompt();
+            }else if(deliveryAddressPending){
+              try{const quote=await calculateDeliveryQuote(message,false);draftDetails.delivery_quote=quote;draftDetails.delivery_address=quote.address;draftDetails.delivery_address_pending=false;draftDetails.proposal_pending_customer=true;craftReply="Адрес проверен!\n\n"+aiDeliverySummary(draftDetails)+"\n\nЕсли всё верно, ответьте «Да, оформляем». Если нужно изменить адрес — отправьте новый.";}
+              catch(error){craftReply=String(error?.message||"Не удалось рассчитать доставку.")+"\nПожалуйста, отправьте адрес ещё раз.";}
             }else if(customerAccepted){
               craftReply="Спасибо! Ваше согласие записано. Я передал предложение владельцу Агентства для проверки описания и окончательной цены. После подтверждения Вы получите дальнейшие инструкции. ✨";
               draftDetails.proposal_pending_customer=false;draftDetails.customer_accepted=true;draftDetails.customer_accepted_at=new Date().toISOString();status="review";
