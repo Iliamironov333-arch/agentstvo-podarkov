@@ -639,7 +639,7 @@ async function describeSupportChatImage(env,imageUrl,caption=""){
     url.pathname=url.pathname.replace("/image/upload/","/image/upload/c_limit,w_1600,h_1600,q_auto:good,f_auto/");
   }
   const imageFetchStarted=Date.now();
-  const response=await fetch(url.toString(),{headers:{Accept:"image/avif,image/webp,image/jpeg,image/png"},redirect:"follow"});
+  const response=await fetch(url.toString(),{headers:{Accept:"image/webp,image/jpeg,image/png"},redirect:"follow"});
   console.info("[agent-image] miniapp_cloudinary_fetch_ms",Date.now()-imageFetchStarted);
   if(!response.ok)throw new Error("Не удалось загрузить фотографию для анализа.");
   const finalUrl=new URL(response.url||url.toString());
