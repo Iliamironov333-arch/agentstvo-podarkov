@@ -1065,7 +1065,7 @@ async function handleWebhook(request, env) {
       });
       await telegram(env, "sendMessage", {
         chat_id: incomingMessage.chat.id,
-        text: "🎁 Добро пожаловать в «Агентство подарков», " + displayName + "!\\n\\nЗдесь можно посмотреть каталог, выбрать подарок и оформить заказ. Нажмите кнопку ниже, чтобы открыть мини-приложение.",
+        text: "🎁 Добро пожаловать в «Агентство подарков», " + displayName + "!\n\nЗдесь можно посмотреть каталог, выбрать подарок и оформить заказ. Нажмите кнопку ниже, чтобы открыть мини-приложение.",
         reply_markup: {
           inline_keyboard: [[{ text: "🎁 Открыть Агентство подарков", web_app: { url: SITE_ORIGIN + "/agentstvo-podarkov/?v=20261201-catalog-vision-camera-1" } }]]
         }
@@ -1172,8 +1172,8 @@ async function handleWebhook(request, env) {
             await env.DB.prepare("UPDATE ai_order_drafts SET status='paid',updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(aiDraft.id).run();
             const customerChatId=draftDetails.source==="group"?String(aiDraft.telegram_id):String(aiDraft.chat_id);
             const deliveryInfo=await env.DB.prepare("SELECT address,distance_km,delivery_stars FROM order_delivery WHERE order_id=?").bind(order.id).first();
-            const deliveryText=method==="pickup"?"Статус: ожидает в пункте выдачи.\\nАдрес: Новаторов, 8.":method==="delivery"?"Статус: доставляется.\\nАдрес: "+String(deliveryInfo?.address||"")+"\\nДоставка: "+Number(deliveryInfo?.distance_km||0)+" км · "+Number(deliveryInfo?.delivery_stars||0)+" ⭐.":"";
-            await telegram(env,"sendMessage",{chat_id:customerChatId,text:"✅ Оплата Вашего индивидуального заказа успешно получена! Заказ передан владельцу в работу.\\n\\n"+deliveryText});
+            const deliveryText=method==="pickup"?"Статус: ожидает в пункте выдачи.\nАдрес: Новаторов, 8.":method==="delivery"?"Статус: доставляется.\nАдрес: "+String(deliveryInfo?.address||"")+"\nДоставка: "+Number(deliveryInfo?.distance_km||0)+" км · "+Number(deliveryInfo?.delivery_stars||0)+" ⭐.":"";
+            await telegram(env,"sendMessage",{chat_id:customerChatId,text:"✅ Оплата Вашего индивидуального заказа успешно получена! Заказ передан владельцу в работу.\n\n"+deliveryText});
           }
         } catch (error) { console.error("AI custom order confirmation failed:",String(error).slice(0,300)); }
         await notifyOwner(env,"🎨 Оплачен индивидуальный заказ\nID: "+order.id+"\nПокупатель: "+telegramId+"\nРабота: "+custom.subject+"\nИтого: "+order.total_stars+" ⭐\nСписано с баланса: "+Number(order.balance_applied_stars||0)+" ⭐\nОплачено Telegram: "+payment.total_amount+" ⭐");
@@ -1629,7 +1629,7 @@ export default {
         const recent=await env.DB.prepare("SELECT COUNT(*) AS total FROM customer_reviews WHERE telegram_id=? AND datetime(created_at)>datetime('now','-1 day')").bind(telegramId).first();
         if(Number(recent?.total||0)>0)return json({error:"Вы уже оставляли отзыв за последние 24 часа. Спасибо за обратную связь!"},429,origin);
         const account=await env.DB.prepare("SELECT display_name,first_name,username FROM users WHERE telegram_id=?").bind(telegramId).first();
-        const displayName=String(account?.display_name||account?.first_name||(account?.username?"@"+account.username:"Клиент")).replace(/[\\r\\n]/g," ").trim().slice(0,64)||"Клиент";
+        const displayName=String(account?.display_name||account?.first_name||(account?.username?"@"+account.username:"Клиент")).replace(/[\\r\n]/g," ").trim().slice(0,64)||"Клиент";
         const saved=await env.DB.prepare("INSERT INTO customer_reviews (telegram_id,display_name,rating,body) VALUES (?,?,?,?)").bind(telegramId,displayName,rating,reviewText).run();
         const review=await env.DB.prepare("SELECT id,display_name,rating,body,created_at FROM customer_reviews WHERE id=?").bind(Number(saved.meta?.last_row_id||0)).first();
         if(review){
@@ -2694,7 +2694,7 @@ if (path === "/api/admin/packs" && method === "GET") {
             notification.attempted = true;
             const labels = { new: "принят и ожидает обработки", in_progress: "находится в работе", ready: "готов", cancelled: "отменён" };
             const statusText = labels[status] || "обновлён";
-            const message = "🎁 Агентство подарков\\n\\nСтатус вашего заказа № " + orderId + " изменён: " + statusText + ".\\nЕсли у вас есть вопросы, ответьте на это сообщение.";
+            const message = "🎁 Агентство подарков\n\nСтатус вашего заказа № " + orderId + " изменён: " + statusText + ".\nЕсли у вас есть вопросы, ответьте на это сообщение.";
             notification.sent = false;
             notification.disabled = true;
             notification.delivery = "in_app_only";
@@ -3680,9 +3680,9 @@ if (path === "/api/admin/packs" && method === "GET") {
           const normalizedOverview=overview.toLocaleLowerCase("ru-RU").replace(/[^a-zа-яё0-9]+/gi," ").trim();
           const duplicate=overviewHistory.some(item=>String(item.overview||"").toLocaleLowerCase("ru-RU").replace(/[^a-zа-яё0-9]+/gi," ").trim()===normalizedOverview);
           if(duplicate){
-            const retry=await workersAiFetch(env,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({instructions:instructions+"\\n\\nКРИТИЧЕСКИ ВАЖНО: предыдущая генерация совпала с прошлым обзором. Создай совершенно новый текст с другим началом и другим наблюдением. Не используй ни одну из готовых фраз предыдущих обзоров.",input:[{role:"user",content:[{type:"input_text",text:context+"\\n\\nУникальный запрос: "+crypto.randomUUID()},{type:"input_image",image_url:"data:"+mimeType+";base64,"+imageBase64}]}],max_output_tokens:isVip?420:260,temperature:1,top_p:0.98})});
+            const retry=await workersAiFetch(env,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({instructions:instructions+"\n\nКРИТИЧЕСКИ ВАЖНО: предыдущая генерация совпала с прошлым обзором. Создай совершенно новый текст с другим началом и другим наблюдением. Не используй ни одну из готовых фраз предыдущих обзоров.",input:[{role:"user",content:[{type:"input_text",text:context+"\n\nУникальный запрос: "+crypto.randomUUID()},{type:"input_image",image_url:"data:"+mimeType+";base64,"+imageBase64}]}],max_output_tokens:isVip?420:260,temperature:1,top_p:0.98})});
             const retryData=await retry.json().catch(()=>({}));
-            if(retry.ok){let retryText=typeof retryData.output_text==="string"?retryData.output_text:"";if(!retryText&&Array.isArray(retryData.output))retryText=retryData.output.flatMap(item=>Array.isArray(item.content)?item.content:[]).filter(part=>part.type==="output_text").map(part=>part.text).join("\\n");retryText=String(retryText||"").trim().replace(/^["«]+|["»]+$/g,"").slice(0,1200);if(retryText)overview=retryText;}
+            if(retry.ok){let retryText=typeof retryData.output_text==="string"?retryData.output_text:"";if(!retryText&&Array.isArray(retryData.output))retryText=retryData.output.flatMap(item=>Array.isArray(item.content)?item.content:[]).filter(part=>part.type==="output_text").map(part=>part.text).join("\n");retryText=String(retryText||"").trim().replace(/^["«]+|["»]+$/g,"").slice(0,1200);if(retryText)overview=retryText;}
           }
           await env.DB.prepare("INSERT INTO product_ai_overview_history(product_id,overview,focus_key) VALUES(?,?,?)").bind(productId,overview,focus[0]).run();
           await env.DB.prepare("DELETE FROM product_ai_overview_history WHERE product_id=? AND id NOT IN (SELECT id FROM product_ai_overview_history WHERE product_id=? ORDER BY id DESC LIMIT 12)").bind(productId,productId).run();
@@ -3886,9 +3886,9 @@ if (path === "/api/admin/packs" && method === "GET") {
             await env.DB.prepare("UPDATE gift_bundles SET bundle_json=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND order_id=? AND status='ordered'").bind(JSON.stringify({...next,updated_at:new Date().toISOString()}),linkedBundle.id,orderId).run();
             updated=true;
           }
-          const reply=answer.reply+(updated?"\\n\\nИзменения в пожеланиях и оформлении сохранены в заказе. Владелец увидит обновлённые детали.":"");
+          const reply=answer.reply+(updated?"\n\nИзменения в пожеланиях и оформлении сохранены в заказе. Владелец увидит обновлённые детали.":"");
           await env.DB.prepare("INSERT INTO order_chat_messages(order_id,telegram_id,sender_type,content) VALUES(?,?,'ai',?)").bind(orderId,telegramId,reply).run();
-          try{await notifyOwner(env,"🎁 ИИ-чат набора\\nЗаказ: "+orderId+"\\nПокупатель: "+telegramId+"\\nСообщение: "+message+(updated?"\\nОбновлены детали набора.":""));}catch{}
+          try{await notifyOwner(env,"🎁 ИИ-чат набора\nЗаказ: "+orderId+"\nПокупатель: "+telegramId+"\nСообщение: "+message+(updated?"\nОбновлены детали набора.":""));}catch{}
           return json({ok:true,reply,updated},200,origin);
         }
         await env.DB.prepare("INSERT INTO order_chat_messages(order_id,telegram_id,sender_type,content) VALUES(?,?,'buyer',?)").bind(orderId,telegramId,message).run();
@@ -3901,7 +3901,7 @@ if (path === "/api/admin/packs" && method === "GET") {
           return json({error:error.message||"ИИ-консультант временно недоступен."},503,origin);
         }
         if(!answer.reply)return json({error:"ИИ-консультант не подготовил ответ."},503,origin);
-        try{await notifyOwner(env,"💬 СООБЩЕНИЕ В ЧАТЕ ЗАКАЗА\\nЗаказ: "+orderId+"\\nПокупатель: "+telegramId+"\\nСообщение: "+message+(answer.change_summary?"\\n\\n📝 Запрошенное изменение: "+answer.change_summary:""));}catch(notificationError){console.error("Order chat owner notification failed:",String(notificationError).slice(0,200));}
+        try{await notifyOwner(env,"💬 СООБЩЕНИЕ В ЧАТЕ ЗАКАЗА\nЗаказ: "+orderId+"\nПокупатель: "+telegramId+"\nСообщение: "+message+(answer.change_summary?"\n\n📝 Запрошенное изменение: "+answer.change_summary:""));}catch(notificationError){console.error("Order chat owner notification failed:",String(notificationError).slice(0,200));}
         await env.DB.prepare("INSERT INTO order_chat_messages(order_id,telegram_id,sender_type,content) VALUES(?,?,'ai',?)").bind(orderId,telegramId,answer.reply).run();
         let changeId=null;
         if(answer.change_summary){
@@ -4975,7 +4975,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
             if(catalogContext.similarProducts?.length){
               reply="Я сравнил фотографию с изображениями работ в каталоге. Вот наиболее похожие варианты:\n\n"+
                 catalogContext.similarProducts.map((item,index)=>(index+1)+". «"+item.title+"» — "+item.similarity_reason+(item.price_stars?" · "+Number(item.price_stars)+" Stars":"")).join("\n\n")+
-                "\\n\\nОткройте подходящую работу кнопкой под сообщением — там можно рассмотреть её подробнее. 🎁";
+                "\n\nОткройте подходящую работу кнопкой под сообщением — там можно рассмотреть её подробнее. 🎁";
             }else{
               reply="Я изучил отправленную фотографию и проверил изображения активных работ каталога, но не нашёл достаточно близкого визуального совпадения. Это не поиск по названию: я сравнивал внешний вид, цвета, форму и композицию. Попробуйте прислать фото чётче или уточнить, какие детали важнее всего.";
             }
