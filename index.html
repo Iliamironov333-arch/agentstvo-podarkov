@@ -2553,15 +2553,14 @@ body.season-summer #menuView .home-vip-panel>.primary{background-image:linear-gr
  <div class="panel" id="supportMainChatPanel">
   <div class="sectionhead" style="margin-top:0"><h3 id="supportActiveChatTitle">Новый диалог</h3><span id="supportActiveAssistantLabel">🤖 Agent</span></div>
   <div id="supportChatLog" aria-live="polite" style="display:flex;flex-direction:column;gap:9px;max-height:42vh;overflow:auto;padding:4px 0 12px"><p class="muted">История диалога загрузится после входа через Telegram.</p></div>
-  <div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:2px 0 9px">
-   <label class="secondary" for="supportImageInput" style="display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:8px 13px;border-radius:12px;cursor:pointer">📷 Прикрепить фото</label>
-   <input id="supportImageInput" type="file" accept="image/jpeg,image/png,image/webp" hidden onchange="handleSupportImageSelect(event)">
-   <span id="supportImageName" class="muted" style="font-size:12px"></span>
-   <button class="secondary hidden" id="supportImageClear" type="button" onclick="clearSupportImage()" style="min-height:36px;padding:6px 10px">Убрать</button>
+  <input id="supportImageInput" type="file" accept="image/jpeg,image/png,image/webp" hidden onchange="handleSupportImageSelect(event)">
+  <div style="position:relative;margin:2px 0 9px">
+   <textarea id="supportMessage" rows="3" maxlength="2000" placeholder="Напишите сообщение Agent..." style="display:block;width:100%;min-height:84px;box-sizing:border-box;border:1px solid var(--line);border-radius:14px;padding:12px 58px 12px 12px;background:var(--panel2);color:var(--text);font:inherit;resize:vertical"></textarea>
+   <label for="supportImageInput" title="Добавить фотографию" aria-label="Добавить фотографию" style="position:absolute;right:9px;top:50%;transform:translateY(-50%);display:flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:50%;background:var(--panel);border:1px solid var(--line);color:var(--text);font-size:19px;cursor:pointer;box-shadow:0 2px 8px #00000012">📷</label>
   </div>
-  <p class="muted" style="font-size:11px;margin:0 0 8px">Фото будет обработано ИИ для ответа. Не прикрепляйте личные документы и конфиденциальные изображения.</p>
+  <span id="supportImageName" class="muted hidden" style="font-size:12px"></span>
+  <button class="secondary hidden" id="supportImageClear" type="button" onclick="clearSupportImage()" style="min-height:32px;padding:5px 9px;margin:0 0 8px">Убрать фото</button>
   <div id="supportImagePreview" class="hidden" style="margin:0 0 10px;padding:8px;border:1px solid var(--line);border-radius:12px;width:max-content;max-width:100%"></div>
-  <textarea id="supportMessage" rows="3" maxlength="2000" placeholder="Напишите сообщение Agent..." style="width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--panel2);color:var(--text);font:inherit"></textarea>
   <button class="primary" id="supportSendBtn" onclick="sendSupport()">Отправить</button>
   <p class="notice" id="supportResult" aria-live="polite"></p>
   <button class="secondary owner-contact-btn" type="button" onclick="openOwnerChat()">✉️ Написать владельцу</button>
@@ -6198,7 +6197,7 @@ async function sendSupport() {
  const message = input.value.trim();
  const selectedImage=supportSelectedImage;
  if(activeSupportConversationClosed){result.textContent='Этот диалог закрыт. Создайте новый, чтобы отправить сообщение.';return;}
- if (!message&&!selectedImage) { result.textContent = 'Напишите сообщение или прикрепите фотографию.'; return; }
+ if (!message&&!selectedImage) { result.textContent = 'Напишите сообщение или выберите фотографию значком камеры.'; return; }
  if((activeOrderChatId||craftModeActive)&&selectedImage){result.textContent='Прикрепление фотографий доступно в обычном чате Agent. Сначала вернитесь к переписке Agent.';return;}
  if(activeOrderChatId){await sendOrderChatMessage();return;}
  if(craftModeActive){await sendCraftMessage();return;}
