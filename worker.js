@@ -1,5 +1,5 @@
 import { handleAiTelegramUpdate, handleAiScheduled, handleAiAdminRoute, aiApplyPromoToDraft } from "./ai-moderator.js";
-import { workersAiFetch, AGENCY_TEXT_MODEL } from "./workers-ai-client.js";
+import { workersAiFetch, AGENCY_TEXT_MODEL, AGENCY_VISION_MODEL } from "./workers-ai-client.js";
 
 const SITE_ORIGIN = "https://iliamironov333-arch.github.io";
 const DISCOUNT_PERCENT = 10;
@@ -626,6 +626,37 @@ function normalizeAgentPlainText(value) {
     .trim();
 
   return text.slice(0, 4000);
+}
+
+
+async function describeSupportChatImage(env,imageUrl,caption=""){
+  let url;
+  try{url=new URL(String(imageUrl||""));}catch{}
+  if(!url||url.protocol!=="https:"||url.hostname!=="res.cloudinary.com")throw new Error("Фотография должна быть загружена в защищённое хранилище Агентства.");
+  const response=await fetch(url.toString(),{headers:{Accept:"image/webp,image/jpeg,image/png"},redirect:"follow"});
+  if(!response.ok)throw new Error("Не удалось загрузить фотографию для анализа.");
+  const finalUrl=new URL(response.url||url.toString());
+  if(finalUrl.protocol!=="https:"||finalUrl.hostname!=="res.cloudinary.com")throw new Error("Хранилище вернуло недопустимый адрес фотографии.");
+  const mime=String(response.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
+  if(!/^image\/(jpeg|jpg|png|webp)$/.test(mime))throw new Error("Поддерживаются фотографии JPG, PNG и WEBP.");
+  const buffer=await response.arrayBuffer();
+  if(!buffer.byteLength||buffer.byteLength>5*1024*1024)throw new Error("Фотография должна быть не больше 5 МБ.");
+  const bytes=new Uint8Array(buffer);let binary="";
+  for(let offset=0;offset<bytes.length;offset+=0x8000)binary+=String.fromCharCode(...bytes.subarray(offset,Math.min(bytes.length,offset+0x8000)));
+  const dataUrl="data:"+(mime==="image/jpg"?"image/jpeg":mime)+";base64,"+btoa(binary);
+  const ai=await workersAiFetch(env,{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({model:AGENCY_VISION_MODEL,instructions:"Вы — визуальный помощник Агентства подарков. Внимательно изучите фотографию и составьте точное описание для дальнейшего разговора: что изображено, видимые детали, цвета, композиция и особенности. Материал и технику называйте только если они действительно очевидны; иначе прямо скажите, что по фото это нельзя надёжно определить. Не придумывайте размеры, автора, назначение или свойства. Верните только JSON {description: string}.",
+      input:[{role:"user",content:[{type:"input_text",text:"Вопрос или подпись пользователя: "+String(caption||"").slice(0,1200)+"\nОпишите фотографию так, чтобы Agent мог отвечать на вопросы о ней."},{type:"input_image",image_url:dataUrl,detail:"high"}]}],
+      max_output_tokens:300,temperature:0.2})});
+  const data=await ai.json().catch(()=>({}));
+  if(!ai.ok)throw new Error("ИИ-анализ фотографии временно недоступен (HTTP "+ai.status+").");
+  let output=typeof data.output_text==="string"?data.output_text:"";
+  if(!output&&Array.isArray(data.output))output=data.output.flatMap(x=>Array.isArray(x.content)?x.content:[]).filter(x=>x.type==="output_text"||x.type==="text").map(x=>x.text||"").join("\n");
+  const match=output.match(/\{[\s\S]*\}/);
+  if(match){try{const parsed=JSON.parse(match[0]);output=String(parsed.description||"");}catch{}}
+  output=String(output||"").trim().slice(0,1400);
+  if(!output)throw new Error("ИИ не смог прочитать эту фотографию. Попробуйте другое изображение.");
+  return output;
 }
 
 async function createSupportAnswer(env, history, isVip, customerContext = {}, navigationActions = [], catalogContext = {}) {
@@ -1396,6 +1427,30 @@ export default {
       if (!user) return json({ error: "Telegram authentication failed. Откройте Mini App через Telegram." }, 401, origin);
       const telegramId = String(user.id).trim();
       await ensureUser(env, user);
+
+      if(path==="/api/support/image-upload"&&method==="POST"){
+        const form=await request.formData();
+        const file=form.get("image");
+        if(!file||typeof file.arrayBuffer!=="function")return json({error:"Выберите фотографию."},400,origin);
+        if(!["image/jpeg","image/png","image/webp"].includes(file.type))return json({error:"Поддерживаются только JPG, PNG и WEBP."},400,origin);
+        if(file.size<1||file.size>5*1024*1024)return json({error:"Размер фотографии должен быть от 1 байта до 5 МБ."},413,origin);
+        if(!env.CLOUDINARY_API_KEY||!env.CLOUDINARY_API_SECRET)return json({error:"Хранилище фотографий временно не настроено."},503,origin);
+        const cloudName="dzdxfmsn",timestamp=Math.floor(Date.now()/1000),publicId="agent-chat-"+crypto.randomUUID();
+        const signatureParams={folder:"agentstvo-podarkov",public_id:publicId,timestamp:String(timestamp)};
+        const signatureText=Object.keys(signatureParams).sort().map(key=>key+"="+signatureParams[key]).join("&")+env.CLOUDINARY_API_SECRET;
+        const signatureBytes=await crypto.subtle.digest("SHA-1",new TextEncoder().encode(signatureText));
+        const signature=Array.from(new Uint8Array(signatureBytes)).map(byte=>byte.toString(16).padStart(2,"0")).join("");
+        const uploadForm=new FormData();
+        uploadForm.append("file",new Blob([await file.arrayBuffer()],{type:file.type}),file.name||"agent-photo");
+        uploadForm.append("api_key",env.CLOUDINARY_API_KEY);uploadForm.append("timestamp",String(timestamp));
+        uploadForm.append("public_id",publicId);uploadForm.append("folder","agentstvo-podarkov");uploadForm.append("signature",signature);
+        const cloudResponse=await fetch("https://api.cloudinary.com/v1_1/"+cloudName+"/image/upload",{method:"POST",body:uploadForm});
+        const cloudResult=await cloudResponse.json().catch(()=>({}));
+        if(!cloudResponse.ok||!cloudResult.secure_url)return json({error:"Не удалось загрузить фотографию: "+String(cloudResult.error?.message||"ошибка хранилища").slice(0,180)},502,origin);
+        const imageUrl=String(cloudResult.secure_url).replace("/image/upload/","/image/upload/f_auto,q_auto/");
+        return json({ok:true,image_url:imageUrl,size_bytes:Number(cloudResult.bytes||file.size)},200,origin);
+      }
+
 
       if (path === "/api/group-invites/validate" && method === "POST") {
         if (!(await tableExists(env, "group_invite_codes")) || !(await tableExists(env, "group_invite_sessions"))) {
@@ -4586,8 +4641,10 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
           return json({ ok: true, conversation_id: conversationId, assistant_type: requestedType, conversations: refreshed.results || [], chat_limit: chatLimit, vip: !!vip }, 200, origin);
         }
 
-        const message = typeof body.message === "string" ? body.message.trim() : "";
-        if (!message || message.length > 2000) return json({ error: "Сообщение должно содержать от 1 до 2000 символов." }, 400, origin);
+        const imageUrl = typeof body.image_url === "string" ? body.image_url.trim().slice(0,1200) : "";
+        let message = typeof body.message === "string" ? body.message.trim() : "";
+        if(imageUrl&&!message)message="Посмотрите, пожалуйста, на эту фотографию и помогите мне с ней.";
+        if (!message || message.length > 2000) return json({ error: "Напишите вопрос или прикрепите фотографию." }, 400, origin);
         let conversationId = typeof body.conversation_id === "string" ? body.conversation_id.trim() : "";
         if (conversationId.length > 80) return json({ error: "Некорректный идентификатор диалога." }, 400, origin);
         // Совместимость со старой версией Mini App: сообщения без conversation_id продолжают текущий диалог.
@@ -4650,7 +4707,26 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
 
         const supportContextRows = await env.DB.prepare("SELECT role,content FROM support_chat_messages WHERE telegram_id=? AND conversation_id=? ORDER BY id DESC LIMIT 34")
           .bind(telegramId,conversationId).all();
+
         const supportContextHistory = (supportContextRows.results || []).reverse();
+        let supportImageContext="";
+        await env.DB.prepare("CREATE TABLE IF NOT EXISTS support_chat_images (id TEXT PRIMARY KEY,telegram_id TEXT NOT NULL,conversation_id TEXT NOT NULL,image_url TEXT NOT NULL,visual_description TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+        if(imageUrl){
+          try{
+            const description=await describeSupportChatImage(env,imageUrl,message);
+            supportImageContext="[Визуальный контекст фотографии, отправленной пользователем: "+description+"]. Используйте это описание при ответах на вопросы о фотографии; не делайте неподтверждённых выводов о материале или технике.";
+            await env.DB.prepare("INSERT INTO support_chat_images(id,telegram_id,conversation_id,image_url,visual_description) VALUES(?,?,?,?,?)")
+              .bind(crypto.randomUUID(),String(telegramId),conversationId,imageUrl,description).run();
+          }catch(imageError){
+            console.error("Support chat image analysis failed:",String(imageError).slice(0,300));
+            return json({error:imageError.message||"Не удалось прочитать фотографию."},503,origin);
+          }
+        }else{
+          const previousImage=await env.DB.prepare("SELECT visual_description FROM support_chat_images WHERE telegram_id=? AND conversation_id=? ORDER BY created_at DESC LIMIT 1")
+            .bind(String(telegramId),conversationId).first();
+          if(previousImage?.visual_description)supportImageContext="[Визуальный контекст последней фотографии пользователя: "+String(previousImage.visual_description).slice(0,1400)+"]. Если вопрос относится к этой фотографии, используйте это описание; не угадывайте неизвестные свойства.";
+        }
+        if(supportImageContext)supportContextHistory.push({role:"user",content:supportImageContext});
         const startsCustomWorkOrder = await classifyCustomWorkOrderIntent(env,supportContextHistory);
         if (conversationControl?.mode === "human" && !startsCustomWorkOrder) {
           await notifyOwner(env, "💬 Новое сообщение в диалоге под управлением владельца\nTelegram ID: " + telegramId + "\n\n" + message);
@@ -4690,6 +4766,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
  }
 }
             if (draftConversation[draftConversation.length - 1]?.content !== message) draftConversation.push({ role: "user", content: message.slice(0,700) });
+            if(supportImageContext&&!draftConversation.some(item=>item.content===supportImageContext))draftConversation.push({role:"user",content:supportImageContext});
             // Сначала сохраняем черновик, затем вызываем ИИ: даже при временной ошибке модели
             // явный запрос покупателя останется в разделе «Незавершённые».
             let createdCraftDraft = false;
@@ -4775,6 +4852,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
         const rows = await env.DB.prepare("SELECT role,content FROM support_chat_messages WHERE telegram_id=? AND conversation_id=? ORDER BY id DESC LIMIT 34")
           .bind(telegramId, conversationId).all();
         const history = (rows.results || []).reverse();
+        if(supportImageContext)history.push({role:"user",content:supportImageContext});
         const catalogContext = await buildSupportNavigationActions(env, message, history);
         const actions = catalogContext.actions;
         let reply;
