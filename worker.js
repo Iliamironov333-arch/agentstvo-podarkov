@@ -3619,6 +3619,8 @@ if (path === "/api/admin/packs" && method === "GET") {
         await env.DB.prepare("CREATE TABLE IF NOT EXISTS product_ai_overview_history (id INTEGER PRIMARY KEY AUTOINCREMENT,product_id TEXT NOT NULL,overview TEXT NOT NULL,focus_key TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
         const previousOverviews=await env.DB.prepare("SELECT overview,focus_key FROM product_ai_overview_history WHERE product_id=? ORDER BY id DESC LIMIT 6").bind(productId).all();
         const overviewHistory=previousOverviews.results||[];
+        const overviewCountRow=await env.DB.prepare("SELECT COUNT(*) AS total FROM product_ai_overview_history WHERE product_id=?").bind(productId).first();
+        const overviewCount=Number(overviewCountRow?.total||0);
         const focusOptions=[
           ["visual_detail","Сосредоточься на одной-двух самых выразительных мелких деталях, которые легко не заметить."],
           ["composition","Опиши композицию: расположение элементов, баланс, фон и то, куда сначала падает взгляд."],
@@ -3628,7 +3630,7 @@ if (path === "/api/admin/packs" && method === "GET") {
           ["distinctive","Найди наиболее необычную, отличительную особенность именно этой фотографии."]
         ];
         const usedFocus=new Set(overviewHistory.map(item=>String(item.focus_key||"")));
-        const focus=focusOptions.find(item=>!usedFocus.has(item[0]))||focusOptions[overviewHistory.length%focusOptions.length];
+        const focus=focusOptions.find(item=>!usedFocus.has(item[0]))||focusOptions[overviewCount%focusOptions.length];
         const instructions = [
           "Ты — " + assistant + ", визуальный обозреватель авторских работ Агентства подарков.",
           "Напиши красивый, живой и привлекательный для покупателя обзор на русском языке: 2–4 коротких предложения.",
@@ -4971,8 +4973,8 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
           // Visual search is distinct from exact-title lookup: compare the uploaded image against catalog photos.
           if(catalogContext.visualSearchPerformed){
             if(catalogContext.similarProducts?.length){
-              reply="Я сравнил фотографию с изображениями работ в каталоге. Вот наиболее похожие варианты:\\n\\n"+
-                catalogContext.similarProducts.map((item,index)=>(index+1)+". «"+item.title+"» — "+item.similarity_reason+(item.price_stars?" · "+Number(item.price_stars)+" Stars":"")).join("\\n\\n")+
+              reply="Я сравнил фотографию с изображениями работ в каталоге. Вот наиболее похожие варианты:\n\n"+
+                catalogContext.similarProducts.map((item,index)=>(index+1)+". «"+item.title+"» — "+item.similarity_reason+(item.price_stars?" · "+Number(item.price_stars)+" Stars":"")).join("\n\n")+
                 "\\n\\nОткройте подходящую работу кнопкой под сообщением — там можно рассмотреть её подробнее. 🎁";
             }else{
               reply="Я изучил отправленную фотографию и проверил изображения активных работ каталога, но не нашёл достаточно близкого визуального совпадения. Это не поиск по названию: я сравнивал внешний вид, цвета, форму и композицию. Попробуйте прислать фото чётче или уточнить, какие детали важнее всего.";
