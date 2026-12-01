@@ -659,6 +659,17 @@ async function describeSupportChatImage(env,imageUrl,caption=""){
   return output;
 }
 
+async function describeCatalogProductImage(env, product) {
+  const productId=String(product?.id||"").trim(),imageUrl=String(product?.image_url||"").trim();
+  if(!productId||!imageUrl)return "";
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS product_ai_visual_cache (product_id TEXT NOT NULL,image_url TEXT NOT NULL,visual_description TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(product_id,image_url))").run();
+  const cached=await env.DB.prepare("SELECT visual_description FROM product_ai_visual_cache WHERE product_id=? AND image_url=?").bind(productId,imageUrl).first();
+  if(cached?.visual_description)return String(cached.visual_description).slice(0,1400);
+  const description=await describeSupportChatImage(env,imageUrl,"Каталожная работа Агентства: "+String(product.title||"").slice(0,120)+". Описание автора: "+String(product.description||"").slice(0,500));
+  await env.DB.prepare("INSERT INTO product_ai_visual_cache(product_id,image_url,visual_description) VALUES(?,?,?) ON CONFLICT(product_id,image_url) DO UPDATE SET visual_description=excluded.visual_description,created_at=CURRENT_TIMESTAMP").bind(productId,imageUrl,description).run();
+  return description;
+}
+
 async function createSupportAnswer(env, history, isVip, customerContext = {}, navigationActions = [], catalogContext = {}) {
   if (!env.AI) throw new Error("ИИ-помощник временно недоступен: Workers AI не подключён.");
   const questionsUsed = history.reduce((total, item) => total + (item.role === "assistant" ? (String(item.content || "").match(/\?/g) || []).length : 0), 0);
@@ -686,7 +697,7 @@ async function createSupportAnswer(env, history, isVip, customerContext = {}, na
     "Ты не знаешь местоположение клиента и не имеешь доступа к его геолокации. Не угадывай и не называй город, адрес или регион клиента. Если местоположение действительно важно, сначала прямо спроси клиента.",
     "Проверенные сервером данные текущего покупателя (используй их для ответов о балансе и заказах; не показывай Telegram ID): " + JSON.stringify(customerContext).slice(0,5000),
     "Актуальный каталог активных товаров из базы: " + JSON.stringify(catalog).slice(0,18000),
-    matchedProduct ? ("Сервер точно нашёл запрошенную работу в каталоге: " + JSON.stringify(matchedProduct) + ". Под ответом ОБЯЗАТЕЛЬНО будет кнопка открытия карточки этой работы: " + (navigationActions.find(item=>item.view==="product")?.label||"Открыть работу") + ". Назови её и не предлагай ручной поиск.") : "",
+    matchedProduct ? ("Сервер точно нашёл работу в каталоге: " + JSON.stringify(matchedProduct) + ". Если у работы есть visual_description, это описание получено анализом реальной фотографии товара — внимательно используй его, отвечай о форме, цветах, композиции и видимых деталях, не выдумывая материал. Под ответом будет кнопка карточки этой работы: " + (navigationActions.find(item=>item.view==="product")?.label||"Открыть работу") + ".") : "",
     navigationActions.length ? ("Под ответом интерфейс ОБЯЗАТЕЛЬНО покажет реальные интерактивные кнопки: " + navigationActions.map(item => item.label).join(", ") + ". Всегда упоминай подходящую кнопку в самом ответе.") : "Если кнопка для этого запроса не сформирована, не говори, что кнопка уже прикреплена. Не проси клиента отдельно приказать отправить кнопку.",
 
     isVip ? "Пользователь VIP: давай более подробные рекомендации по выбору подарков, но не выдумывай факты и не меняй правила оплаты." : "Пользователь без VIP: предоставляй базовую поддержку и рекомендации по каталогу.",
@@ -787,8 +798,10 @@ async function buildSupportNavigationActions(env, message, history = []) {
   const text=normalizeSupportNavigationText(message),actions=[];
   const add=action=>{if(actions.length<4&&!actions.some(x=>x.view===action.view&&x.product_id===action.product_id))actions.push(action);};
   let catalog=[];try{catalog=await getProducts(env);}catch(error){console.error("Support catalog lookup failed:",String(error).slice(0,250));}
+  const recentConversationText=(Array.isArray(history)?history.slice(-8):[]).map(item=>normalizeSupportNavigationText(item.content||"")).join(" ");
+  const productSearchText=text+" "+recentConversationText;
   const productIntent=/(?:каталог|магазин|ассортимент|готовые работы|все работы|все товары|(?:покажи|покажите|посмотри|посмотрите|найди|найдите|ищу|подбери|подберите|хочу посмотреть|можно посмотреть).{0,45}(?:работ\w*|товар\w*|подар\w*|издел\w*|каталог\w*|магазин\w*|ассортимент)|(?:помоги|помогите).{0,25}(?:найти|подобрать).{0,25}(?:работ\w*|товар\w*|подар\w*|издел\w*)|(?:нужна|нужен|нужно).{0,20}(?:работ\w*|товар\w*|подар\w*|издел\w*)|(?:работ\w*|товар\w*|подар\w*|издел\w*).{0,25}(?:найти|подобрать|посмотреть|показать))/i.test(text);
-  const matchedProduct=catalog.find(item=>{const title=normalizeSupportNavigationText(item.title);return title.length>=4&&text.includes(title);})||null;
+  const matchedProduct=catalog.find(item=>{const title=normalizeSupportNavigationText(item.title);return title.length>=4&&productSearchText.includes(title);})||null;
   if(matchedProduct)add({label:"🎁 Открыть работу: "+String(matchedProduct.title).slice(0,48),view:"product",product_id:String(matchedProduct.id)});
   else if(productIntent)add({label:"🎁 Открыть каталог",view:"catalogView"});
   const explicitButtonRequest=/(?:сформир\w*|созда\w*|сдела\w*|добав\w*|отправ\w*|пришл\w*|покаж\w*|дай)\s*.{0,45}(?:кнопк|ссылк)|(?:кнопк|ссылк).{0,55}(?:на|для|в|к)\b|(?:нужна|нужен|нужно|хочу|можно).{0,25}(?:кнопк|ссылк)/i.test(text);
@@ -814,8 +827,8 @@ async function buildSupportNavigationActions(env, message, history = []) {
     const labels={menuView:"🏠 Главное меню",catalogView:"🎁 Открыть каталог",giftBuilderView:"🎁 Конструктор подарка",cartView:"🛒 Открыть корзину",ordersView:"📦 Мои заказы",balanceView:"⭐ Мой баланс",profileView:"👤 Мой профиль",vipView:"👑 VIP",supportView:"🤖 ИИ помощник",aboutView:"ℹ️ О проекте",dealsView:"🍂 Скидки и акции",customWizardView:"🎨 Открыть опрос «Создать своё»"};
     if(semanticView&&labels[semanticView])add({label:labels[semanticView],view:semanticView});
   }
-  const matched=matchedProduct?{id:String(matchedProduct.id),title:String(matchedProduct.title||""),description:String(matchedProduct.description||"").slice(0,1000),category:String(matchedProduct.category||""),price_stars:Number(matchedProduct.price_stars||0)}:null;
-  const catalogContext=catalog.map(item=>({id:String(item.id),title:String(item.title||""),description:String(item.description||"").slice(0,500),category:String(item.category||""),price_stars:Number(item.price_stars||0)}));
+  const matched=matchedProduct?{id:String(matchedProduct.id),title:String(matchedProduct.title||""),description:String(matchedProduct.description||"").slice(0,1000),category:String(matchedProduct.category||""),price_stars:Number(matchedProduct.price_stars||0),image_url:String(matchedProduct.image_url||"")}:null;
+  const catalogContext=catalog.map(item=>({id:String(item.id),title:String(item.title||""),description:String(item.description||"").slice(0,500),category:String(item.category||""),price_stars:Number(item.price_stars||0),image_url:String(item.image_url||"")}));
   return {actions,catalog:catalogContext,matchedProduct:matched,productIntent};
 }
 
@@ -4856,6 +4869,17 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
         const history = (rows.results || []).reverse();
         if(supportImageContext){const lastHistoryUser=[...history].reverse().find(item=>item.role==="user");if(lastHistoryUser)lastHistoryUser.content=String(lastHistoryUser.content||"")+"\n\n"+supportImageContext;}
         const catalogContext = await buildSupportNavigationActions(env, message, history);
+        if(catalogContext.matchedProduct?.image_url){
+          try{
+            const visualDescription=await describeCatalogProductImage(env,catalogContext.matchedProduct);
+            if(visualDescription){
+              catalogContext.matchedProduct.visual_description=visualDescription;
+              const visualContext="[Визуальное описание фотографии товара из каталога «"+String(catalogContext.matchedProduct.title||"").slice(0,120)+"»: "+visualDescription+"]. Это описание получено анализом настоящего изображения из каталога.";
+              const lastUser=[...history].reverse().find(item=>item.role==="user");
+              if(lastUser)lastUser.content=String(lastUser.content||"")+"\n\n"+visualContext;
+            }
+          }catch(visualError){console.error("Catalog product visual analysis failed:",String(visualError).slice(0,250));}
+        }
         const actions = catalogContext.actions;
         let reply;
         try {
@@ -4865,10 +4889,11 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
             const item = catalogContext.matchedProduct;
             const detail = String(item.description || "").trim();
             const buttonLabel = actions.find(action => action.view === "product")?.label || "🎁 Открыть работу";
-            reply = "Нашёл в актуальном каталоге работу «" + item.title + "». "
+            reply = (String(reply||"").trim() ? String(reply).trim()+"\n\n" : "")
+              + "В каталоге: «" + item.title + "». "
               + (detail ? detail + " " : "")
               + "Цена: " + Number(item.price_stars || 0) + " Stars. "
-              + "Нажмите кнопку «" + buttonLabel + "» под сообщением — она откроет карточку именно этой работы. 🎁";
+              + "Кнопка «" + buttonLabel + "» под сообщением откроет карточку именно этой работы. 🎁";
           } else if (catalogContext.productIntent && !startsCustomWorkOrder) {
             reply = "Я проверил актуальный каталог Агентства, но точную работу по этому названию среди активных товаров не нашёл. Не буду придумывать похожую работу. "
               + "Откройте каталог кнопкой ниже — там можно посмотреть все доступные варианты. Если уточните название или опишете работу, я проверю ещё раз. 🎁";
