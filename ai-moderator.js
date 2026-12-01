@@ -695,6 +695,35 @@ async function aiDescribeCatalogProductImage(env,product){
   if(description)await env.DB.prepare("INSERT INTO ai_catalog_visual_cache(product_id,image_url,visual_description) VALUES(?,?,?) ON CONFLICT(product_id,image_url) DO UPDATE SET visual_description=excluded.visual_description,created_at=CURRENT_TIMESTAMP").bind(productId,imageUrl,description).run();
   return description;
 }
+async function aiFindSimilarCatalogProducts(env,sourceDescription,catalog){
+  const available=(Array.isArray(catalog)?catalog:[]).filter(item=>item.image_url&&item.id);
+  if(!available.length||!String(sourceDescription||"").trim())return [];
+  const shortlistInput=available.slice(0,80).map(item=>({id:String(item.id),title:String(item.title||"").slice(0,120),description:String(item.description||"").slice(0,240),category:String(item.category||"").slice(0,50)}));
+  const shortlistText=await aiGenerateText(env,"Ты — первый этап визуального поиска по каталогу. По описанию фото участника выбери до 7 наиболее похожих товаров, сравнивая форму, предметы, композицию, цвета и оформление. Не требуй совпадения названия. Используй только переданные ID. Верни только JSON {product_ids:[...]}.",
+    [{role:"user",content:"Описание фото участника:\n"+String(sourceDescription).slice(0,1200)+"\n\nАктивный каталог:\n"+JSON.stringify(shortlistInput)}],500);
+  let ids=[];const first=String(shortlistText||"").match(/\{[\s\S]*\}/);
+  if(first){try{ids=JSON.parse(first[0]).product_ids||[];}catch{}}
+  const byId=new Map(available.map(item=>[String(item.id),item]));
+  let candidates=[...new Set(ids.map(String))].map(id=>byId.get(id)).filter(Boolean).slice(0,6);
+  if(!candidates.length){
+    const terms=String(sourceDescription).toLocaleLowerCase("ru-RU").split(/[^a-zа-яё0-9]+/i).filter(x=>x.length>3);
+    candidates=available.map(item=>({item,score:terms.reduce((s,t)=>s+((String(item.title||"")+" "+String(item.description||"")+" "+String(item.category||"")).toLocaleLowerCase("ru-RU").includes(t)?1:0),0)})).sort((x,y)=>y.score-x.score).slice(0,5).map(x=>x.item);
+  }
+  const described=[];
+  for(const item of candidates){
+    try{const visual=await aiDescribeCatalogProductImage(env,item);if(visual)described.push({id:String(item.id),title:String(item.title||"").slice(0,120),description:String(item.description||"").slice(0,300),visual_description:visual,price_stars:Number(item.price_stars||0)});}
+    catch(error){console.warn("Group visual match image failed:",String(item.id),String(error).slice(0,150));}
+  }
+  if(!described.length)return [];
+  const rankedText=await aiGenerateText(env,"Ты — финальный визуальный сопоставитель. Сравни исходное фото участника с визуальными описаниями настоящих фото товаров. Сравнивай именно видимые детали, силуэт, форму, композицию, цвета и оформление. Название — второстепенно. Верни до 3 похожих ID по убыванию сходства. Если совпадение слабое, верни меньше или пустой массив. Только JSON {matches:[{id,score,reason}]}.",
+    [{role:"user",content:"Исходное фото:\n"+String(sourceDescription).slice(0,1200)+"\n\nФото товаров:\n"+JSON.stringify(described)}],450);
+  const match=String(rankedText||"").match(/\{[\s\S]*\}/);if(!match)return [];
+  let matches=[];try{matches=JSON.parse(match[0]).matches||[];}catch{}
+  const details=new Map(described.map(item=>[item.id,item]));
+  return matches.map(item=>({product:details.get(String(item.id)),score:Math.max(0,Math.min(100,Number(item.score)||0)),reason:String(item.reason||"").slice(0,180)}))
+    .filter(item=>item.product&&item.score>=35).slice(0,3);
+}
+
 async function aiReplyToGroup(env,chatId,user,text,settings,replyToMessageId=null,replyToOriginalId=null){
   if(await aiGroupOrderStep(env,chatId,user,text,settings,replyToMessageId,replyToOriginalId))return;
   const recent=await env.DB.prepare("SELECT role,content FROM ai_group_messages WHERE chat_id=? AND telegram_id=? ORDER BY id DESC LIMIT 50").bind(String(chatId),String(user.id)).all();
@@ -703,6 +732,15 @@ async function aiReplyToGroup(env,chatId,user,text,settings,replyToMessageId=nul
   const catalog=(products.results||[]).map(p=>({id:String(p.id),title:p.title,description:p.description,category:p.category,price_stars:p.price_stars,image_url:p.image_url||""}));
   const productSearchText=[text,...context.slice(-8).reverse().map(item=>String(item.content||""))].join(" ").toLowerCase();
   const matchedCatalogProduct=catalog.find(item=>item.image_url&&String(item.title||"").trim().length>=4&&productSearchText.includes(String(item.title).trim().toLowerCase()))||null;
+  const recentImageContext=[...context].reverse().find(item=>String(item.content||"").includes("Визуальное описание:"));
+  const imageDescriptionMatch=String(recentImageContext?.content||"").match(/Визуальное описание:\s*([\s\S]*?)\]\./);
+  const sourceImageDescription=imageDescriptionMatch?String(imageDescriptionMatch[1]).slice(0,1200):"";
+  const asksForVisualSimilar=!!sourceImageDescription&&/(похож|аналог|найти|найди|подоб|сравни|по фото|по фотографии)/i.test(text);
+  let visualSimilarProducts=[];
+  if(asksForVisualSimilar){
+    try{visualSimilarProducts=await aiFindSimilarCatalogProducts(env,sourceImageDescription,catalog);}
+    catch(error){await aiLog(env,{chat_id:chatId,actor:"ai_moderator",target:user.id,type:"group_visual_catalog_search_failed",severity:"warning",details:{error:String(error).slice(0,220)}});}
+  }
   if(matchedCatalogProduct){
     try{matchedCatalogProduct.visual_description=await aiDescribeCatalogProductImage(env,matchedCatalogProduct);}catch(error){await aiLog(env,{chat_id:chatId,actor:"ai_moderator",target:user.id,type:"catalog_image_analysis_failed",severity:"warning",details:{product_id:matchedCatalogProduct.id,error:String(error).slice(0,200)}});}
   }
@@ -734,10 +772,21 @@ async function aiReplyToGroup(env,chatId,user,text,settings,replyToMessageId=nul
   if(settings.ai_instructions)instructions.push("Дополнительные инструкции владельца:\n"+String(settings.ai_instructions).slice(0,6000));
   instructions.push("ОБЯЗАТЕЛЬНОЕ ПРАВИЛО: не предлагайте клиенту оформить заказ и не вставляйте предложение о заказе в разговор. Оформление начинается только по собственной ясной прямой просьбе клиента. Консультация, ориентация, вопросы о товарах, идеи и обычная беседа не являются согласием. При смене темы отвечайте на новую тему, не продолжайте прежний сценарий заказа. Черновик оформления в группе активен не дольше 30 минут бездействия; не считайте новые приветствия, благодарность или обычные вопросы ответами на старый заказ.");
   const catalogForPrompt=catalog.map(item=>({id:item.id,title:item.title,description:item.description,category:item.category,price_stars:item.price_stars,visual_description:item.visual_description||""}));
-  const input=[{role:"user",content:"Каталог (источник истины, visual_description — описание реальной фотографии товара): "+JSON.stringify(catalogForPrompt).slice(0,16000)},...context.map(m=>({role:m.role,content:m.content}))];
+  if(visualSimilarProducts.length)for(const match of visualSimilarProducts){const item=catalog.find(product=>String(product.id)===String(match.product.id));if(item)item.visual_description=match.product.visual_description;}
+  const input=[{role:"user",content:"Каталог (источник истины, visual_description — описание реальной фотографии товара): "+JSON.stringify(catalogForPrompt).slice(0,16000)+(visualSimilarProducts.length?"\nРезультаты визуального сравнения фото участника с фото каталога: "+JSON.stringify(visualSimilarProducts.map(x=>({id:x.product.id,title:x.product.title,score:x.score,reason:x.reason,visual_description:x.product.visual_description}))) : "")},...context.map(m=>({role:m.role,content:m.content}))];
   const raw=await aiGenerateText(env,instructions.join("\n"),input,650);
   let answer=raw,needsOwner=false,ignore=false;
   try{const match=raw.match(/\{[\s\S]*\}/);if(match){const parsed=JSON.parse(match[0]);answer=String(parsed.answer||"").trim()||"Я пока не могу достоверно подтвердить эту информацию.";needsOwner=parsed.needs_owner===true;ignore=parsed.ignore===true;}}catch{}
+  if(asksForVisualSimilar){
+    if(visualSimilarProducts.length){
+      answer="Я сравнил фотографию с реальными изображениями работ каталога. Больше всего похожи:\n\n"+
+        visualSimilarProducts.map((item,index)=>(index+1)+". «"+item.product.title+"» — "+item.reason+(item.product.price_stars?" · "+Number(item.product.price_stars)+" Stars":"")).join("\n\n")+
+        "\n\nЭти работы похожи по отдельным визуальным признакам, но не обязательно повторяют исходную фотографию. Посмотреть их можно в каталоге Агентства. 🎁";
+    }else{
+      answer="Я изучил фотографию и сравнил её с изображениями активных работ каталога, но пока не нашёл достаточно близких вариантов. Это был именно визуальный поиск, а не поиск по названию. Если уточните, что важнее — форма, цвета, сюжет или оформление, я смогу сузить подбор.";
+    }
+    ignore=false;needsOwner=false;
+  }
   const feedbackLocationQuestion=/(?:где|куда|как).{0,45}(?:отзыв|отзывы|оценк)|(?:оставить|написать|отправить).{0,35}(?:отзыв|отзывы|оценк)/i.test(String(text||""));
   if(feedbackLocationQuestion){answer="Оставить отзыв можно в мини-приложении «Агентство подарков» — откройте приложение и отправьте отзыв через раздел Agent. Спасибо, что помогаете нам становиться лучше! 💛";ignore=false;needsOwner=false;}
   if(ignore){await aiLog(env,{chat_id:chatId,actor:"ai_moderator",target:user.id,type:"ai_unrelated_ignored"});return;}
