@@ -2553,6 +2553,13 @@ body.season-summer #menuView .home-vip-panel>.primary{background-image:linear-gr
  <div class="panel" id="supportMainChatPanel">
   <div class="sectionhead" style="margin-top:0"><h3 id="supportActiveChatTitle">Новый диалог</h3><span id="supportActiveAssistantLabel">🤖 Agent</span></div>
   <div id="supportChatLog" aria-live="polite" style="display:flex;flex-direction:column;gap:9px;max-height:42vh;overflow:auto;padding:4px 0 12px"><p class="muted">История диалога загрузится после входа через Telegram.</p></div>
+  <div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:2px 0 9px">
+   <label class="secondary" for="supportImageInput" style="display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:8px 13px;border-radius:12px;cursor:pointer">📷 Прикрепить фото</label>
+   <input id="supportImageInput" type="file" accept="image/jpeg,image/png,image/webp" hidden onchange="handleSupportImageSelect(event)">
+   <span id="supportImageName" class="muted" style="font-size:12px"></span>
+   <button class="secondary hidden" id="supportImageClear" type="button" onclick="clearSupportImage()" style="min-height:36px;padding:6px 10px">Убрать</button>
+  </div>
+  <div id="supportImagePreview" class="hidden" style="margin:0 0 10px;padding:8px;border:1px solid var(--line);border-radius:12px;width:max-content;max-width:100%"></div>
   <textarea id="supportMessage" rows="3" maxlength="2000" placeholder="Напишите сообщение Agent..." style="width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--panel2);color:var(--text);font:inherit"></textarea>
   <button class="primary" id="supportSendBtn" onclick="sendSupport()">Отправить</button>
   <p class="notice" id="supportResult" aria-live="polite"></p>
@@ -6076,6 +6083,7 @@ function updateSupportAssistantUi() {
   : (vipActive ? 'VIP-подписка активна. Для новых диалогов расширенный режим включится автоматически.' : 'Помощник работает в стандартном режиме. При активной VIP-подписке расширенный режим включится автоматически.'));
  const input=document.getElementById('supportMessage');if(input)input.disabled=activeSupportConversationClosed;
  const send=document.getElementById('supportSendBtn');if(send)send.disabled=activeSupportConversationClosed;
+ const imageInput=document.getElementById('supportImageInput');if(imageInput)imageInput.disabled=activeSupportConversationClosed;
 }
 
 async function loadSupportHistory(conversationId, actions = null) {
@@ -6155,13 +6163,41 @@ function sendAgentStarter(message){
  sendSupport();
 }
 
+let supportSelectedImage=null;
+let supportImagePreviewUrl="";
+function handleSupportImageSelect(event){
+ const file=event?.target?.files?.[0]||null;
+ if(!file){clearSupportImage();return;}
+ if(!["image/jpeg","image/png","image/webp"].includes(file.type)){
+  toast("Поддерживаются фотографии JPG, PNG и WEBP.");event.target.value="";return;
+ }
+ if(file.size<1||file.size>5*1024*1024){
+  toast("Размер фотографии не должен превышать 5 МБ.");event.target.value="";return;
+ }
+ if(supportImagePreviewUrl)URL.revokeObjectURL(supportImagePreviewUrl);
+ supportSelectedImage=file;supportImagePreviewUrl=URL.createObjectURL(file);
+ const name=document.getElementById("supportImageName");if(name)name.textContent=file.name||"Фотография выбрана";
+ const clear=document.getElementById("supportImageClear");if(clear)clear.classList.remove("hidden");
+ const preview=document.getElementById("supportImagePreview");
+ if(preview){preview.replaceChildren();const img=document.createElement("img");img.src=supportImagePreviewUrl;img.alt="Предпросмотр фотографии для Agent";img.style.cssText="display:block;max-width:180px;max-height:180px;object-fit:contain;border-radius:8px";preview.append(img);preview.classList.remove("hidden");}
+}
+function clearSupportImage(){
+ const input=document.getElementById("supportImageInput");if(input)input.value="";
+ if(supportImagePreviewUrl){URL.revokeObjectURL(supportImagePreviewUrl);supportImagePreviewUrl="";}
+ supportSelectedImage=null;
+ const name=document.getElementById("supportImageName");if(name)name.textContent="";
+ const clear=document.getElementById("supportImageClear");if(clear)clear.classList.add("hidden");
+ const preview=document.getElementById("supportImagePreview");if(preview){preview.replaceChildren();preview.classList.add("hidden");}
+}
 async function sendSupport() {
  const input = document.getElementById('supportMessage');
  const result = document.getElementById('supportResult');
  const button = document.getElementById('supportSendBtn');
  const message = input.value.trim();
+ const selectedImage=supportSelectedImage;
  if(activeSupportConversationClosed){result.textContent='Этот диалог закрыт. Создайте новый, чтобы отправить сообщение.';return;}
- if (!message) { result.textContent = 'Напишите сообщение перед отправкой.'; return; }
+ if (!message&&!selectedImage) { result.textContent = 'Напишите сообщение или прикрепите фотографию.'; return; }
+ if((activeOrderChatId||craftModeActive)&&selectedImage){result.textContent='Прикрепление фотографий доступно в обычном чате Agent. Сначала вернитесь к переписке Agent.';return;}
  if(activeOrderChatId){await sendOrderChatMessage();return;}
  if(craftModeActive){await sendCraftMessage();return;}
  button.disabled = true; result.textContent = '';
@@ -6172,8 +6208,11 @@ async function sendSupport() {
   }
   result.textContent = '';
   showSupportThinkingBubble();
-  const data = await apiFetch('/api/support/chat',{method:'POST',body:JSON.stringify({message,conversation_id:activeSupportConversationId})});
+  let imageUrl="";
+  if(selectedImage){result.textContent="Загружаем фотографию для Agent…";const form=new FormData();form.append("image",selectedImage,selectedImage.name||"agent-photo");const uploaded=await apiFetch("/api/support/image-upload",{method:"POST",body:form});imageUrl=String(uploaded.image_url||"");if(!imageUrl)throw new Error("Сервер не вернул фотографию после загрузки.");result.textContent="Agent изучает фотографию…";}
+  const data = await apiFetch('/api/support/chat',{method:'POST',body:JSON.stringify({message,conversation_id:activeSupportConversationId,...(imageUrl?{image_url:imageUrl}:{})})});
   input.value = '';
+  if(selectedImage)clearSupportImage();
   await hideSupportThinkingBubble();
   await loadSupportHistory(activeSupportConversationId,data.actions||[]);
   if(!data.handoff){}
