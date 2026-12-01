@@ -4742,6 +4742,20 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
           if(previousImage?.visual_description)supportImageContext="[Визуальный контекст последней фотографии пользователя: "+String(previousImage.visual_description).slice(0,1400)+"]. Если вопрос относится к этой фотографии, используйте это описание; не угадывайте неизвестные свойства.";
         }
         if(supportImageContext){const lastSupportUser=[...supportContextHistory].reverse().find(item=>item.role==="user");if(lastSupportUser)lastSupportUser.content=String(lastSupportUser.content||"")+"\n\n"+supportImageContext;}
+        // Подключаем фотографию каталога до развилки обычного Agent и чата индивидуального заказа,
+        // чтобы оба режима могли отвечать по одному и тому же изображению товара.
+        const catalogContext = await buildSupportNavigationActions(env, message, supportContextHistory);
+        if(catalogContext.matchedProduct?.image_url){
+          try{
+            const visualDescription=await describeCatalogProductImage(env,catalogContext.matchedProduct);
+            if(visualDescription){
+              catalogContext.matchedProduct.visual_description=visualDescription;
+              const visualContext="[Визуальное описание фотографии товара из каталога «"+String(catalogContext.matchedProduct.title||"").slice(0,120)+"»: "+visualDescription+"]. Это описание получено анализом настоящего изображения из каталога.";
+              const lastUser=[...supportContextHistory].reverse().find(item=>item.role==="user");
+              if(lastUser)lastUser.content=String(lastUser.content||"")+"\n\n"+visualContext;
+            }
+          }catch(visualError){console.error("Catalog product visual analysis failed:",String(visualError).slice(0,250));}
+        }
         const startsCustomWorkOrder = await classifyCustomWorkOrderIntent(env,supportContextHistory);
         if (conversationControl?.mode === "human" && !startsCustomWorkOrder) {
           await notifyOwner(env, "💬 Новое сообщение в диалоге под управлением владельца\nTelegram ID: " + telegramId + "\n\n" + message);
@@ -4868,18 +4882,6 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
           .bind(telegramId, conversationId).all();
         const history = (rows.results || []).reverse();
         if(supportImageContext){const lastHistoryUser=[...history].reverse().find(item=>item.role==="user");if(lastHistoryUser)lastHistoryUser.content=String(lastHistoryUser.content||"")+"\n\n"+supportImageContext;}
-        const catalogContext = await buildSupportNavigationActions(env, message, history);
-        if(catalogContext.matchedProduct?.image_url){
-          try{
-            const visualDescription=await describeCatalogProductImage(env,catalogContext.matchedProduct);
-            if(visualDescription){
-              catalogContext.matchedProduct.visual_description=visualDescription;
-              const visualContext="[Визуальное описание фотографии товара из каталога «"+String(catalogContext.matchedProduct.title||"").slice(0,120)+"»: "+visualDescription+"]. Это описание получено анализом настоящего изображения из каталога.";
-              const lastUser=[...history].reverse().find(item=>item.role==="user");
-              if(lastUser)lastUser.content=String(lastUser.content||"")+"\n\n"+visualContext;
-            }
-          }catch(visualError){console.error("Catalog product visual analysis failed:",String(visualError).slice(0,250));}
-        }
         const actions = catalogContext.actions;
         let reply;
         try {
