@@ -665,17 +665,53 @@ async function aiGroupOrderStep(env,chatId,user,text,settings,replyToMessageId,r
   await env.DB.prepare("UPDATE ai_order_drafts SET details_json=?,updated_at=CURRENT_TIMESTAMP,last_activity_at=CURRENT_TIMESTAMP WHERE id=? AND status='collecting'").bind(JSON.stringify(details),active.id).run();
   return true;
 }
+async function aiDescribeCatalogProductImage(env,product){
+  const productId=String(product?.id||"").trim(),imageUrl=String(product?.image_url||"").trim();
+  if(!productId||!imageUrl)return "";
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS ai_catalog_visual_cache (product_id TEXT NOT NULL,image_url TEXT NOT NULL,visual_description TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(product_id,image_url))").run();
+  const cached=await env.DB.prepare("SELECT visual_description FROM ai_catalog_visual_cache WHERE product_id=? AND image_url=?").bind(productId,imageUrl).first();
+  if(cached?.visual_description)return String(cached.visual_description).slice(0,1200);
+  let url;try{url=new URL(imageUrl);}catch{}
+  if(!url||url.protocol!=="https:"||url.hostname!=="res.cloudinary.com")return "";
+  const response=await fetch(url.toString(),{headers:{Accept:"image/webp,image/jpeg,image/png"},redirect:"follow"});
+  if(!response.ok)return "";
+  const finalUrl=new URL(response.url||url.toString());
+  if(finalUrl.protocol!=="https:"||finalUrl.hostname!=="res.cloudinary.com")return "";
+  const mime=String(response.headers.get("content-type")||"").split(";")[0].toLowerCase();
+  if(!/^image\/(jpeg|jpg|png|webp)$/.test(mime))return "";
+  const buffer=await response.arrayBuffer();
+  if(!buffer.byteLength||buffer.byteLength>5*1024*1024)return "";
+  const dataUrl="data:"+(mime==="image/jpg"?"image/jpeg":mime)+";base64,"+aiBase64(buffer);
+  const ai=await workersAiFetch(env,{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({model:AGENCY_VISION_MODEL,instructions:"Вы — визуальный помощник Агентства подарков. Внимательно изучите фотографию конкретного товара из каталога. Опишите только видимые предметы, форму, цвета, композицию, оформление, надписи и заметные детали. Не угадывайте материал, технику, размеры или свойства. Верните только JSON {description: string}.",
+      input:[{role:"user",content:[{type:"input_text",text:"Название товара: "+String(product.title||"").slice(0,120)+"\nОписание автора: "+String(product.description||"").slice(0,500)+"\nПодготовьте точное визуальное описание этой фотографии для ответов Agent."},{type:"input_image",image_url:dataUrl,detail:"high"}]}],max_output_tokens:220})});
+  if(!ai.ok)throw new Error("Catalog vision HTTP "+ai.status);
+  const data=await ai.json().catch(()=>({}));
+  let output=typeof data.output_text==="string"?data.output_text:"";
+  if(!output&&Array.isArray(data.output))output=data.output.flatMap(x=>Array.isArray(x.content)?x.content:[]).filter(x=>x.type==="output_text").map(x=>x.text||"").join("\n");
+  const match=output.match(/\{[\s\S]*\}/);
+  if(match){try{output=String(JSON.parse(match[0]).description||"");}catch{}}
+  const description=String(output||"").trim().slice(0,1200);
+  if(description)await env.DB.prepare("INSERT INTO ai_catalog_visual_cache(product_id,image_url,visual_description) VALUES(?,?,?) ON CONFLICT(product_id,image_url) DO UPDATE SET visual_description=excluded.visual_description,created_at=CURRENT_TIMESTAMP").bind(productId,imageUrl,description).run();
+  return description;
+}
 async function aiReplyToGroup(env,chatId,user,text,settings,replyToMessageId=null,replyToOriginalId=null){
   if(await aiGroupOrderStep(env,chatId,user,text,settings,replyToMessageId,replyToOriginalId))return;
   const recent=await env.DB.prepare("SELECT role,content FROM ai_group_messages WHERE chat_id=? AND telegram_id=? ORDER BY id DESC LIMIT 50").bind(String(chatId),String(user.id)).all();
   const context=(recent.results||[]).slice(0,20).reverse();
-  const products=await env.DB.prepare("SELECT id,title,description,category,price_stars FROM products WHERE is_active=1 ORDER BY title LIMIT 100").all();
-  const catalog=(products.results||[]).map(p=>({id:String(p.id),title:p.title,description:p.description,category:p.category,price_stars:p.price_stars}));
+  const products=await env.DB.prepare("SELECT id,title,description,category,price_stars,image_url FROM products WHERE is_active=1 ORDER BY title LIMIT 100").all();
+  const catalog=(products.results||[]).map(p=>({id:String(p.id),title:p.title,description:p.description,category:p.category,price_stars:p.price_stars,image_url:p.image_url||""}));
+  const productSearchText=[text,...context.slice(-8).reverse().map(item=>String(item.content||""))].join(" ").toLowerCase();
+  const matchedCatalogProduct=catalog.find(item=>item.image_url&&String(item.title||"").trim().length>=4&&productSearchText.includes(String(item.title).trim().toLowerCase()))||null;
+  if(matchedCatalogProduct){
+    try{matchedCatalogProduct.visual_description=await aiDescribeCatalogProductImage(env,matchedCatalogProduct);}catch(error){await aiLog(env,{chat_id:chatId,actor:"ai_moderator",target:user.id,type:"catalog_image_analysis_failed",severity:"warning",details:{product_id:matchedCatalogProduct.id,error:String(error).slice(0,200)}});}
+  }
   const instructions=[
     "Вы — ИИ-помощник «Агентства подарков» в общей группе. У каждого участника отдельная переписка и собственный контекст: отвечайте именно этому человеку, не смешивайте вопросы разных участников. Пишите простым текстом без Markdown-разметки и звёздочек. В каждом ответе используйте 1–2 уместных эмодзи, не больше.",
     "В первую очередь помогайте с ориентацией: где кнопки, как открыть Mini App, как найти каталог, как заказать, где баланс и где мастерская. Объясняйте понятными шагами. Сервер сам добавляет подходящие кнопки к ответу: никогда не отказывайтесь от кнопки и не говорите, что не умеете её создать. Если кнопка может не открыться, обязательно объясните словами: откройте https://t.me/Agentstvo_podarkov_original_bot, нажмите Start, затем «Открыть Агентство» и выберите «Магазин» для каталога.",
     "Помогайте придумать интересную идею для подарка или изделия: задавайте один уместный уточняющий вопрос, предлагайте несколько конкретных идей и описаний. Не требуйте сразу оформить заказ.",
     "Если участник отправил фотографию поделки, рисунка или изделия, обязательно внимательно расскажите, что на ней изображено: форма, цвета, композиция, детали, оформление, надписи и особенности работы. Не ограничивайтесь фразой о том, что фотография получена. Если подписи или вопроса нет, самостоятельно начните с содержательного описания видимой работы и предложите помощь с идеями, подбором похожих работ из каталога или ответами по деталям. Если участник задаёт вопрос о фотографии, отвечайте именно по её сохранённому визуальному описанию. Не утверждайте, что фото не видно, когда визуальное описание присутствует в истории. Не угадывайте материал, технику или размеры, если они не подтверждены.",
+    "Вы также видите фотографии активных товаров каталога: если у товара в каталоге передано visual_description, это результат анализа его настоящей фотографии. Используйте его, когда человек называет товар или задаёт уточняющий вопрос о ранее обсуждавшейся работе. Описывайте только видимые детали, цвета, форму и композицию; не угадывайте материал и технику. Не говорите, что не можете видеть каталожную фотографию, если visual_description присутствует.",
     "Если участник хвалит работу, идею, результат или самого собеседника, обязательно тепло поблагодарите его. Каждый раз формулируйте ответ немного по-разному, естественно и коротко: например, «Спасибо за такой приятный отзыв!», «Очень рады, что Вам понравилось 😊», «Благодарим за добрые слова!». Не отвечайте одинаковой заготовкой постоянно, не спорьте с комплиментом и не переводите благодарность в рекламу или предложение заказа.",
     "Если человек хочет понять, что можно заказать, опирайтесь на реальный каталог и реальные товары. Если подходящей готовой работы нет, можно помочь придумать индивидуальную идею, не обещая, что Агентство уже производит её.",
     "Помощь сделать поделку самостоятельно дома — запасной сценарий. Предлагайте её только если человек прямо просит инструкцию для самостоятельного изготовления либо явно выбирает самостоятельный вариант. Не переводите обычный запрос о товаре в DIY.",
@@ -697,7 +733,8 @@ async function aiReplyToGroup(env,chatId,user,text,settings,replyToMessageId=nul
   }
   if(settings.ai_instructions)instructions.push("Дополнительные инструкции владельца:\n"+String(settings.ai_instructions).slice(0,6000));
   instructions.push("ОБЯЗАТЕЛЬНОЕ ПРАВИЛО: не предлагайте клиенту оформить заказ и не вставляйте предложение о заказе в разговор. Оформление начинается только по собственной ясной прямой просьбе клиента. Консультация, ориентация, вопросы о товарах, идеи и обычная беседа не являются согласием. При смене темы отвечайте на новую тему, не продолжайте прежний сценарий заказа. Черновик оформления в группе активен не дольше 30 минут бездействия; не считайте новые приветствия, благодарность или обычные вопросы ответами на старый заказ.");
-  const input=[{role:"user",content:"Каталог (источник истины): "+JSON.stringify(catalog).slice(0,12000)},...context.map(m=>({role:m.role,content:m.content}))];
+  const catalogForPrompt=catalog.map(item=>({id:item.id,title:item.title,description:item.description,category:item.category,price_stars:item.price_stars,visual_description:item.visual_description||""}));
+  const input=[{role:"user",content:"Каталог (источник истины, visual_description — описание реальной фотографии товара): "+JSON.stringify(catalogForPrompt).slice(0,16000)},...context.map(m=>({role:m.role,content:m.content}))];
   const raw=await aiGenerateText(env,instructions.join("\n"),input,650);
   let answer=raw,needsOwner=false,ignore=false;
   try{const match=raw.match(/\{[\s\S]*\}/);if(match){const parsed=JSON.parse(match[0]);answer=String(parsed.answer||"").trim()||"Я пока не могу достоверно подтвердить эту информацию.";needsOwner=parsed.needs_owner===true;ignore=parsed.ignore===true;}}catch{}
