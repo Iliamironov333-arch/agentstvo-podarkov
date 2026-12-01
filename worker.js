@@ -4766,7 +4766,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
   return json({ok:true,reply:promoResult.reply,vip:!!vip,saved:true,conversation_id:conversationId,order_draft:true,draft_id:draftId,offer_pending:draftDetails.proposal_pending_customer===true,estimated_stars:activeCraftDraft.estimated_stars||0,status:"collecting"},200,origin);
  }
 }
-            if (draftConversation[draftConversation.length - 1]?.content !== message) draftConversation.push({ role: "user", content: message.slice(0,700) });
+            if (!String(draftConversation[draftConversation.length - 1]?.content||"").startsWith(message)) draftConversation.push({ role: "user", content: message.slice(0,700) });
             if(supportImageContext){const lastDraftUser=[...draftConversation].reverse().find(item=>item.role==="user");if(lastDraftUser&&!String(lastDraftUser.content||"").includes(supportImageContext))lastDraftUser.content=String(lastDraftUser.content||"")+"\n\n"+supportImageContext;}
             // Сначала сохраняем черновик, затем вызываем ИИ: даже при временной ошибке модели
             // явный запрос покупателя останется в разделе «Незавершённые».
