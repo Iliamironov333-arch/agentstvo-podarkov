@@ -1009,26 +1009,50 @@ async function aiTranscribeAudio(env,message){
   const text=await workersAiTranscribe(env,buffer);
   return String(text||"").trim().slice(0,3500);
 }
-async function aiInspectImage(env,message,settings={}){
+async function aiPrepareGroupImage(env,message){
+  const photo=Array.isArray(message.photo)&&message.photo.length?message.photo[message.photo.length-1]:null;
+  const doc=message.document&&/^image\/(jpeg|png|webp)$/i.test(message.document.mime_type||"")?message.document:null;
+  const media=photo||doc;
+  if(!media?.file_id)return null;
+  const started=Date.now();
+  const file=await aiTelegram(env,"getFile",{file_id:media.file_id});
+  if(!file?.file_path||Number(file.file_size||0)>5*1024*1024)return null;
+  const response=await fetch("https://api.telegram.org/file/bot"+env.BOT_TOKEN+"/"+file.file_path);
+  if(!response.ok)return null;
+  const buffer=await response.arrayBuffer();
+  if(!buffer.byteLength||buffer.byteLength>5*1024*1024)return null;
+  const ext=String(file.file_path).split(".").pop().toLowerCase();
+  if(!["png","jpg","jpeg","webp"].includes(ext))return null;
+  const mime=ext==="png"?"image/png":ext==="webp"?"image/webp":"image/jpeg";
+  const dataUrl="data:"+mime+";base64,"+aiBase64(buffer);
+  console.info("[agent-image] group_telegram_download_ms",Date.now()-started,"bytes",buffer.byteLength);
+  return {dataUrl,mime,byteLength:buffer.byteLength};
+}
+async function aiInspectImage(env,message,settings={},preparedImage=null){
   if(!env.AI)return {decision:"review",reason:"ИИ-проверка изображения не настроена",confidence:0};
   const doc=message.document&&/^image\/(jpeg|png|webp)$/i.test(message.document.mime_type||"")?message.document:null;
   const photo=Array.isArray(message.photo)&&message.photo.length?message.photo[message.photo.length-1]:null;
   const sticker=message.sticker&&!message.sticker.is_animated&&!message.sticker.is_video?message.sticker:null;
   const media=photo||doc||sticker||message.sticker?.thumbnail||message.video?.thumbnail||message.video_note?.thumbnail||message.audio?.thumbnail||message.animation?.thumbnail||null;
   if(!media?.file_id)return null;
-  const file=await aiTelegram(env,"getFile",{file_id:media.file_id});
-  if(!file?.file_path||Number(file.file_size||0)>5*1024*1024)return {decision:"review",reason:"Файл слишком большой для автоматической проверки",confidence:0};
-  const response=await fetch("https://api.telegram.org/file/bot"+env.BOT_TOKEN+"/"+file.file_path);
-  if(!response.ok)return {decision:"review",reason:"Не удалось получить вложение для проверки",confidence:0};
-  const buffer=await response.arrayBuffer();
-  if(buffer.byteLength>5*1024*1024)return {decision:"review",reason:"Файл превышает лимит автоматической проверки",confidence:0};
-  const ext=String(file.file_path).split(".").pop().toLowerCase();
-  if(!["png","jpg","jpeg","webp"].includes(ext))return {decision:"review",reason:"Формат изображения не поддерживается для автоматической проверки",confidence:0};
-  const mime=ext==="png"?"image/png":ext==="webp"?"image/webp":"image/jpeg";
-  const dataUrl="data:"+mime+";base64,"+aiBase64(buffer);
+  let dataUrl=preparedImage?.dataUrl||"";
+  if(!dataUrl){
+    const file=await aiTelegram(env,"getFile",{file_id:media.file_id});
+    if(!file?.file_path||Number(file.file_size||0)>5*1024*1024)return {decision:"review",reason:"Файл слишком большой для автоматической проверки",confidence:0};
+    const response=await fetch("https://api.telegram.org/file/bot"+env.BOT_TOKEN+"/"+file.file_path);
+    if(!response.ok)return {decision:"review",reason:"Не удалось получить вложение для проверки",confidence:0};
+    const buffer=await response.arrayBuffer();
+    if(buffer.byteLength>5*1024*1024)return {decision:"review",reason:"Файл превышает лимит автоматической проверки",confidence:0};
+    const ext=String(file.file_path).split(".").pop().toLowerCase();
+    if(!["png","jpg","jpeg","webp"].includes(ext))return {decision:"review",reason:"Формат изображения не поддерживается для автоматической проверки",confidence:0};
+    const mime=ext==="png"?"image/png":ext==="webp"?"image/webp":"image/jpeg";
+    dataUrl="data:"+mime+";base64,"+aiBase64(buffer);
+  }
+  const aiStarted=Date.now();
   const ai=await workersAiFetch(env,{method:"POST",headers:{"Content-Type":"application/json"},
     body:JSON.stringify({model:AGENCY_VISION_MODEL,instructions:"Вы — классификатор безопасности Telegram-группы. Оцените только очевидные нарушения правил: рекламная рассылка, азартные/мошеннические предложения, фишинговые материалы, оскорбительные изображения, явно сексуальный контент или явно жестокие графические изображения. Не описывайте содержимое подробно. Не считайте обычные фотографии, рисунки, поделки и мемы нарушениями. При сомнении выбирайте review. Верните JSON с ключами decision, reason и confidence. Автоматическое нарушение ставьте только при очевидном случае и высокой уверенности.\n\nДополнительные инструкции владельца:\n"+String(settings.moderation_instructions||"").slice(0,5000)+"\n\nДополнительные правила медиа:\n"+String(settings.media_rules||"").slice(0,2500),
     input:[{role:"user",content:[{type:"input_text",text:"Проверьте вложение на очевидное нарушение правил группы. Подпись: "+aiText(message).slice(0,500)},{type:"input_image",image_url:dataUrl,detail:"low"}]}],max_output_tokens:120})});
+  console.info("[agent-image] group_moderation_vision_ms",Date.now()-aiStarted);
   const result=await ai.json().catch(()=>({}));
   if(!ai.ok)throw new Error("Vision API HTTP "+ai.status);
   let output=typeof result.output_text==="string"?result.output_text:"";
@@ -1038,23 +1062,28 @@ async function aiInspectImage(env,message,settings={}){
   const parsed=JSON.parse(match[0]);
   return {decision:["ok","review","violation"].includes(parsed.decision)?parsed.decision:"review",reason:String(parsed.reason||"Неоднозначное вложение").slice(0,250),confidence:Math.max(0,Math.min(1,Number(parsed.confidence)||0))};
 }
-async function aiDescribeGroupImage(env,message){
+async function aiDescribeGroupImage(env,message,preparedImage=null){
   const photo=Array.isArray(message.photo)&&message.photo.length?message.photo[message.photo.length-1]:null;
   const doc=message.document&&/^image\/(jpeg|png|webp)$/i.test(message.document.mime_type||"")?message.document:null;
   const media=photo||doc;
   if(!media?.file_id)return null;
-  const file=await aiTelegram(env,"getFile",{file_id:media.file_id});
-  if(!file?.file_path||Number(file.file_size||0)>5*1024*1024)return null;
-  const response=await fetch("https://api.telegram.org/file/bot"+env.BOT_TOKEN+"/"+file.file_path);
-  if(!response.ok)return null;
-  const buffer=await response.arrayBuffer();
-  if(buffer.byteLength>5*1024*1024)return null;
-  const ext=String(file.file_path).split(".").pop().toLowerCase();
-  if(!["png","jpg","jpeg","webp"].includes(ext))return null;
-  const mime=ext==="png"?"image/png":ext==="webp"?"image/webp":"image/jpeg";
-  const dataUrl="data:"+mime+";base64,"+aiBase64(buffer);
+  let dataUrl=preparedImage?.dataUrl||"";
+  if(!dataUrl){
+    const file=await aiTelegram(env,"getFile",{file_id:media.file_id});
+    if(!file?.file_path||Number(file.file_size||0)>5*1024*1024)return null;
+    const response=await fetch("https://api.telegram.org/file/bot"+env.BOT_TOKEN+"/"+file.file_path);
+    if(!response.ok)return null;
+    const buffer=await response.arrayBuffer();
+    if(buffer.byteLength>5*1024*1024)return null;
+    const ext=String(file.file_path).split(".").pop().toLowerCase();
+    if(!["png","jpg","jpeg","webp"].includes(ext))return null;
+    const mime=ext==="png"?"image/png":ext==="webp"?"image/webp":"image/jpeg";
+    dataUrl="data:"+mime+";base64,"+aiBase64(buffer);
+  }
+  const visionStarted=Date.now();
   const responseAI=await workersAiFetch(env,{method:"POST",headers:{"Content-Type":"application/json"},
     body:JSON.stringify({model:AGENCY_VISION_MODEL,instructions:"Вы — визуальный помощник Агентства подарков. Внимательно изучите фотографию и кратко опишите всё важное для разговора: что изображено, предметы, видимые детали, цвета, композицию, надписи и особенности. Если это рисунок, поделка или товар, отдельно отметьте заметные особенности работы. Материал и технику называйте только если они действительно очевидны; иначе прямо укажите, что по фото это нельзя надёжно определить. Не придумывайте сведения о товаре. Верните только JSON {description: string}.",input:[{role:"user",content:[{type:"input_text",text:"Опишите изображение для контекста разговора. Подпись: "+aiText(message).slice(0,500)},{type:"input_image",image_url:dataUrl,detail:"high"}]}],max_output_tokens:220})});
+  console.info("[agent-image] group_description_vision_ms",Date.now()-visionStarted);
   if(!responseAI.ok)throw new Error("Image context AI HTTP "+responseAI.status);
   const data=await responseAI.json().catch(()=>({}));
   let output=typeof data.output_text==="string"?data.output_text:"";
@@ -1149,7 +1178,8 @@ async function aiHandleTelegramUpdateInner(update, env) {
       const hasImage=!!(message.photo||message.sticker||message.video?.thumbnail||message.animation?.thumbnail||(message.document&&/^image\//i.test(message.document.mime_type||"")));
       if(hasImage){
         try{
-          const scan=await aiInspectImage(env,message,settings);
+          const preparedGroupImage=await aiPrepareGroupImage(env,message);
+          const scan=await aiInspectImage(env,message,settings,preparedGroupImage);
           if(!scan){
             await aiWatch(env,chatId,user.id,"Вложение не удалось полностью проверить автоматически","media_review");
             await aiNotifyOwner(env,"🔎 Вложение не удалось полностью проверить автоматически. Участник: "+user.id+". Проверьте сообщение вручную; автоматическое наказание не применено.");
@@ -1170,7 +1200,8 @@ async function aiHandleTelegramUpdateInner(update, env) {
   }
   if(message.photo||message.document&&/^image\//i.test(message.document.mime_type||"")){
     try{
-      const description=await aiDescribeGroupImage(env,message);
+      const preparedGroupImage=await aiPrepareGroupImage(env,message);
+      const description=await aiDescribeGroupImage(env,message,preparedGroupImage);
       if(description){
         const imageContext="[Изображение работы участника. Визуальное описание: "+description+"]. Не делайте вывод о материале, если описание прямо не подтверждает его.";
         await env.DB.prepare("INSERT INTO ai_group_messages(chat_id,message_id,telegram_id,role,content) VALUES(?,?,?,'user',?)")
