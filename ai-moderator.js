@@ -673,6 +673,10 @@ async function aiDescribeCatalogProductImage(env,product){
   if(cached?.visual_description)return String(cached.visual_description).slice(0,1200);
   let url;try{url=new URL(imageUrl);}catch{}
   if(!url||url.protocol!=="https:"||url.hostname!=="res.cloudinary.com")return "";
+  // Fetch a bounded analysis rendition; keep the original catalog asset untouched.
+  if(url.pathname.includes("/image/upload/") && !/\/upload\/(?:c_|w_|h_|q_|f_)/.test(url.pathname)){
+    url.pathname=url.pathname.replace("/image/upload/","/image/upload/c_limit,w_1200,h_1200,q_auto:good,f_auto/");
+  }
   const response=await fetch(url.toString(),{headers:{Accept:"image/webp,image/jpeg,image/png"},redirect:"follow"});
   if(!response.ok)return "";
   const finalUrl=new URL(response.url||url.toString());
@@ -709,11 +713,18 @@ async function aiFindSimilarCatalogProducts(env,sourceDescription,catalog){
     const terms=String(sourceDescription).toLocaleLowerCase("ru-RU").split(/[^a-zа-яё0-9]+/i).filter(x=>x.length>3);
     candidates=available.map(item=>({item,score:terms.reduce((s,t)=>s+((String(item.title||"")+" "+String(item.description||"")+" "+String(item.category||"")).toLocaleLowerCase("ru-RU").includes(t)?1:0),0)})).sort((x,y)=>y.score-x.score).slice(0,5).map(x=>x.item);
   }
-  const described=[];
-  for(const item of candidates){
-    try{const visual=await aiDescribeCatalogProductImage(env,item);if(visual)described.push({id:String(item.id),title:String(item.title||"").slice(0,120),description:String(item.description||"").slice(0,300),visual_description:visual,price_stars:Number(item.price_stars||0)});}
-    catch(error){console.warn("Group visual match image failed:",String(item.id),String(error).slice(0,150));}
-  }
+  // Run shortlisted catalog-photo descriptions concurrently; avoid a serial chain
+  // of up to six vision calls while retaining per-product cache and error isolation.
+  const describedResults=await Promise.all(candidates.map(async item=>{
+    try{
+      const visual=await aiDescribeCatalogProductImage(env,item);
+      return visual?{id:String(item.id),title:String(item.title||"").slice(0,120),description:String(item.description||"").slice(0,300),visual_description:visual,price_stars:Number(item.price_stars||0)}:null;
+    }catch(error){
+      console.warn("Group visual match image failed:",String(item.id),String(error).slice(0,150));
+      return null;
+    }
+  }));
+  const described=describedResults.filter(Boolean);
   if(!described.length)return [];
   const rankedText=await aiGenerateText(env,"Ты — финальный визуальный сопоставитель. Сравни исходное фото участника с визуальными описаниями настоящих фото товаров. Сравнивай именно видимые детали, силуэт, форму, композицию, цвета и оформление. Название — второстепенно. Верни до 3 похожих ID по убыванию сходства. Если совпадение слабое, верни меньше или пустой массив. Только JSON {matches:[{id,score,reason}]}.",
     [{role:"user",content:"Исходное фото:\n"+String(sourceDescription).slice(0,1200)+"\n\nФото товаров:\n"+JSON.stringify(described)}],450);
