@@ -633,7 +633,14 @@ async function describeSupportChatImage(env,imageUrl,caption=""){
   let url;
   try{url=new URL(String(imageUrl||""));}catch{}
   if(!url||url.protocol!=="https:"||url.hostname!=="res.cloudinary.com")throw new Error("Фотография должна быть загружена в защищённое хранилище Агентства.");
+  // Keep the original in Cloudinary; request a smaller analysis-only rendition.
+  // c_limit preserves aspect ratio and never upscales. The original asset is untouched.
+  if(url.pathname.includes("/image/upload/") && !/\/upload\/(?:c_|w_|h_|q_|f_)/.test(url.pathname)){
+    url.pathname=url.pathname.replace("/image/upload/","/image/upload/c_limit,w_1600,h_1600,q_auto:good,f_auto/");
+  }
+  const imageFetchStarted=Date.now();
   const response=await fetch(url.toString(),{headers:{Accept:"image/webp,image/jpeg,image/png"},redirect:"follow"});
+  console.info("[agent-image] miniapp_cloudinary_fetch_ms",Date.now()-imageFetchStarted);
   if(!response.ok)throw new Error("Не удалось загрузить фотографию для анализа.");
   const finalUrl=new URL(response.url||url.toString());
   if(finalUrl.protocol!=="https:"||finalUrl.hostname!=="res.cloudinary.com")throw new Error("Хранилище вернуло недопустимый адрес фотографии.");
