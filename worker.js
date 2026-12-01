@@ -1025,7 +1025,7 @@ async function handleWebhook(request, env) {
         chat_id: incomingMessage.chat.id,
         text: "🎁 Добро пожаловать в «Агентство подарков», " + displayName + "!\\n\\nЗдесь можно посмотреть каталог, выбрать подарок и оформить заказ. Нажмите кнопку ниже, чтобы открыть мини-приложение.",
         reply_markup: {
-          inline_keyboard: [[{ text: "🎁 Открыть Агентство подарков", web_app: { url: SITE_ORIGIN + "/agentstvo-podarkov/?v=20261121-cart-winter-fixes-1" } }]]
+          inline_keyboard: [[{ text: "🎁 Открыть Агентство подарков", web_app: { url: SITE_ORIGIN + "/agentstvo-podarkov/?v=20261201-catalog-vision-camera-1" } }]]
         }
       });
       return json({ ok: true });
