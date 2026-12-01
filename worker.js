@@ -696,13 +696,18 @@ async function findSimilarCatalogProducts(env, sourceDescription, catalog) {
     const terms=String(sourceDescription).toLocaleLowerCase("ru-RU").split(/[^a-zа-яё0-9]+/i).filter(x=>x.length>3);
     candidates=available.map(item=>({item,score:terms.reduce((s,t)=>s+((String(item.title||"")+" "+String(item.description||"")+" "+String(item.category||"")).toLocaleLowerCase("ru-RU").includes(t)?1:0),0)})).sort((x,y)=>y.score-x.score).slice(0,6).map(x=>x.item);
   }
-  const described=[];
-  for(const item of candidates.slice(0,6)){
+  // Describe shortlisted catalog photos concurrently instead of waiting for up to six
+  // sequential vision requests. Each result is still matched to its original product.
+  const describedResults=await Promise.all(candidates.slice(0,6).map(async item=>{
     try{
       const visual=await describeCatalogProductImage(env,item);
-      if(visual)described.push({id:String(item.id),title:String(item.title||"").slice(0,120),description:String(item.description||"").slice(0,350),category:String(item.category||""),price_stars:Number(item.price_stars||0),image_url:String(item.image_url||""),visual_description:visual});
-    }catch(error){console.warn("Similar catalog image description failed:",String(item.id),String(error).slice(0,180));}
-  }
+      return visual?{id:String(item.id),title:String(item.title||"").slice(0,120),description:String(item.description||"").slice(0,350),category:String(item.category||""),price_stars:Number(item.price_stars||0),image_url:String(item.image_url||""),visual_description:visual}:null;
+    }catch(error){
+      console.warn("Similar catalog image description failed:",String(item.id),String(error).slice(0,180));
+      return null;
+    }
+  }));
+  const described=describedResults.filter(Boolean);
   if(!described.length)return [];
   const rankResponse=await workersAiFetch(env,{method:"POST",headers:{"Content-Type":"application/json"},
     body:JSON.stringify({model:AGENCY_TEXT_MODEL,instructions:"Ты — финальный визуальный сопоставитель фотографий. Сравни описание исходной фотографии пользователя с визуальными описаниями настоящих фотографий товаров каталога. Оцени именно визуальное сходство формы, предметов, силуэта, композиции, цветов, оформления и деталей. Название и текстовое описание — только дополнительные подсказки. Верни до 3 наиболее похожих товаров в порядке убывания сходства. Если совпадение слабое, верни меньше товаров или пустой массив. Используй только переданные ID. Верни только JSON {matches:[{id:string,score:0-100,reason:string}]}",
