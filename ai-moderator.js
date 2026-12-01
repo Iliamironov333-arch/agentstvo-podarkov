@@ -1169,6 +1169,7 @@ async function aiHandleTelegramUpdateInner(update, env) {
     }
   }
   const file=message.document||message.video||message.audio||message.voice||message.animation||message.sticker||message.photo||message.video_note;
+  let preparedGroupImage=null;
   if(file && settings.media_checks && moderationActive) {
     const suspicious=message.document && /(apk|exe|scr|bat|cmd|js|vbs|ps1|jar|dmg|pkg)$/i.test(String(message.document.file_name||""));
     if(suspicious) {
@@ -1178,7 +1179,7 @@ async function aiHandleTelegramUpdateInner(update, env) {
       const hasImage=!!(message.photo||message.sticker||message.video?.thumbnail||message.animation?.thumbnail||(message.document&&/^image\//i.test(message.document.mime_type||"")));
       if(hasImage){
         try{
-          const preparedGroupImage=await aiPrepareGroupImage(env,message);
+          preparedGroupImage=await aiPrepareGroupImage(env,message);
           const scan=await aiInspectImage(env,message,settings,preparedGroupImage);
           if(!scan){
             await aiWatch(env,chatId,user.id,"Вложение не удалось полностью проверить автоматически","media_review");
@@ -1200,7 +1201,7 @@ async function aiHandleTelegramUpdateInner(update, env) {
   }
   if(message.photo||message.document&&/^image\//i.test(message.document.mime_type||"")){
     try{
-      const preparedGroupImage=await aiPrepareGroupImage(env,message);
+      if(!preparedGroupImage)preparedGroupImage=await aiPrepareGroupImage(env,message);
       const description=await aiDescribeGroupImage(env,message,preparedGroupImage);
       if(description){
         const imageContext="[Изображение работы участника. Визуальное описание: "+description+"]. Не делайте вывод о материале, если описание прямо не подтверждает его.";
