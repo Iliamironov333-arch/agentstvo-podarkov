@@ -1065,7 +1065,7 @@ async function handleWebhook(request, env) {
       });
       await telegram(env, "sendMessage", {
         chat_id: incomingMessage.chat.id,
-        text: "🎁 Добро пожаловать в «Агентство подарков», " + displayName + "!\n\nЗдесь можно посмотреть каталог, выбрать подарок и оформить заказ. Нажмите кнопку ниже, чтобы открыть мини-приложение.",
+        text: "🎁 Добро пожаловать в «Агентство подарков», " + displayName + "!\\n\\nЗдесь можно посмотреть каталог, выбрать подарок и оформить заказ. Нажмите кнопку ниже, чтобы открыть мини-приложение.",
         reply_markup: {
           inline_keyboard: [[{ text: "🎁 Открыть Агентство подарков", web_app: { url: SITE_ORIGIN + "/agentstvo-podarkov/?v=20261201-catalog-vision-camera-1" } }]]
         }
@@ -1172,8 +1172,8 @@ async function handleWebhook(request, env) {
             await env.DB.prepare("UPDATE ai_order_drafts SET status='paid',updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(aiDraft.id).run();
             const customerChatId=draftDetails.source==="group"?String(aiDraft.telegram_id):String(aiDraft.chat_id);
             const deliveryInfo=await env.DB.prepare("SELECT address,distance_km,delivery_stars FROM order_delivery WHERE order_id=?").bind(order.id).first();
-            const deliveryText=method==="pickup"?"Статус: ожидает в пункте выдачи.\nАдрес: Новаторов, 8.":method==="delivery"?"Статус: доставляется.\nАдрес: "+String(deliveryInfo?.address||"")+"\nДоставка: "+Number(deliveryInfo?.distance_km||0)+" км · "+Number(deliveryInfo?.delivery_stars||0)+" ⭐.":"";
-            await telegram(env,"sendMessage",{chat_id:customerChatId,text:"✅ Оплата Вашего индивидуального заказа успешно получена! Заказ передан владельцу в работу.\n\n"+deliveryText});
+            const deliveryText=method==="pickup"?"Статус: ожидает в пункте выдачи.\\nАдрес: Новаторов, 8.":method==="delivery"?"Статус: доставляется.\\nАдрес: "+String(deliveryInfo?.address||"")+"\\nДоставка: "+Number(deliveryInfo?.distance_km||0)+" км · "+Number(deliveryInfo?.delivery_stars||0)+" ⭐.":"";
+            await telegram(env,"sendMessage",{chat_id:customerChatId,text:"✅ Оплата Вашего индивидуального заказа успешно получена! Заказ передан владельцу в работу.\\n\\n"+deliveryText});
           }
         } catch (error) { console.error("AI custom order confirmation failed:",String(error).slice(0,300)); }
         await notifyOwner(env,"🎨 Оплачен индивидуальный заказ\nID: "+order.id+"\nПокупатель: "+telegramId+"\nРабота: "+custom.subject+"\nИтого: "+order.total_stars+" ⭐\nСписано с баланса: "+Number(order.balance_applied_stars||0)+" ⭐\nОплачено Telegram: "+payment.total_amount+" ⭐");
@@ -1629,7 +1629,7 @@ export default {
         const recent=await env.DB.prepare("SELECT COUNT(*) AS total FROM customer_reviews WHERE telegram_id=? AND datetime(created_at)>datetime('now','-1 day')").bind(telegramId).first();
         if(Number(recent?.total||0)>0)return json({error:"Вы уже оставляли отзыв за последние 24 часа. Спасибо за обратную связь!"},429,origin);
         const account=await env.DB.prepare("SELECT display_name,first_name,username FROM users WHERE telegram_id=?").bind(telegramId).first();
-        const displayName=String(account?.display_name||account?.first_name||(account?.username?"@"+account.username:"Клиент")).replace(/[\\r\n]/g," ").trim().slice(0,64)||"Клиент";
+        const displayName=String(account?.display_name||account?.first_name||(account?.username?"@"+account.username:"Клиент")).replace(/[\\r\\n]/g," ").trim().slice(0,64)||"Клиент";
         const saved=await env.DB.prepare("INSERT INTO customer_reviews (telegram_id,display_name,rating,body) VALUES (?,?,?,?)").bind(telegramId,displayName,rating,reviewText).run();
         const review=await env.DB.prepare("SELECT id,display_name,rating,body,created_at FROM customer_reviews WHERE id=?").bind(Number(saved.meta?.last_row_id||0)).first();
         if(review){
@@ -2694,7 +2694,7 @@ if (path === "/api/admin/packs" && method === "GET") {
             notification.attempted = true;
             const labels = { new: "принят и ожидает обработки", in_progress: "находится в работе", ready: "готов", cancelled: "отменён" };
             const statusText = labels[status] || "обновлён";
-            const message = "🎁 Агентство подарков\n\nСтатус вашего заказа № " + orderId + " изменён: " + statusText + ".\nЕсли у вас есть вопросы, ответьте на это сообщение.";
+            const message = "🎁 Агентство подарков\\n\\nСтатус вашего заказа № " + orderId + " изменён: " + statusText + ".\\nЕсли у вас есть вопросы, ответьте на это сообщение.";
             notification.sent = false;
             notification.disabled = true;
             notification.delivery = "in_app_only";
@@ -3886,9 +3886,9 @@ if (path === "/api/admin/packs" && method === "GET") {
             await env.DB.prepare("UPDATE gift_bundles SET bundle_json=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND order_id=? AND status='ordered'").bind(JSON.stringify({...next,updated_at:new Date().toISOString()}),linkedBundle.id,orderId).run();
             updated=true;
           }
-          const reply=answer.reply+(updated?"\n\nИзменения в пожеланиях и оформлении сохранены в заказе. Владелец увидит обновлённые детали.":"");
+          const reply=answer.reply+(updated?"\\n\\nИзменения в пожеланиях и оформлении сохранены в заказе. Владелец увидит обновлённые детали.":"");
           await env.DB.prepare("INSERT INTO order_chat_messages(order_id,telegram_id,sender_type,content) VALUES(?,?,'ai',?)").bind(orderId,telegramId,reply).run();
-          try{await notifyOwner(env,"🎁 ИИ-чат набора\nЗаказ: "+orderId+"\nПокупатель: "+telegramId+"\nСообщение: "+message+(updated?"\nОбновлены детали набора.":""));}catch{}
+          try{await notifyOwner(env,"🎁 ИИ-чат набора\\nЗаказ: "+orderId+"\\nПокупатель: "+telegramId+"\\nСообщение: "+message+(updated?"\\nОбновлены детали набора.":""));}catch{}
           return json({ok:true,reply,updated},200,origin);
         }
         await env.DB.prepare("INSERT INTO order_chat_messages(order_id,telegram_id,sender_type,content) VALUES(?,?,'buyer',?)").bind(orderId,telegramId,message).run();
@@ -3901,7 +3901,7 @@ if (path === "/api/admin/packs" && method === "GET") {
           return json({error:error.message||"ИИ-консультант временно недоступен."},503,origin);
         }
         if(!answer.reply)return json({error:"ИИ-консультант не подготовил ответ."},503,origin);
-        try{await notifyOwner(env,"💬 СООБЩЕНИЕ В ЧАТЕ ЗАКАЗА\nЗаказ: "+orderId+"\nПокупатель: "+telegramId+"\nСообщение: "+message+(answer.change_summary?"\n\n📝 Запрошенное изменение: "+answer.change_summary:""));}catch(notificationError){console.error("Order chat owner notification failed:",String(notificationError).slice(0,200));}
+        try{await notifyOwner(env,"💬 СООБЩЕНИЕ В ЧАТЕ ЗАКАЗА\\nЗаказ: "+orderId+"\\nПокупатель: "+telegramId+"\\nСообщение: "+message+(answer.change_summary?"\\n\\n📝 Запрошенное изменение: "+answer.change_summary:""));}catch(notificationError){console.error("Order chat owner notification failed:",String(notificationError).slice(0,200));}
         await env.DB.prepare("INSERT INTO order_chat_messages(order_id,telegram_id,sender_type,content) VALUES(?,?,'ai',?)").bind(orderId,telegramId,answer.reply).run();
         let changeId=null;
         if(answer.change_summary){
