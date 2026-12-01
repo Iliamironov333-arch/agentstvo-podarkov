@@ -1351,6 +1351,7 @@ export default {
         cleanup.push(env.DB.prepare("DELETE FROM support_chat_messages WHERE datetime(created_at)<=datetime('now','-60 days') AND NOT EXISTS (SELECT 1 FROM support_chat_messages newer WHERE newer.telegram_id=support_chat_messages.telegram_id AND newer.conversation_id=support_chat_messages.conversation_id AND datetime(newer.created_at)>datetime(support_chat_messages.created_at,'-60 days'))"));
       }
       if(await tableExists(env,"support_conversations"))cleanup.push(env.DB.prepare("DELETE FROM support_conversations WHERE datetime(updated_at)<=datetime('now','-60 days')"));
+      if(await tableExists(env,"support_chat_images"))cleanup.push(env.DB.prepare("DELETE FROM support_chat_images WHERE datetime(created_at)<=datetime('now','-60 days')"));
       if(await tableExists(env,"support_messages"))cleanup.push(env.DB.prepare("DELETE FROM support_messages WHERE datetime(created_at)<=datetime('now','-60 days')"));
       cleanup.push(env.DB.prepare("DELETE FROM admin_notifications WHERE created_at < datetime('now','-7 days')"));
       cleanup.push(env.DB.prepare("DELETE FROM admin_action_log WHERE created_at < datetime('now','-90 days')"));
@@ -4726,7 +4727,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
             .bind(String(telegramId),conversationId).first();
           if(previousImage?.visual_description)supportImageContext="[Визуальный контекст последней фотографии пользователя: "+String(previousImage.visual_description).slice(0,1400)+"]. Если вопрос относится к этой фотографии, используйте это описание; не угадывайте неизвестные свойства.";
         }
-        if(supportImageContext)supportContextHistory.push({role:"user",content:supportImageContext});
+        if(supportImageContext){const lastSupportUser=[...supportContextHistory].reverse().find(item=>item.role==="user");if(lastSupportUser)lastSupportUser.content=String(lastSupportUser.content||"")+"\n\n"+supportImageContext;}
         const startsCustomWorkOrder = await classifyCustomWorkOrderIntent(env,supportContextHistory);
         if (conversationControl?.mode === "human" && !startsCustomWorkOrder) {
           await notifyOwner(env, "💬 Новое сообщение в диалоге под управлением владельца\nTelegram ID: " + telegramId + "\n\n" + message);
@@ -4766,7 +4767,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
  }
 }
             if (draftConversation[draftConversation.length - 1]?.content !== message) draftConversation.push({ role: "user", content: message.slice(0,700) });
-            if(supportImageContext&&!draftConversation.some(item=>item.content===supportImageContext))draftConversation.push({role:"user",content:supportImageContext});
+            if(supportImageContext){const lastDraftUser=[...draftConversation].reverse().find(item=>item.role==="user");if(lastDraftUser&&!String(lastDraftUser.content||"").includes(supportImageContext))lastDraftUser.content=String(lastDraftUser.content||"")+"\n\n"+supportImageContext;}
             // Сначала сохраняем черновик, затем вызываем ИИ: даже при временной ошибке модели
             // явный запрос покупателя останется в разделе «Незавершённые».
             let createdCraftDraft = false;
@@ -4852,7 +4853,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
         const rows = await env.DB.prepare("SELECT role,content FROM support_chat_messages WHERE telegram_id=? AND conversation_id=? ORDER BY id DESC LIMIT 34")
           .bind(telegramId, conversationId).all();
         const history = (rows.results || []).reverse();
-        if(supportImageContext)history.push({role:"user",content:supportImageContext});
+        if(supportImageContext){const lastHistoryUser=[...history].reverse().find(item=>item.role==="user");if(lastHistoryUser)lastHistoryUser.content=String(lastHistoryUser.content||"")+"\n\n"+supportImageContext;}
         const catalogContext = await buildSupportNavigationActions(env, message, history);
         const actions = catalogContext.actions;
         let reply;
