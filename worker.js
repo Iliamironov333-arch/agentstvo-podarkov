@@ -1237,6 +1237,50 @@ async function handleWebhook(request, env) {
 }
 
 
+async function processCampaignMessageActions(env, limit = 1) {
+  if (!env.DB || !env.BOT_TOKEN || !(await tableExists(env,"campaign_message_actions"))) return {processed:0,skipped:true};
+  const jobs=await env.DB.prepare("SELECT * FROM campaign_message_actions WHERE status='pending' ORDER BY id LIMIT ?").bind(Math.min(5,Math.max(1,Number(limit)||1))).all();
+  let processed=0;
+  for(const job of jobs.results||[]){
+    const claim=await env.DB.prepare("UPDATE campaign_message_actions SET status='processing',updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").bind(job.id).run();
+    if(!claim.meta||claim.meta.changes!==1)continue;
+    const campaign=await env.DB.prepare("SELECT id,media_url FROM campaigns WHERE id=?").bind(job.campaign_id).first();
+    if(!campaign){
+      await env.DB.prepare("UPDATE campaign_message_actions SET status='failed',last_error='Рассылка не найдена.',updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(job.id).run();
+      continue;
+    }
+    const recipients=await env.DB.prepare("SELECT id,telegram_chat_id,telegram_message_id FROM campaign_recipients WHERE campaign_id=? AND status='sent' AND telegram_chat_id IS NOT NULL AND telegram_message_id IS NOT NULL ORDER BY id").bind(job.campaign_id).all();
+    let succeeded=0,failed=0;
+    for(const recipient of recipients.results||[]){
+      try{
+        if(job.action_type==='delete'){
+          await telegram(env,'deleteMessage',{chat_id:String(recipient.telegram_chat_id),message_id:Number(recipient.telegram_message_id)});
+          await env.DB.prepare("UPDATE campaign_recipients SET status='deleted',last_error=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='sent'").bind(recipient.id).run();
+        }else{
+          const method=campaign.media_url?'editMessageCaption':'editMessageText';
+          const payload={chat_id:String(recipient.telegram_chat_id),message_id:Number(recipient.telegram_message_id)};
+          if(campaign.media_url)payload.caption=job.new_body;else payload.text=job.new_body;
+          await telegram(env,method,payload);
+          await env.DB.prepare("UPDATE campaign_recipients SET last_error=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='sent'").bind(recipient.id).run();
+        }
+        succeeded++;
+      }catch(error){
+        failed++;
+        const safe=String(error?.message||error).replace(/bot\\d+:[^\\s]+/gi,"[скрыто]").slice(0,300);
+        await env.DB.prepare("UPDATE campaign_recipients SET last_error=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(safe,recipient.id).run();
+      }
+    }
+    if(job.action_type==='edit'&&succeeded>0){
+      await env.DB.prepare("UPDATE campaigns SET title=?,body=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(job.new_title,job.new_body,job.campaign_id).run();
+    }
+    const finalStatus=failed===0?'completed':succeeded===0?'failed':'partial';
+    await env.DB.prepare("UPDATE campaign_message_actions SET status=?,success_count=?,failed_count=?,last_error=?,updated_at=CURRENT_TIMESTAMP WHERE id=?")
+      .bind(finalStatus,succeeded,failed,failed?failed+' сообщений не удалось обработать. Подробности находятся в отчёте рассылки.':null,job.id).run();
+    processed++;
+  }
+  return {processed};
+}
+
 async function processCampaignBatch(env, limit = 15) {
   if (!env.DB || !env.BOT_TOKEN) return { processed: 0, skipped: true };
   if (!(await tableExists(env,"campaigns")) || !(await tableExists(env,"campaign_recipients"))) return { processed: 0, skipped: true, migration_pending: true };
@@ -1391,6 +1435,7 @@ async function getReputationMonthRows(env,monthKey){
 export default {
   async scheduled(controller, env, ctx) {
     ctx.waitUntil(processCampaignBatch(env, 15).catch(error => console.error("Campaign queue processor failed:", String(error).slice(0,500))));
+    ctx.waitUntil(processCampaignMessageActions(env, 1).catch(error => console.error("Campaign message action processor failed:", String(error).slice(0,500))));
     ctx.waitUntil(releaseExpiredOrderReservations(env));
     ctx.waitUntil(releaseExpiredPromoReservations(env));
     ctx.waitUntil(handleAiScheduled(env).catch(error => console.error("AI moderator scheduled task failed:", String(error).slice(0,500))));
@@ -3151,7 +3196,7 @@ if (path === "/api/admin/packs" && method === "GET") {
 
         if (path === "/api/admin/campaigns" && method === "GET") {
           if (!(await tableExists(env,"campaigns")) || !(await tableExists(env,"campaign_recipients"))) return json({error:"Требуется миграция 0011_mass_mailing.sql."},503,origin);
-          const rows = await env.DB.prepare("SELECT c.id,c.title,c.body,c.audience_type,c.audience_ids,c.media_url,c.button_text,c.button_url,c.scheduled_at,c.status,c.created_at,c.updated_at,(SELECT COUNT(*) FROM campaign_recipients r WHERE r.campaign_id=c.id) AS total,(SELECT COUNT(*) FROM campaign_recipients r WHERE r.campaign_id=c.id AND r.status='sent') AS sent,(SELECT COUNT(*) FROM campaign_recipients r WHERE r.campaign_id=c.id AND r.status='failed') AS failed,(SELECT COUNT(*) FROM campaign_recipients r WHERE r.campaign_id=c.id AND r.status IN ('pending','sending')) AS pending,(SELECT COUNT(*) FROM campaign_recipients r WHERE r.campaign_id=c.id AND r.status='uncertain') AS uncertain FROM campaigns c ORDER BY c.id DESC LIMIT 100").all();
+          const rows = await env.DB.prepare("SELECT c.id,c.title,c.body,c.audience_type,c.audience_ids,c.media_url,c.button_text,c.button_url,c.scheduled_at,c.status,c.created_at,c.updated_at,(SELECT COUNT(*) FROM campaign_recipients r WHERE r.campaign_id=c.id) AS total,(SELECT COUNT(*) FROM campaign_recipients r WHERE r.campaign_id=c.id AND r.status='sent') AS sent,(SELECT COUNT(*) FROM campaign_recipients r WHERE r.campaign_id=c.id AND r.status='failed') AS failed,(SELECT COUNT(*) FROM campaign_recipients r WHERE r.campaign_id=c.id AND r.status IN ('pending','sending')) AS pending,(SELECT COUNT(*) FROM campaign_recipients r WHERE r.campaign_id=c.id AND r.status='uncertain') AS uncertain,(SELECT COUNT(*) FROM campaign_recipients r WHERE r.campaign_id=c.id AND r.status='deleted') AS deleted FROM campaigns c ORDER BY c.id DESC LIMIT 100").all();
           return json({ok:true,campaigns:rows.results||[]},200,origin);
         }
         if (path === "/api/admin/campaign-preview" && method === "POST") {
@@ -3227,8 +3272,33 @@ if (path === "/api/admin/packs" && method === "GET") {
           const campaign=await env.DB.prepare("SELECT id,title,status FROM campaigns WHERE id=?").bind(id).first();
           if(!campaign)return json({error:"Рассылка не найдена."},404,origin);
           const counts=await env.DB.prepare("SELECT status,COUNT(*) AS total FROM campaign_recipients WHERE campaign_id=? GROUP BY status").bind(id).all();
-          const rows=await env.DB.prepare("SELECT r.telegram_id,u.first_name,u.username,r.status,r.attempts,r.last_error,r.sent_at,r.updated_at FROM campaign_recipients r LEFT JOIN users u ON u.telegram_id=r.telegram_id WHERE r.campaign_id=? ORDER BY CASE r.status WHEN 'failed' THEN 1 WHEN 'uncertain' THEN 2 WHEN 'sending' THEN 3 WHEN 'pending' THEN 4 ELSE 5 END,r.id DESC LIMIT 200").bind(id).all();
+          const rows=await env.DB.prepare("SELECT r.telegram_id,r.telegram_chat_id,r.telegram_message_id,u.first_name,u.username,r.status,r.attempts,r.last_error,r.sent_at,r.updated_at FROM campaign_recipients r LEFT JOIN users u ON u.telegram_id=r.telegram_id WHERE r.campaign_id=? ORDER BY CASE r.status WHEN 'failed' THEN 1 WHEN 'uncertain' THEN 2 WHEN 'sending' THEN 3 WHEN 'pending' THEN 4 ELSE 5 END,r.id DESC LIMIT 200").bind(id).all();
           return json({ok:true,campaign,counts:counts.results||[],recipients:rows.results||[],limit:200},200,origin);
+        }
+        if (path === "/api/admin/campaign-message-action" && method === "POST") {
+          if (!(await tableExists(env,"campaign_message_actions"))) return json({error:"Требуется миграция 0012_campaign_message_actions.sql."},503,origin);
+          const body=await readJson(request),id=Number(body.id),action=body.action;
+          if(body.confirm!==true)return json({error:"Требуется подтверждение операции."},400,origin);
+          if(!Number.isSafeInteger(id)||id<1||!["edit","delete"].includes(action))return json({error:"Некорректная операция."},400,origin);
+          const campaign=await env.DB.prepare("SELECT id,title,status,media_url FROM campaigns WHERE id=?").bind(id).first();
+          if(!campaign)return json({error:"Рассылка не найдена."},404,origin);
+          if(!["completed","partial"].includes(campaign.status))return json({error:"Изменять можно только отправленные рассылки."},409,origin);
+          const sent=await env.DB.prepare("SELECT COUNT(*) AS total FROM campaign_recipients WHERE campaign_id=? AND status='sent' AND telegram_chat_id IS NOT NULL AND telegram_message_id IS NOT NULL").bind(id).first();
+          if(Number(sent?.total||0)<1)return json({error:"Нет доставленных сообщений, доступных для операции."},409,origin);
+          const title=action==="edit"?(typeof body.title==="string"?body.title.trim().slice(0,100):campaign.title):campaign.title;
+          const content=action==="edit"?(typeof body.body==="string"?body.body.trim().slice(0,3000):""):"";
+          if(action==="edit"&&(!title||!content))return json({error:"Укажите заголовок и новый текст."},400,origin);
+          if(action==="edit"&&campaign.media_url&&content.length>1024)return json({error:"Для сообщения с фотографией подпись Telegram ограничена 1024 символами."},400,origin);
+          const created=await env.DB.prepare("INSERT INTO campaign_message_actions(campaign_id,action_type,new_title,new_body,status,total_count) VALUES(?,?,?,?, 'pending', ?)").bind(id,action,title,content,Number(sent.total)).run();
+          return json({ok:true,job_id:Number(created.meta?.last_row_id||0),total:Number(sent.total),status:"pending"},200,origin);
+        }
+        if (path === "/api/admin/campaign-message-action" && method === "GET") {
+          if (!(await tableExists(env,"campaign_message_actions"))) return json({error:"Требуется миграция 0012_campaign_message_actions.sql."},503,origin);
+          const url=new URL(request.url),jobId=Number(url.searchParams.get("id"));
+          if(!Number.isSafeInteger(jobId)||jobId<1)return json({error:"Укажите номер операции."},400,origin);
+          const job=await env.DB.prepare("SELECT id,campaign_id,action_type,status,total_count,success_count,failed_count,last_error,created_at,updated_at FROM campaign_message_actions WHERE id=?").bind(jobId).first();
+          if(!job)return json({error:"Операция не найдена."},404,origin);
+          return json({ok:true,job},200,origin);
         }
         if (path === "/api/admin/campaign-retry" && method === "POST") {
           const body=await readJson(request),id=Number(body.id);
