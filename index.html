@@ -1972,22 +1972,6 @@ body.season-summer #menuView .home-vip-panel>.primary{background-image:linear-gr
 #menuView .home-reviews-track .home-review-stars{margin:0 0 6px!important}
 @media(prefers-reduced-motion:reduce){#menuView .home-reviews-track{scroll-behavior:auto!important}}
 
-
-/* SOFT MOTION REFRESH — мягкая геометрия и естественная физика интерфейса. */
-:root{--soft-motion-curve:cubic-bezier(.22,1,.36,1);--soft-motion-spring:cubic-bezier(.2,.9,.25,1.12);--soft-surface-radius:21px;--soft-control-radius:14px}
-html{scroll-behavior:smooth}
-.panel,.product,.menu-card,.hero,.balancebar,.admin-metric,.casebox,.home-review-card,.home-vip-benefit-card,.orders-collapsible{border-radius:var(--soft-surface-radius)}
-button,.secondary,.headchip,.theme-toggle,select,input,textarea{border-radius:var(--soft-control-radius)}
-html.motion-enabled .panel,html.motion-enabled .product,html.motion-enabled .menu-card,html.motion-enabled .admin-metric,html.motion-enabled .home-review-card,html.motion-enabled .home-vip-benefit-card{transition:transform 320ms var(--soft-motion-curve),opacity 320ms var(--soft-motion-curve),border-color 320ms var(--soft-motion-curve),box-shadow 320ms var(--soft-motion-curve),background-color 320ms var(--soft-motion-curve)}
-@media(hover:hover) and (pointer:fine){html.motion-enabled .product:hover,html.motion-enabled .menu-card:hover{transform:translateY(-2px);box-shadow:0 10px 26px #00000018}}
-html.motion-enabled .panel,html.motion-enabled .product,html.motion-enabled .menu-card{-webkit-backface-visibility:hidden;backface-visibility:hidden}
-html.motion-enabled .work-detail-overlay.open,html.motion-enabled .work-image-viewer.open{animation:soft-overlay-in 300ms var(--soft-motion-curve) both}
-html.motion-enabled .season-event-overlay.open,html.motion-enabled .winter-newyear-overlay.open{animation:soft-overlay-in 280ms var(--soft-motion-curve) both}
-@keyframes soft-overlay-in{from{opacity:0}to{opacity:1}}
-html.motion-enabled .season-event-dialog,html.motion-enabled .winter-newyear-dialog,html.motion-enabled .pack-reveal-panel{border-radius:26px}
-html.motion-enabled .toast{transition:opacity 280ms var(--soft-motion-curve),transform 280ms var(--soft-motion-curve)}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}html.motion-enabled .work-detail-overlay.open,html.motion-enabled .work-image-viewer.open,html.motion-enabled .season-event-overlay.open,html.motion-enabled .winter-newyear-overlay.open{animation:none}}
-
 </style>
 </head>
 <body>
@@ -2704,7 +2688,7 @@ tg?.expand();
 
 const API_BASE = (new URLSearchParams(location.search).get('api') || 'https://agentstvo-podarkov.iliamironov333.workers.dev').replace(/\/+$/,'');
 const initData = tg?.initData || '';
-const UI_MOTION_DEFAULTS=Object.freeze({enabled:true,intensity:82,speed:100,easing:'spring',pageTransition:'fade-slide',pageDuration:420,buttonEffect:'ios',buttonOpacity:.84,buttonScale:.985,buttonDuration:230,cardStagger:true,cardEffect:'fade-up',cardDuration:320,cardInterval:42,modalEffect:'slide-up',modalDuration:360,navDuration:280,glassEnabled:true,glassOpacity:.14,glassBlur:16,toastDuration:280,respectReducedMotion:true});
+const UI_MOTION_DEFAULTS=Object.freeze({enabled:true,intensity:70,speed:100,easing:'soft',pageTransition:'fade',pageDuration:320,buttonEffect:'ios',buttonOpacity:.76,buttonScale:.975,buttonDuration:180,cardStagger:true,cardEffect:'fade-up',cardDuration:240,cardInterval:30,modalEffect:'slide-up',modalDuration:280,navDuration:220,glassEnabled:true,glassOpacity:.18,glassBlur:12,toastDuration:220,respectReducedMotion:true});
 let uiMotionSettings={...UI_MOTION_DEFAULTS},uiMotionSaveTimer=null,uiMotionSaveQueue=Promise.resolve();
 
 let products = [
