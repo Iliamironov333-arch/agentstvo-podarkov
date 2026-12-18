@@ -4,12 +4,12 @@ import { workersAiFetch, AGENCY_TEXT_MODEL, AGENCY_VISION_MODEL } from "./worker
 const SITE_ORIGIN = "https://iliamironov333-arch.github.io";
 const DISCOUNT_PERCENT = 10;
 const UI_MOTION_DEFAULTS = {
-  enabled:true, intensity:70, speed:100, easing:"soft", pageTransition:"fade", pageDuration:320,
-  buttonEffect:"ios", buttonOpacity:0.76, buttonScale:0.975, buttonDuration:180,
-  cardStagger:true, cardEffect:"fade-up", cardDuration:240, cardInterval:30,
-  modalEffect:"slide-up", modalDuration:280, navDuration:220,
-  glassEnabled:true, glassOpacity:0.18, glassBlur:12,
-  toastDuration:220, respectReducedMotion:true
+  enabled:true, intensity:82, speed:100, easing:"spring", pageTransition:"fade-slide", pageDuration:420,
+  buttonEffect:"ios", buttonOpacity:0.84, buttonScale:0.985, buttonDuration:230,
+  cardStagger:true, cardEffect:"fade-up", cardDuration:320, cardInterval:42,
+  modalEffect:"slide-up", modalDuration:360, navDuration:280,
+  glassEnabled:true, glassOpacity:0.14, glassBlur:16,
+  toastDuration:280, respectReducedMotion:true
 };
 function normalizeUiMotion(input) {
   const v=input&&typeof input==="object"&&!Array.isArray(input)?input:{};
