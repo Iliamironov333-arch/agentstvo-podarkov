@@ -525,15 +525,26 @@ body.dark-theme.season-summer .season-particles span:before{content:"🍃"}
 .ai-friendly-toggle .ai-switch input:checked+i:after{transform:translateX(20px)}
 .ai-friendly-toggle .ai-switch input:focus+i{outline:2px solid var(--gold);outline-offset:2px}
 .ai-friendly-phrases{display:grid;gap:10px;padding:13px;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--panel) 88%,transparent)}
-.ai-friendly-phrases-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
-.ai-friendly-phrases-head>div{display:grid;gap:3px}
+.ai-friendly-phrases-head{display:flex;justify-content:space-between;align-items:center;gap:12px;min-width:0}
+.ai-friendly-phrases-head>div{display:grid;gap:3px;min-width:0}
+#aiFriendlyPhraseCount{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;white-space:nowrap;word-break:normal;overflow-wrap:normal;min-width:54px;padding:5px 8px;border:1px solid var(--line);border-radius:999px;font-size:11px;line-height:1;background:color-mix(in srgb,var(--gold) 10%,transparent)}
 .ai-friendly-phrase-entry{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
-.ai-friendly-phrase-entry input{min-width:0;width:100%;box-sizing:border-box;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:11px;color:var(--text);font:inherit;font-size:13px}
-.ai-friendly-phrase-entry button{white-space:nowrap}
-.ai-friendly-phrase-list{display:grid;gap:7px}
-.ai-friendly-phrase-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 10px;border:1px solid var(--line);border-radius:11px;background:var(--bg,var(--panel))}
-.ai-friendly-phrase-item span{min-width:0;overflow-wrap:anywhere;font-size:13px;color:var(--text)}
-.ai-friendly-phrase-item button{flex:none;padding:6px 9px;min-width:34px}
+.ai-friendly-phrase-entry input{min-width:0;width:100%;box-sizing:border-box;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:11px;color:var(--text);font:inherit;font-size:13px}
+.ai-friendly-phrase-entry button{white-space:nowrap;border-radius:12px}
+.ai-friendly-phrase-list{display:grid;gap:8px}
+.ai-friendly-phrase-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 10px;border:1px solid var(--line);border-radius:13px;background:color-mix(in srgb,var(--panel) 82%,transparent);min-width:0}
+.ai-friendly-phrase-item>span{display:block;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:var(--text)}
+.ai-friendly-phrase-actions{display:flex;align-items:center;gap:6px;flex:none}
+.ai-friendly-phrase-actions button{display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:36px;height:34px;padding:0 9px;border-radius:10px}
+.ai-friendly-phrase-edit{background:color-mix(in srgb,var(--gold) 16%,var(--panel));border:1px solid color-mix(in srgb,var(--gold) 42%,var(--line));color:var(--gold2)}
+.ai-friendly-phrase-delete{background:color-mix(in srgb,var(--red) 10%,var(--panel));border:1px solid color-mix(in srgb,var(--red) 35%,var(--line));color:var(--red)}
+.ai-friendly-edit-backdrop{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:20px;background:rgba(0,0,0,.58);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.ai-friendly-edit-dialog{width:min(100%,440px);padding:18px;border:1px solid color-mix(in srgb,var(--gold) 35%,var(--line));border-radius:22px;background:color-mix(in srgb,var(--panel) 88%,transparent);box-shadow:0 24px 70px #0008,inset 0 1px 0 #ffffff35;backdrop-filter:blur(24px) saturate(1.5);-webkit-backdrop-filter:blur(24px) saturate(1.5)}
+.ai-friendly-edit-dialog h3{margin:0 0 6px;font-size:16px}
+.ai-friendly-edit-dialog p{margin:0 0 12px;color:var(--muted);font-size:12px;line-height:1.4}
+.ai-friendly-edit-dialog textarea{display:block;width:100%;min-height:100px;resize:vertical;box-sizing:border-box;padding:12px;border:1px solid var(--line);border-radius:13px;background:color-mix(in srgb,var(--panel2) 85%,transparent);color:var(--text);font:inherit;font-size:14px}
+.ai-friendly-edit-actions{display:flex;gap:8px;margin-top:13px}
+.ai-friendly-edit-actions button{flex:1;border-radius:12px}
 @media(max-width:480px){.ai-friendly-phrase-entry{grid-template-columns:1fr}.ai-friendly-phrase-entry button{width:100%}}
 
 .ai-feature-head button{white-space:nowrap;padding:9px 10px;font-size:12px}
@@ -6918,11 +6929,29 @@ function renderAiFriendlyPhrases(phrases){
  clean.forEach((phrase,index)=>{
   const row=aiAdminNode('div',undefined,'ai-friendly-phrase-item');
   const label=aiAdminNode('span',phrase);label.title=phrase;
-  const remove=aiAdminNode('button','×','secondary');remove.type='button';remove.setAttribute('aria-label','Удалить фразу '+phrase);
+  const actions=aiAdminNode('div',undefined,'ai-friendly-phrase-actions');
+  const edit=aiAdminNode('button','✎','ai-friendly-phrase-edit');edit.type='button';edit.title='Посмотреть и изменить фразу';edit.setAttribute('aria-label','Изменить фразу '+phrase);
+  edit.addEventListener('click',()=>openAiFriendlyPhraseEditor(index,phrase));
+  const remove=aiAdminNode('button','×','ai-friendly-phrase-delete');remove.type='button';remove.title='Удалить фразу';remove.setAttribute('aria-label','Удалить фразу '+phrase);
   remove.addEventListener('click',()=>{renderAiFriendlyPhrases(readAiFriendlyPhrases().filter((_,i)=>i!==index));});
-  row.dataset.friendlyPhrase=phrase;row.append(label,remove);root.append(row);
+  actions.append(edit,remove);row.dataset.friendlyPhrase=phrase;row.append(label,actions);root.append(row);
  });
  const count=document.getElementById('aiFriendlyPhraseCount');if(count)count.textContent=clean.length+' / 100';
+}
+function openAiFriendlyPhraseEditor(index,initialValue){
+ const backdrop=document.createElement('div');backdrop.className='ai-friendly-edit-backdrop';
+ const dialog=document.createElement('section');dialog.className='ai-friendly-edit-dialog';dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-labelledby','aiFriendlyEditTitle');
+ const title=document.createElement('h3');title.id='aiFriendlyEditTitle';title.textContent='Изменить фразу';
+ const hint=document.createElement('p');hint.textContent='Проверьте текст и внесите изменения. После этого сохраните все настройки ИИ-бота.';
+ const field=document.createElement('textarea');field.maxLength=160;field.value=String(initialValue||'');field.setAttribute('aria-label','Текст фразы');
+ const actions=document.createElement('div');actions.className='ai-friendly-edit-actions';
+ const cancel=document.createElement('button');cancel.type='button';cancel.className='secondary';cancel.textContent='Отмена';
+ const save=document.createElement('button');save.type='button';save.className='primary';save.textContent='Сохранить фразу';
+ const close=()=>backdrop.remove();cancel.addEventListener('click',close);
+ save.addEventListener('click',()=>{const next=field.value.trim();if(!next){toast('Фраза не может быть пустой.');field.focus();return;}const phrases=readAiFriendlyPhrases();if(phrases.some((x,i)=>i!==index&&x.toLocaleLowerCase()===next.toLocaleLowerCase())){toast('Такая фраза уже есть в списке.');field.focus();return;}phrases[index]=next;renderAiFriendlyPhrases(phrases);close();});
+ backdrop.addEventListener('click',event=>{if(event.target===backdrop)close();});
+ field.addEventListener('keydown',event=>{if((event.metaKey||event.ctrlKey)&&event.key==='Enter'){event.preventDefault();save.click();}});
+ actions.append(cancel,save);dialog.append(title,hint,field,actions);backdrop.append(dialog);document.body.append(backdrop);field.focus();field.setSelectionRange(field.value.length,field.value.length);
 }
 function addAiFriendlyPhrase(){
  const input=document.getElementById('aiFriendlyPhraseInput');if(!input)return;
