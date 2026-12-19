@@ -3010,7 +3010,7 @@ function updateUiMotionControl(control){
  const key=control?.dataset?.motionKey;if(!key)return;
  let value=control.type==='checkbox'?control.checked:Number(control.value);
  if(control.type!=='checkbox'&&!['intensity','speed','pageDuration','buttonOpacity','buttonScale','buttonDuration','cardDuration','cardInterval','modalDuration','navDuration','navActiveGrow','navPressScale','navPressOpacity','navPressDuration','glassOpacity','glassBlur','toastDuration'].includes(key))value=control.value;
- if(key==='buttonOpacity'||key==='glassOpacity'||key==='buttonScale')value=Number(value)/100;
+ if(key==='buttonOpacity'||key==='glassOpacity'||key==='buttonScale'||key==='navPressScale'||key==='navPressOpacity')value=Number(value)/100;
  uiMotionSettings={...uiMotionSettings,[key]:value};
  applyUiMotionSettings(uiMotionSettings);syncUiMotionControls();scheduleUiMotionSave();
 }
