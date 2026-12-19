@@ -1554,6 +1554,22 @@ html.motion-enabled .bottom{backdrop-filter:blur(max(24px,var(--motion-glass-blu
 html.motion-enabled header{backdrop-filter:blur(var(--motion-glass-blur)) saturate(1.12);-webkit-backdrop-filter:blur(var(--motion-glass-blur)) saturate(1.12)}
 html.motion-glass-off header,html.motion-glass-off .bottom{backdrop-filter:none;-webkit-backdrop-filter:none}
 html.motion-enabled .panel,html.motion-enabled .product,html.motion-enabled .menu-card{transition:opacity var(--motion-button-duration) var(--motion-easing),transform var(--motion-button-duration) var(--motion-easing),border-color var(--motion-button-duration) var(--motion-easing)}
+/* Карточки и информационные виджеты физически прожимаются и упруго возвращаются. */
+html.motion-enabled .panel,html.motion-enabled .product,html.motion-enabled .menu-card,html.motion-enabled .home-section,html.motion-enabled .home-announcement-widget,html.motion-enabled .home-rating-panel,html.motion-enabled .home-vip-benefit-card,html.motion-enabled [role="button"],html.motion-enabled [onclick]{
+ transition:transform var(--motion-button-duration) cubic-bezier(.22,1,.36,1),box-shadow var(--motion-button-duration) ease,filter var(--motion-button-duration) ease;
+ transform-origin:center;
+ -webkit-tap-highlight-color:transparent;
+}
+html.motion-enabled .panel.motion-pressed,html.motion-enabled .product.motion-pressed,html.motion-enabled .menu-card.motion-pressed,html.motion-enabled .home-section.motion-pressed,html.motion-enabled .home-announcement-widget.motion-pressed,html.motion-enabled .home-rating-panel.motion-pressed,html.motion-enabled .home-vip-benefit-card.motion-pressed,html.motion-enabled [role="button"].motion-pressed,html.motion-enabled [onclick].motion-pressed{
+ transform:translate3d(0,1px,0) scale(.985);
+ filter:brightness(.97);
+ box-shadow:inset 0 2px 7px rgba(0,0,0,.10),0 1px 3px rgba(0,0,0,.06);
+ transition-duration:90ms;
+ transition-timing-function:cubic-bezier(.2,.8,.2,1);
+}
+@media(prefers-reduced-motion:reduce){
+ html.motion-enabled .panel.motion-pressed,html.motion-enabled .product.motion-pressed,html.motion-enabled .menu-card.motion-pressed,html.motion-enabled .home-section.motion-pressed,html.motion-enabled .home-announcement-widget.motion-pressed,html.motion-enabled .home-rating-panel.motion-pressed,html.motion-enabled .home-vip-benefit-card.motion-pressed,html.motion-enabled [role="button"].motion-pressed,html.motion-enabled [onclick].motion-pressed{transform:scale(.995)}
+}
 html.motion-enabled .motion-page-enter{will-change:opacity,transform}
 html[data-page-transition="fade"] .motion-page-enter{animation:motion-page-fade var(--motion-page-duration) var(--motion-easing) both}
 html[data-page-transition="fade-slide"] .motion-page-enter{animation:motion-page-fade-slide var(--motion-page-duration) var(--motion-easing) both}
@@ -3163,21 +3179,32 @@ async function loadUiMotionSettings(){
  try{const data=await apiFetch('/api/ui-motion');uiMotionSettings={...UI_MOTION_DEFAULTS,...data.settings};applyUiMotionSettings(uiMotionSettings);syncUiMotionControls();}
  catch(error){console.warn('Не удалось загрузить глобальные настройки плавности:',error);}
 }
-/* Надёжное состояние нажатия для сенсорных экранов. Значения всегда берутся из чит-панели. */
+/* Упругое нажатие для кнопок И самих виджетов/карточек. */
 (function bindMotionButtonPress(){
  if(document.documentElement.dataset.motionPressBound==='1')return;
  document.documentElement.dataset.motionPressBound='1';
- let pressedButton=null;
- const clear=()=>{if(pressedButton){pressedButton.classList.remove('motion-pressed');pressedButton=null;}};
+ let pressedTarget=null;
+ const clear=()=>{
+  if(pressedTarget){pressedTarget.classList.remove('motion-pressed');pressedTarget=null;}
+ };
  const press=target=>{
-  const button=target?.closest?.('button');
-  if(!button||button.disabled||uiMotionSettings.enabled===false||(uiMotionSettings.buttonEffect==='none'&&!button.closest('.bottom')))return;
-  clear();pressedButton=button;button.classList.add('motion-pressed');
+  if(uiMotionSettings.enabled===false)return;
+  const node=target?.nodeType===1?target:null;
+  if(!node||node.closest('input,textarea,select,[contenteditable="true"]'))return;
+  const button=node.closest('button');
+  let candidate=button&&!button.disabled?button:null;
+  if(!candidate){
+   candidate=node.closest('[role="button"],[onclick],.product,.menu-card,.panel,.home-section,.home-announcement-widget,.home-rating-panel,.home-vip-benefit-card');
+   if(candidate?.matches('button:disabled'))candidate=null;
+  }
+  if(!candidate)return;
+  if(candidate.matches('button')&&uiMotionSettings.buttonEffect==='none'&&!candidate.closest('.bottom'))return;
+  clear();pressedTarget=candidate;candidate.classList.add('motion-pressed');
  };
  document.addEventListener('pointerdown',event=>press(event.target),{capture:true,passive:true});
  document.addEventListener('pointerup',clear,{capture:true,passive:true});
  document.addEventListener('pointercancel',clear,{capture:true,passive:true});
- document.addEventListener('pointerover',event=>{if(event.pointerType==='mouse'&&pressedButton&&event.target!==pressedButton)clear();},{capture:true,passive:true});
+ document.addEventListener('pointerout',event=>{if(pressedTarget&&event.pointerType==='mouse'&&!pressedTarget.contains(event.relatedTarget))clear();},{capture:true,passive:true});
  document.addEventListener('visibilitychange',()=>{if(document.hidden)clear();});
 })();
 function resetUiMotionSettings(){
