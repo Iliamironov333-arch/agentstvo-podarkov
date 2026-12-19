@@ -2040,7 +2040,7 @@ body.season-summer #menuView .home-vip-panel>.primary{background-image:linear-gr
 html.motion-enabled .bottom button:active:not(:disabled),html.motion-enabled .bottom button.motion-pressed:not(:disabled){opacity:var(--motion-nav-press-opacity,.78);transform:scale(var(--motion-nav-press-scale,.94));transition-duration:var(--motion-nav-press-duration,160ms);box-shadow:inset 0 1px 5px rgba(255,255,255,.24),inset 0 -2px 5px rgba(0,0,0,.1)}
 html[data-button-effect="none"] .bottom button:active:not(:disabled),html[data-button-effect="none"] .bottom button.motion-pressed:not(:disabled){opacity:var(--motion-nav-press-opacity,.78);transform:scale(var(--motion-nav-press-scale,.94))}
 
-/* Компактная плавающая шапка с появлением по направлению прокрутки. */
+/* Плавающая шапка: возвращается сверху с короткой упругой анимацией. */
 html body>header{
  position:sticky!important;
  top:5px!important;
@@ -2051,13 +2051,35 @@ html body>header{
  box-shadow:0 5px 18px rgba(0,0,0,.12);
  transform:translate3d(0,0,0);
  opacity:1;
- transition:transform 260ms cubic-bezier(.22,1,.36,1),opacity 190ms ease,box-shadow 220ms ease;
- will-change:transform;
+ will-change:transform,opacity;
+}
+html body>header.header-scroll-visible,
+html body>header.header-scroll-hidden{
+ position:fixed!important;
+ top:5px!important;
+ left:8px!important;
+ right:8px!important;
+ width:auto!important;
+ margin:0!important;
+ z-index:10000!important;
+}
+html body>header.header-scroll-visible{
+ transform:translate3d(0,0,0);
+ opacity:1;
+ pointer-events:auto;
+ animation:headerDropSpring 480ms cubic-bezier(.18,1.35,.32,1) both;
 }
 html body>header.header-scroll-hidden{
- transform:translate3d(0,calc(-100% - 12px),0);
+ transform:translate3d(0,calc(-100% - 16px),0);
  opacity:0;
  pointer-events:none;
+ transition:transform 145ms ease-in,opacity 110ms linear;
+}
+@keyframes headerDropSpring{
+ 0%{transform:translate3d(0,-118%,0) scale(.985);opacity:.45}
+ 62%{transform:translate3d(0,7px,0) scale(1.006);opacity:1}
+ 82%{transform:translate3d(0,-2px,0) scale(.998)}
+ 100%{transform:translate3d(0,0,0) scale(1);opacity:1}
 }
 html body.light-theme>header{
  border:1px solid var(--line);
@@ -2065,7 +2087,7 @@ html body.light-theme>header{
  box-shadow:0 5px 18px rgba(102,68,25,.10);
 }
 @media(prefers-reduced-motion:reduce){
- body>header{transition:none}
+ html body>header.header-scroll-visible{animation-duration:180ms}
 }
 
 </style>
@@ -7323,25 +7345,37 @@ function toggleHomeVipPause(){
 </script>
 
 <script>
-/* Мгновенное поведение шапки по направлению прокрутки, как в браузере. */
+/* Шапка следует направлению прокрутки: вверх — мгновенный упругий выезд, вниз — скрытие. */
 (function(){
  const header=document.querySelector('body>header');
  if(!header)return;
+ const visible='header-scroll-visible';
+ const hidden='header-scroll-hidden';
  let lastY=Math.max(0,window.scrollY||0);
+ if(lastY>=24)header.classList.add(hidden);
  function handleScroll(){
   const y=Math.max(0,window.scrollY||0);
   const delta=y-lastY;
-  if(y<24||delta<0){
-   header.classList.remove('header-scroll-hidden');
+  if(y<24){
+   header.classList.remove(visible,hidden);
+  }else if(delta<0){
+   if(header.classList.contains(hidden)||!header.classList.contains(visible)){
+    header.classList.remove(hidden);
+    header.classList.remove(visible);
+    void header.offsetHeight;
+    header.classList.add(visible);
+   }
   }else if(delta>0){
-   header.classList.add('header-scroll-hidden');
+   header.classList.remove(visible);
+   header.classList.add(hidden);
   }
   lastY=y;
  }
  window.addEventListener('scroll',handleScroll,{passive:true});
  window.addEventListener('pageshow',function(){
   lastY=Math.max(0,window.scrollY||0);
-  header.classList.remove('header-scroll-hidden');
+  header.classList.remove(visible,hidden);
+  if(lastY>=24)header.classList.add(hidden);
  });
 })();
 </script>
