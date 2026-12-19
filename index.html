@@ -1979,6 +1979,10 @@ body.season-summer #menuView .home-vip-panel>.primary{background-image:linear-gr
 #menuView .home-reviews-track .home-review-stars{margin:0 0 6px!important}
 @media(prefers-reduced-motion:reduce){#menuView .home-reviews-track{scroll-behavior:auto!important}}
 
+
+/* Приоритет отклика нижней панели над общими эффектами кнопок: отдельные параметры чит-панели. */
+html.motion-enabled .bottom button:active:not(:disabled),html.motion-enabled .bottom button.motion-pressed:not(:disabled){opacity:var(--motion-nav-press-opacity,.78);transform:scale(var(--motion-nav-press-scale,.94));transition-duration:var(--motion-nav-press-duration,160ms);box-shadow:inset 0 1px 5px rgba(255,255,255,.24),inset 0 -2px 5px rgba(0,0,0,.1)}
+html[data-button-effect="none"] .bottom button:active:not(:disabled),html[data-button-effect="none"] .bottom button.motion-pressed:not(:disabled){opacity:var(--motion-nav-press-opacity,.78);transform:scale(var(--motion-nav-press-scale,.94))}
 </style>
 </head>
 <body>
@@ -3041,9 +3045,6 @@ async function loadUiMotionSettings(){
  document.addEventListener('pointerover',event=>{if(event.pointerType==='mouse'&&pressedButton&&event.target!==pressedButton)clear();},{capture:true,passive:true});
  document.addEventListener('visibilitychange',()=>{if(document.hidden)clear();});
 })();
-/* Приоритет отклика нижней панели над общими эффектами кнопок: отдельные параметры чит-панели. */
-html.motion-enabled .bottom button:active:not(:disabled),html.motion-enabled .bottom button.motion-pressed:not(:disabled){opacity:var(--motion-nav-press-opacity,.78);transform:scale(var(--motion-nav-press-scale,.94));transition-duration:var(--motion-nav-press-duration,160ms);box-shadow:inset 0 1px 5px rgba(255,255,255,.24),inset 0 -2px 5px rgba(0,0,0,.1)}
-html[data-button-effect="none"] .bottom button:active:not(:disabled),html[data-button-effect="none"] .bottom button.motion-pressed:not(:disabled){opacity:var(--motion-nav-press-opacity,.78);transform:scale(var(--motion-nav-press-scale,.94))}
 function resetUiMotionSettings(){
  uiMotionSettings={...UI_MOTION_DEFAULTS};applyUiMotionSettings(uiMotionSettings);syncUiMotionControls();scheduleUiMotionSave();
 }
