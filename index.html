@@ -2080,7 +2080,6 @@ html body.light-theme>header{
    <button class="theme-toggle" id="themeToggle" onclick="toggleTheme()" aria-label="Переключить тему">🌙</button>
   </div>
  </div>
- <div class="promo-line" id="seasonalPromoLine">Скидка 10% на всё — сервер применяет её при создании счёта</div>
 </header>
 <nav id="filters">
  <button class="active" data-filter="all">Все работы</button>
@@ -2675,12 +2674,12 @@ html body.light-theme>header{
  <div class="panel"><h3>История операций</h3><div id="balanceHistory"><p class="muted">Загружаем операции…</p></div></div>
 </section>
 <section id="dealsView" class="hidden">
- <div class="hero"><small id="dealsSeasonLabel">Осенняя акция</small><h2 id="dealsSeasonTitle">🍂 Скидка 10% на всё</h2><p id="dealsSeasonDescription">Выбирайте авторские подарки из каталога. Скидка 10% сохраняется; цены в каталоге не изменяются.</p><button class="primary" onclick="showView('catalogView')">Перейти в магазин</button></div>
+ <div class="hero"><small id="dealsSeasonLabel">Сезонная подборка</small><h2 id="dealsSeasonTitle">🍂 Сезонные предложения</h2><p id="dealsSeasonDescription">Выбирайте авторские подарки, поделки и рисунки из каталога.</p><button class="primary" onclick="showView('catalogView')">Перейти в магазин</button></div>
  <div class="panel"><div class="sectionhead"><h3>🏷️ Публичные промокоды</h3><button class="secondary" type="button" onclick="loadPublicDeals()">↻ Обновить</button></div><div id="publicPromosStatus" class="notice" aria-live="polite">Загружаем публичные промокоды…</div><div id="publicPromosList"></div></div>
 </section>
 <section id="aboutView" class="hidden">
  <div class="sectionhead"><h2>ℹ️ О проекте</h2></div>
- <div class="panel"><h3>Агентство подарков 🎁</h3><p class="muted">Авторские поделки, рисунки на бумаге, открытки и индивидуальные заказы. Можно выбрать готовую работу или описать собственную идею.</p><div class="lineitem"><span id="aboutSeasonDiscountLabel">Осенняя скидка</span><b>10%</b></div><button class="primary" onclick="showView('privacyPolicyView')">🔐 Политика конфиденциальности</button><button class="secondary" style="width:100%;margin-top:10px" onclick="showView('groupInviteView')">👥 Наша группа</button><button class="secondary" style="width:100%;margin-top:8px" onclick="window.open('https://t.me/Iliya_Mironov_33','_blank')">Связаться с владельцем</button></div>
+ <div class="panel"><h3>Агентство подарков 🎁</h3><p class="muted">Авторские поделки, рисунки на бумаге, открытки и индивидуальные заказы. Можно выбрать готовую работу или описать собственную идею.</p><button class="primary" onclick="showView('privacyPolicyView')">🔐 Политика конфиденциальности</button><button class="secondary" style="width:100%;margin-top:10px" onclick="showView('groupInviteView')">👥 Наша группа</button><button class="secondary" style="width:100%;margin-top:8px" onclick="window.open('https://t.me/Iliya_Mironov_33','_blank')">Связаться с владельцем</button></div>
 </section>
 <section id="groupInviteView" class="hidden">
  <div class="sectionhead"><h2>👥 Наша группа</h2><button class="secondary" type="button" onclick="showView('aboutView')">← О проекте</button></div>
@@ -3166,19 +3165,14 @@ function resetUiMotionSettings(){
 function updateSeasonalCopy(){
  const season=window.globalAppearance?.season||(()=>{try{return localStorage.getItem('gift-season-theme')||'autumn'}catch(e){return 'autumn'}})();
  const copy={
-  autumn:{name:'Осенняя',icon:'🍂',deal:'Осенняя акция',intro:'Авторские поделки, рисунки и подарки с душой. Осенняя скидка 10% на всё.'},
-  winter:{name:'Зимняя',icon:'❄️',deal:'Зимняя акция',intro:'Авторские поделки, рисунки и подарки с душой. Зимняя скидка 10% на всё.'},
-  spring:{name:'Весенняя',icon:'🌸',deal:'Весенняя акция',intro:'Авторские поделки, рисунки и подарки с душой. Весенняя скидка 10% на всё.'},
-  summer:{name:'Летняя',icon:'☀️',deal:'Летняя акция',intro:'Авторские поделки, рисунки и подарки с душой. Летняя скидка 10% на всё.'}
- }[season]||{name:'Осенняя',icon:'🍂',deal:'Осенняя акция',intro:'Авторские поделки, рисунки и подарки с душой. Осенняя скидка 10% на всё.'};
+  autumn:{name:'Осенняя',icon:'🍂',deal:'Осенняя подборка',title:'🍂 Осенние предложения'},
+  winter:{name:'Зимняя',icon:'❄️',deal:'Зимняя подборка',title:'❄️ Зимние предложения'},
+  spring:{name:'Весенняя',icon:'🌸',deal:'Весенняя подборка',title:'🌸 Весенние предложения'},
+  summer:{name:'Летняя',icon:'☀️',deal:'Летняя подборка',title:'☀️ Летние предложения'}
+ }[season]||{name:'Осенняя',icon:'🍂',deal:'Осенняя подборка',title:'🍂 Осенние предложения'};
  const set=(id,value)=>{const node=document.getElementById(id);if(node)node.textContent=value;};
- set('seasonalPromoLine',copy.icon+' '+copy.name+' скидка 10% на всё — цены в каталоге не меняются');
- set('menuSeasonalIntro',copy.intro);
- set('dealsCardTitle',copy.icon+' Скидки и акции');
- set('dealsCardSubtitle',copy.name+' скидка 10%');
  set('dealsSeasonLabel',copy.deal);
- set('dealsSeasonTitle',copy.icon+' '+copy.name+' скидка 10% на всё');
- set('aboutSeasonDiscountLabel',copy.name+' скидка');
+ set('dealsSeasonTitle',copy.title);
 }
 let groupInviteAccess = null;
 const GROUP_ACCESS_STORAGE_KEY='gift-group-access-token';
@@ -7329,28 +7323,22 @@ function toggleHomeVipPause(){
 </script>
 
 <script>
-/* Показываем шапку при движении вверх, скрываем при движении вниз. */
+/* Мгновенное поведение шапки по направлению прокрутки, как в браузере. */
 (function(){
  const header=document.querySelector('body>header');
  if(!header)return;
  let lastY=Math.max(0,window.scrollY||0);
- let ticking=false;
- function updateHeader(){
+ function handleScroll(){
   const y=Math.max(0,window.scrollY||0);
   const delta=y-lastY;
-  if(y<24){
+  if(y<24||delta<0){
    header.classList.remove('header-scroll-hidden');
-  }else if(delta>2){
+  }else if(delta>0){
    header.classList.add('header-scroll-hidden');
-  }else if(delta< -2){
-   header.classList.remove('header-scroll-hidden');
   }
   lastY=y;
-  ticking=false;
  }
- window.addEventListener('scroll',function(){
-  if(!ticking){ticking=true;window.requestAnimationFrame(updateHeader);}
- },{passive:true});
+ window.addEventListener('scroll',handleScroll,{passive:true});
  window.addEventListener('pageshow',function(){
   lastY=Math.max(0,window.scrollY||0);
   header.classList.remove('header-scroll-hidden');
