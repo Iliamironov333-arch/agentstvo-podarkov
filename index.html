@@ -2041,9 +2041,9 @@ html.motion-enabled .bottom button:active:not(:disabled),html.motion-enabled .bo
 html[data-button-effect="none"] .bottom button:active:not(:disabled),html[data-button-effect="none"] .bottom button.motion-pressed:not(:disabled){opacity:var(--motion-nav-press-opacity,.78);transform:scale(var(--motion-nav-press-scale,.94))}
 
 /* Компактная плавающая шапка с появлением по направлению прокрутки. */
-body>header{
- position:sticky;
- top:5px;
+html body>header{
+ position:sticky!important;
+ top:5px!important;
  margin:5px 8px 0;
  border:1px solid var(--line);
  border-bottom:1px solid var(--line);
@@ -2054,12 +2054,12 @@ body>header{
  transition:transform 260ms cubic-bezier(.22,1,.36,1),opacity 190ms ease,box-shadow 220ms ease;
  will-change:transform;
 }
-body>header.header-scroll-hidden{
+html body>header.header-scroll-hidden{
  transform:translate3d(0,calc(-100% - 12px),0);
  opacity:0;
  pointer-events:none;
 }
-body.light-theme>header{
+html body.light-theme>header{
  border:1px solid var(--line);
  border-bottom:1px solid var(--line);
  box-shadow:0 5px 18px rgba(102,68,25,.10);
