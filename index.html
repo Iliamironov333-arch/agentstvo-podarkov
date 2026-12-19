@@ -49,10 +49,17 @@ main{padding:12px 15px}
 .lineitem:last-child{border:0}
 .primary{width:100%;padding:13px;border:0;border-radius:12px;background:linear-gradient(100deg,#ffdc8b,#e6a53d);color:#25180b;font-weight:800;font-size:14px;margin-top:10px}
 .secondary{padding:10px 12px;background:#34271a;color:var(--gold2);border:1px solid #6b4a25;border-radius:10px}
-.bottom{position:fixed;bottom:0;left:0;right:0;background:#17130ff5;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding:9px 5px calc(9px + env(safe-area-inset-bottom));z-index:5;backdrop-filter:blur(12px)}
-.bottom button{position:relative;z-index:1;pointer-events:auto;touch-action:manipulation;border:0;background:none;color:var(--muted);font-size:11px;padding:5px 0}
-.bottom button strong{display:block;font-size:20px;margin-bottom:3px}
-.bottom button.active{color:var(--gold2)}
+.bottom{position:fixed;left:12px;right:12px;bottom:max(env(safe-area-inset-bottom),10px);width:auto;display:flex;align-items:center;gap:4px;padding:7px;border:1px solid rgba(255,255,255,.34);border-radius:999px;background:rgba(255,255,255,.13);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 10px 34px rgba(0,0,0,.24),0 2px 8px rgba(0,0,0,.12);backdrop-filter:blur(24px) saturate(1.7);-webkit-backdrop-filter:blur(24px) saturate(1.7);z-index:5;isolation:isolate;overflow:hidden}
+.bottom:before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;background:linear-gradient(155deg,rgba(255,255,255,.3),transparent 44%);opacity:.72}
+.bottom button{position:relative;z-index:1;pointer-events:auto;touch-action:manipulation;flex:1 1 0;min-width:0;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:1px solid transparent;border-radius:999px;background:transparent;color:var(--muted);font-size:10px;font-weight:650;line-height:1.1;padding:5px 3px;white-space:nowrap;transition:flex-grow var(--motion-nav-duration,220ms) var(--motion-easing,cubic-bezier(.22,1,.36,1)),transform var(--motion-nav-press-duration,160ms) var(--motion-easing,cubic-bezier(.22,1,.36,1)),opacity var(--motion-nav-press-duration,160ms) ease,background-color var(--motion-nav-duration,220ms) ease,box-shadow var(--motion-nav-duration,220ms) ease,color var(--motion-nav-duration,220ms) ease}
+.bottom button strong{display:block;font-size:20px;line-height:1.1;margin:0;transition:transform var(--motion-nav-duration,220ms) var(--motion-easing,cubic-bezier(.22,1,.36,1))}
+.bottom button.active{flex-grow:var(--motion-nav-active-grow,1.35);color:var(--gold2);background:rgba(255,255,255,.17);border-color:rgba(255,255,255,.22);box-shadow:inset 0 1px 0 rgba(255,255,255,.42),0 3px 12px rgba(0,0,0,.12)}
+.bottom button.active strong{transform:scale(1.08)}
+.bottom button:active:not(:disabled),.bottom button.motion-pressed:not(:disabled){opacity:var(--motion-nav-press-opacity,.78);transform:scale(var(--motion-nav-press-scale,.94));box-shadow:inset 0 1px 5px rgba(255,255,255,.24),inset 0 -2px 5px rgba(0,0,0,.1)}
+html[data-nav-stretch="off"] .bottom button.active{flex-grow:1}
+html.motion-glass-off .bottom{background:rgba(35,27,19,.96);border-color:var(--line);box-shadow:0 6px 20px rgba(0,0,0,.22)}
+html.motion-glass-off .bottom:before{display:none}
+@media(max-width:370px){.bottom{left:7px;right:7px;gap:2px;padding:5px}.bottom button{font-size:9px}.bottom button strong{font-size:18px}}
 button:disabled{opacity:.48;cursor:not-allowed;filter:saturate(.55)}
 .menu-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
 .menu-card{background:linear-gradient(145deg,#30251b,#211a14);border:1px solid var(--line);border-radius:15px;padding:14px;text-align:left;color:var(--text);min-height:88px}
@@ -1487,8 +1494,8 @@ html[data-button-effect="none"] button:active:not(:disabled){opacity:1;transform
 html[data-button-effect="none"] button:active:not(:disabled),html.motion-glass-off button:active:not(:disabled){box-shadow:none}
 html[data-button-effect="opacity"] button:active:not(:disabled){transform:none}
 html[data-button-effect="scale"] button:active:not(:disabled){opacity:1}
-html.motion-enabled .bottom button{transition-duration:var(--motion-nav-duration)}
-html.motion-enabled header,html.motion-enabled .bottom{backdrop-filter:blur(var(--motion-glass-blur)) saturate(1.12);-webkit-backdrop-filter:blur(var(--motion-glass-blur)) saturate(1.12)}
+html.motion-enabled .bottom{backdrop-filter:blur(max(24px,var(--motion-glass-blur))) saturate(1.7);-webkit-backdrop-filter:blur(max(24px,var(--motion-glass-blur))) saturate(1.7)}
+html.motion-enabled header{backdrop-filter:blur(var(--motion-glass-blur)) saturate(1.12);-webkit-backdrop-filter:blur(var(--motion-glass-blur)) saturate(1.12)}
 html.motion-glass-off header,html.motion-glass-off .bottom{backdrop-filter:none;-webkit-backdrop-filter:none}
 html.motion-enabled .panel,html.motion-enabled .product,html.motion-enabled .menu-card{transition:opacity var(--motion-button-duration) var(--motion-easing),transform var(--motion-button-duration) var(--motion-easing),border-color var(--motion-button-duration) var(--motion-easing)}
 html.motion-enabled .motion-page-enter{will-change:opacity,transform}
@@ -2314,6 +2321,11 @@ body.season-summer #menuView .home-vip-panel>.primary{background-image:linear-gr
     <label>Сила прозрачности <output data-motion-value="glassOpacity">18%</output><input type="range" min="0" max="60" step="1" value="18" data-motion-key="glassOpacity" data-motion-unit="%"></label>
     <label>Размытие фона <output data-motion-value="glassBlur">12 px</output><input type="range" min="0" max="28" step="1" value="12" data-motion-key="glassBlur" data-motion-unit=" px"></label>
     <label>Скорость нижней навигации <output data-motion-value="navDuration">220 мс</output><input type="range" min="80" max="600" step="10" value="220" data-motion-key="navDuration" data-motion-unit=" мс"></label>
+    <label class="motion-check"><input type="checkbox" data-motion-key="navStretchEnabled" checked> Растягивать активную вкладку</label>
+    <label>Сила растягивания <output data-motion-value="navActiveGrow">1.35×</output><input type="range" min="1" max="1.8" step="0.05" value="1.35" data-motion-key="navActiveGrow" data-motion-unit="×"></label>
+    <label>Сжатие при нажатии <output data-motion-value="navPressScale">94%</output><input type="range" min="88" max="100" step="1" value="94" data-motion-key="navPressScale" data-motion-unit="%"></label>
+    <label>Прозрачность при нажатии <output data-motion-value="navPressOpacity">78%</output><input type="range" min="40" max="100" step="1" value="78" data-motion-key="navPressOpacity" data-motion-unit="%"></label>
+    <label>Длительность нажатия <output data-motion-value="navPressDuration">160 мс</output><input type="range" min="80" max="400" step="10" value="160" data-motion-key="navPressDuration" data-motion-unit=" мс"></label>
    </div></details>
    <div class="row-actions"><button class="secondary" type="button" onclick="resetUiMotionSettings()">↺ Вернуть стандартную плавность</button></div>
   </div>
@@ -2688,7 +2700,7 @@ tg?.expand();
 
 const API_BASE = (new URLSearchParams(location.search).get('api') || 'https://agentstvo-podarkov.iliamironov333.workers.dev').replace(/\/+$/,'');
 const initData = tg?.initData || '';
-const UI_MOTION_DEFAULTS=Object.freeze({enabled:true,intensity:70,speed:100,easing:'soft',pageTransition:'fade',pageDuration:320,buttonEffect:'ios',buttonOpacity:.76,buttonScale:.975,buttonDuration:180,cardStagger:true,cardEffect:'fade-up',cardDuration:240,cardInterval:30,modalEffect:'slide-up',modalDuration:280,navDuration:220,glassEnabled:true,glassOpacity:.18,glassBlur:12,toastDuration:220,respectReducedMotion:true});
+const UI_MOTION_DEFAULTS=Object.freeze({enabled:true,intensity:70,speed:100,easing:'soft',pageTransition:'fade',pageDuration:320,buttonEffect:'ios',buttonOpacity:.76,buttonScale:.975,buttonDuration:180,cardStagger:true,cardEffect:'fade-up',cardDuration:240,cardInterval:30,modalEffect:'slide-up',modalDuration:280,navDuration:220,navStretchEnabled:true,navActiveGrow:1.35,navPressScale:.94,navPressOpacity:.78,navPressDuration:160,glassEnabled:true,glassOpacity:.18,glassBlur:12,toastDuration:220,respectReducedMotion:true});
 let uiMotionSettings={...UI_MOTION_DEFAULTS},uiMotionSaveTimer=null,uiMotionSaveQueue=Promise.resolve();
 
 let products = [
@@ -2942,6 +2954,11 @@ function applyUiMotionSettings(input){
  root.style.setProperty('--motion-card-duration',duration(settings.cardDuration));
  root.style.setProperty('--motion-modal-duration',duration(settings.modalDuration));
  root.style.setProperty('--motion-nav-duration',duration(settings.navDuration));
+ root.style.setProperty('--motion-nav-press-duration',duration(settings.navPressDuration));
+ root.style.setProperty('--motion-nav-active-grow',String(settings.navStretchEnabled===false?1:settings.navActiveGrow));
+ root.style.setProperty('--motion-nav-press-scale',String(settings.navPressScale));
+ root.style.setProperty('--motion-nav-press-opacity',String(settings.navPressOpacity));
+ root.dataset.navStretch=settings.navStretchEnabled===false?'off':'on';
  root.style.setProperty('--motion-toast-duration',duration(settings.toastDuration));
  root.style.setProperty('--motion-button-opacity',String(settings.buttonOpacity));
  root.style.setProperty('--motion-button-scale',String(settings.buttonScale));
@@ -2962,7 +2979,7 @@ function syncUiMotionControls(){
   const key=control.dataset.motionKey;let value=uiMotionSettings[key];
   if(control.type==='checkbox')control.checked=value!==false;
   else{
-   if(key==='buttonOpacity'||key==='glassOpacity'||key==='buttonScale')value=Number(value)*100;
+   if(key==='buttonOpacity'||key==='glassOpacity'||key==='buttonScale'||key==='navPressScale'||key==='navPressOpacity')value=Number(value)*100;
    control.value=String(value);
   }
  });
@@ -2970,7 +2987,7 @@ function syncUiMotionControls(){
   const key=output.dataset.motionValue,control=panel.querySelector('[data-motion-key="'+key+'"]');
   if(!control)return;
   let value=uiMotionSettings[key];
-  if(key==='buttonOpacity'||key==='glassOpacity'||key==='buttonScale')value=(Number(value)*100).toFixed(key==='buttonScale'?1:0).replace(/\.0$/,'');
+  if(key==='buttonOpacity'||key==='glassOpacity'||key==='buttonScale'||key==='navPressScale'||key==='navPressOpacity')value=(Number(value)*100).toFixed(key==='buttonScale'||key==='navPressScale'?1:0).replace(/\.0$/,'');
   output.textContent=String(value)+(control.dataset.motionUnit||'');
  });
 }
@@ -2988,7 +3005,7 @@ function scheduleUiMotionSave(){
 function updateUiMotionControl(control){
  const key=control?.dataset?.motionKey;if(!key)return;
  let value=control.type==='checkbox'?control.checked:Number(control.value);
- if(control.type!=='checkbox'&&!['intensity','speed','pageDuration','buttonOpacity','buttonScale','buttonDuration','cardDuration','cardInterval','modalDuration','navDuration','glassOpacity','glassBlur','toastDuration'].includes(key))value=control.value;
+ if(control.type!=='checkbox'&&!['intensity','speed','pageDuration','buttonOpacity','buttonScale','buttonDuration','cardDuration','cardInterval','modalDuration','navDuration','navActiveGrow','navPressScale','navPressOpacity','navPressDuration','glassOpacity','glassBlur','toastDuration'].includes(key))value=control.value;
  if(key==='buttonOpacity'||key==='glassOpacity'||key==='buttonScale')value=Number(value)/100;
  uiMotionSettings={...uiMotionSettings,[key]:value};
  applyUiMotionSettings(uiMotionSettings);syncUiMotionControls();scheduleUiMotionSave();
