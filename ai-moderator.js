@@ -48,7 +48,10 @@ const DEFAULT_AI_SETTINGS = {
   warning_escalation_action: "restriction",
   mute_duration_minutes: 60,
   restriction_duration_hours: 24,
-  answer_interval_seconds: 5
+  answer_interval_seconds: 5,
+  friendly_reply_categories: { compliments: true, gratitude: true, jokes: true, short_replies: true, emoji: true, photo_feedback: true },
+  friendly_reply_custom_phrases: [],
+  friendly_reply_interval_seconds: 30
 };
 
 function aiJson(data, status = 200) {
@@ -96,7 +99,10 @@ async function aiSettings(env) {
     ai_group_members_answers: typeof saved.ai_group_members_answers === "boolean" ? saved.ai_group_members_answers : (typeof saved.ai_answers === "boolean" ? saved.ai_answers : DEFAULT_AI_SETTINGS.ai_group_members_answers),
     ai_group_owner_answers: typeof saved.ai_group_owner_answers === "boolean" ? saved.ai_group_owner_answers : DEFAULT_AI_SETTINGS.ai_group_owner_answers,
     ai_group_members_companion_mode: typeof saved.ai_group_members_companion_mode === "boolean" ? saved.ai_group_members_companion_mode : (typeof saved.companion_mode === "boolean" ? saved.companion_mode : DEFAULT_AI_SETTINGS.ai_group_members_companion_mode),
-    ai_group_members_companion_tone: typeof saved.ai_group_members_companion_tone === "string" ? saved.ai_group_members_companion_tone : (typeof saved.companion_tone === "string" ? saved.companion_tone : DEFAULT_AI_SETTINGS.ai_group_members_companion_tone)
+    ai_group_members_companion_tone: typeof saved.ai_group_members_companion_tone === "string" ? saved.ai_group_members_companion_tone : (typeof saved.companion_tone === "string" ? saved.companion_tone : DEFAULT_AI_SETTINGS.ai_group_members_companion_tone),
+    friendly_reply_categories: { ...DEFAULT_AI_SETTINGS.friendly_reply_categories, ...(saved.friendly_reply_categories && typeof saved.friendly_reply_categories === "object" && !Array.isArray(saved.friendly_reply_categories) ? saved.friendly_reply_categories : {}) },
+    friendly_reply_custom_phrases: Array.isArray(saved.friendly_reply_custom_phrases) ? saved.friendly_reply_custom_phrases.filter(x => typeof x === "string").slice(0,100) : [],
+    friendly_reply_interval_seconds: Number.isFinite(Number(saved.friendly_reply_interval_seconds)) ? Math.max(10, Math.min(600, Math.round(Number(saved.friendly_reply_interval_seconds)))) : DEFAULT_AI_SETTINGS.friendly_reply_interval_seconds
   };
   delete normalizedSaved.ai_answers; delete normalizedSaved.companion_mode; delete normalizedSaved.companion_tone;
   const configuredEnabled=row ? row.enabled===1 : true;
@@ -112,6 +118,16 @@ async function aiSaveSettings(env, settings, actor) {
     const value = settings[key];
     if (typeof DEFAULT_AI_SETTINGS[key] === "boolean") current[key] = value === true;
     else if (key === "answer_interval_seconds") current[key] = Math.max(5, Math.min(60, Number(value) || 5));
+    else if (key === "friendly_reply_interval_seconds") {
+      const n = Number(value);
+      if (Number.isFinite(n)) current[key] = Math.max(10, Math.min(600, Math.round(n)));
+    }
+    else if (key === "friendly_reply_categories" && value && typeof value === "object" && !Array.isArray(value)) {
+      current[key] = Object.fromEntries(Object.keys(DEFAULT_AI_SETTINGS.friendly_reply_categories).map(category => [category, value[category] === true]));
+    }
+    else if (key === "friendly_reply_custom_phrases" && Array.isArray(value)) {
+      current[key] = [...new Set(value.map(item => String(item || "").trim().replace(/\s+/g, " ").slice(0,80)).filter(Boolean))].slice(0,100);
+    }
     else if (key === "global_tone") current[key] = ["friendly","respectful","promotional","creative"].includes(String(value)) ? String(value) : current[key];
     else if (key === "ai_group_members_companion_tone") current[key] = ["friendly","respectful","promotional"].includes(String(value)) ? String(value) : current[key];
     else if (["warnings_before_restriction","warning_active_days","warning_history_days","mute_duration_minutes","restriction_duration_hours"].includes(key)) {
@@ -342,6 +358,27 @@ function aiBuildGroupKeyboard(userText, answer, needsOwner=false){
   if(!rows.length && /агентств|подар|заказ|оплат|баланс|каталог|товар|поделк/i.test(combined))add([{text:"📱 Открыть Агентство",url:botUrl}]);
   return rows.length?{inline_keyboard:rows}:null;
 }
+function aiFriendlyTriggerMatch(text, settings = {}, options = {}) {
+  const raw = String(text || "").trim();
+  const normalized = raw.toLocaleLowerCase("ru").replace(/ё/g, "е").replace(/\s+/g, " ").trim();
+  if (!normalized) return [];
+  const categories = settings.friendly_reply_categories || DEFAULT_AI_SETTINGS.friendly_reply_categories;
+  const matches = [];
+  const enabled = key => categories[key] === true;
+  if (enabled("compliments") && /(?:бриллиантов\w*|великолепн\w*|замечательн\w*|прекрасн\w*|красив\w*|шикарн\w*|классн\w*|супер|огонь|восхитительн\w*|потрясающ\w*)/iu.test(normalized)) matches.push("compliments");
+  if (enabled("gratitude") && /(?:спасибо|благодарю|благодарн\w*|очень признателен|мерси)/iu.test(normalized)) matches.push("gratitude");
+  if (enabled("jokes") && /(?:ха{2,}|хех|лол|ржу|смешно|😂|🤣|😹)/iu.test(normalized)) matches.push("jokes");
+  if (enabled("short_replies") && /^(?:мяу+|мур+|привет!?|доброе утро!?|добрый вечер!?|доброй ночи!?|хай!?|хей!?|ура!?|эх!?|ого!?|вау!?|круто!?|ага!?|угу!?|ок(?:ей)?!?|да!?|нет!?)$/iu.test(normalized)) matches.push("short_replies");
+  if (enabled("emoji") && /^[\p{Extended_Pictographic}\uFE0F\u200D\s]+$/u.test(raw)) matches.push("emoji");
+  if (enabled("photo_feedback") && options.hasPhoto === true) matches.push("photo_feedback");
+  const custom = Array.isArray(settings.friendly_reply_custom_phrases) ? settings.friendly_reply_custom_phrases : [];
+  if (custom.some(phrase => {
+    const candidate = String(phrase || "").toLocaleLowerCase("ru").replace(/ё/g, "е").replace(/\s+/g, " ").trim();
+    return candidate && normalized.includes(candidate);
+  })) matches.push("custom_phrase");
+  return [...new Set(matches)];
+}
+
 async function aiGroupReply(env,chatId,userId,text,replyToMessageId=null,replyMarkup=null){
   const settings=await aiSettings(env);
   const last=await env.DB.prepare("SELECT created_at FROM ai_group_messages WHERE chat_id=? AND telegram_id=? AND role='assistant' ORDER BY id DESC LIMIT 1").bind(String(chatId),String(userId||"")).first();
@@ -1299,12 +1336,21 @@ async function aiHandleTelegramUpdateInner(update, env) {
     const adminAccount=isOwner || !!(await env.DB.prepare("SELECT 1 AS active FROM admin_staff WHERE telegram_id=? AND status='active' LIMIT 1").bind(String(user.id)).first());
     const recentImage=!!message.photo || !!(message.document && /^image\//i.test(message.document.mime_type || ""));
     const socialSignal=aiIsThanks(text) || /интересн(?:о|ая|енько)|отличн(?:о|ая)|замечательн(?:о|ая)|молодец|классн(?:о|ая)|здорово|красиво|прекрасно|супер|великолепно/i.test(text);
-    const relevant=aiAgencyIntent(text) || replied || mentionedBot || !!activeGroupOrder || pendingGroupOrderConsultation || gratitudeReply || socialSignal || !!message.photo || !!(message.document && /^image\//i.test(message.document.mime_type || "")) || (isOwner && /\b(?:ии|бот|помощник)\b/i.test(text)) || (!!recentImage && (/[?？]/.test(text) || /\b(?:она|он|это|этот|эта|из чего|какой материал|материал)\b/i.test(text)));
+    const friendlyTrigger = !isOwner && settings.ai_group_members_companion_mode === true
+      ? aiFriendlyTriggerMatch(text,settings,{hasPhoto:recentImage}) : [];
+    const relevant=aiAgencyIntent(text) || replied || mentionedBot || !!activeGroupOrder || pendingGroupOrderConsultation || gratitudeReply || socialSignal || friendlyTrigger.length>0 || !!message.photo || !!(message.document && /^image\//i.test(message.document.mime_type || "")) || (isOwner && /\b(?:ии|бот|помощник)\b/i.test(text)) || (!!recentImage && (/[?？]/.test(text) || /\b(?:она|он|это|этот|эта|из чего|какой материал|материал)\b/i.test(text)));
     // В группе ИИ только консультирует. Черновики заказов создаются исключительно
     // через Mini App: «Магазин» для готовых работ и «Создать своё» для индивидуального запроса.
     const groupAnswersEnabled = isOwner ? settings.ai_group_owner_answers : settings.ai_group_members_answers;
     const hasIncomingImage=!!message.photo||!!(message.document&&/^image\//i.test(message.document.mime_type||""));
-    if(groupAnswersEnabled && relevant && (!settings.night_mode || !aiNightNow(settings) || aiAgencyIntent(text) || gratitudeReply || hasIncomingImage)) {
+    let friendlyCooldownPassed = true;
+    const isStandaloneFriendlyTrigger = friendlyTrigger.length>0 && !aiAgencyIntent(text) && !replied && !mentionedBot && !activeGroupOrder && !pendingGroupOrderConsultation;
+    if(isStandaloneFriendlyTrigger) {
+      const lastFriendlyReply=await env.DB.prepare("SELECT created_at FROM ai_group_messages WHERE chat_id=? AND telegram_id=? AND role='assistant' ORDER BY id DESC LIMIT 1").bind(String(chatId),String(user.id)).first();
+      const lastTime=lastFriendlyReply?.created_at ? Date.parse(String(lastFriendlyReply.created_at).replace(" ","T")+"Z") : NaN;
+      friendlyCooldownPassed=!Number.isFinite(lastTime)||(Date.now()-lastTime)/1000>=Number(settings.friendly_reply_interval_seconds||30);
+    }
+    if(groupAnswersEnabled && relevant && friendlyCooldownPassed && (!settings.night_mode || !aiNightNow(settings) || aiAgencyIntent(text) || gratitudeReply || hasIncomingImage)) {
       const replySettings = isOwner ? { ...settings, ai_group_members_companion_mode: false } : settings;
       try { await aiReplyToGroup(env,chatId,user,text,replySettings,message.message_id,message.reply_to_message?.message_id||null); }
       catch(error) {
@@ -1442,6 +1488,16 @@ async function handleAiScheduled(env) {
 async function handleAiAdminRoute(path,method,request,env,telegramId,rootOwner,permissions) {
   const ownerOnly = () => rootOwner === true;
   const has = key => rootOwner || permissions?.[key] === true;
+  if(path==="/api/admin/ai-friendly-preview" && method==="POST") {
+    if(!ownerOnly())return aiJson({error:"Предпросмотр условий доступен только владельцу."},403);
+    const body=await aiReadJson(request);
+    const text=String(body.text||"").trim().slice(0,500);
+    const settings=await aiSettings(env);
+    const categories=aiFriendlyTriggerMatch(text,settings,{hasPhoto:body.has_photo===true});
+    return aiJson({ok:true,read_only:true,matched:categories.length>0,categories,
+      companion_mode_enabled:settings.ai_group_members_companion_mode===true,
+      member_answers_enabled:settings.ai_group_members_answers===true});
+  }
   if(path==="/api/admin/ai-moderation-test" && method==="POST") {
     if(!ownerOnly())return aiJson({error:"Тест правил доступен только владельцу."},403);
     const body=await aiReadJson(request);
