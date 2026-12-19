@@ -6839,7 +6839,7 @@ async function loadAiBotAdmin(){
   const friendlyCategories=v.friendly_reply_categories||{};
    const friendlyFields={aiFriendlyCompliments:'compliments',aiFriendlyGratitude:'gratitude',aiFriendlyJokes:'jokes',aiFriendlyShortReplies:'short_replies',aiFriendlyEmoji:'emoji',aiFriendlyPhotoFeedback:'photo_feedback'};
    Object.entries(friendlyFields).forEach(([id,key])=>{const n=document.getElementById(id);if(n)n.checked=friendlyCategories[key]!==false;});
-   const friendlyPhrases=document.getElementById('aiFriendlyPhrases');if(friendlyPhrases)friendlyPhrases.value=Array.isArray(v.friendly_reply_custom_phrases)?v.friendly_reply_custom_phrases.join('\\n'):'';
+   const friendlyPhrases=document.getElementById('aiFriendlyPhrases');if(friendlyPhrases)friendlyPhrases.value=Array.isArray(v.friendly_reply_custom_phrases)?v.friendly_reply_custom_phrases.join('\n'):'';
    const friendlyInterval=document.getElementById('aiFriendlyInterval');if(friendlyInterval)friendlyInterval.value=Number(v.friendly_reply_interval_seconds||30);
    const warningCard=document.getElementById('aiManualWarningCard'),invoiceCard=document.getElementById('aiGroupInvoiceCard');
   if(warningCard)warningCard.hidden=!adminSession?.root_owner;
