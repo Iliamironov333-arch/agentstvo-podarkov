@@ -2901,6 +2901,7 @@ function initAdminCategories(){
      </div>
     </div>
    </div>
+  </div>
   <div class="ai-feature-card"><div class="ai-feature-head"><div class="ai-feature-info"><strong>👑 Ответы ИИ владельцу в группе</strong><small>Отдельный переключатель: не зависит от ответов участникам</small></div><label class="ai-switch"><input type="checkbox" id="aiGroupOwnerAnswers"><span></span></label></div></div>
   <div class="ai-feature-card"><div class="ai-feature-head"><div class="ai-feature-info"><strong>🎁 Индивидуальные заказы</strong><small>Сбор пожеланий и передача заказа владельцу</small></div><label class="ai-switch"><input type="checkbox" id="aiOrdersEnabled"><span></span></label><button class="secondary" type="button" onclick="toggleAiSettings('aiOrdersSettings')">Настроить</button></div><div id="aiOrdersSettings" class="ai-feature-settings hidden"><label>Дополнительные правила заказов<textarea id="aiOrdersRules" rows="3"></textarea></label><p class="muted">Цена и подтверждение заказа остаются под контролем владельца.</p></div></div>
   <div class="ai-feature-card ai-instructions-card"><h4>🎙️ Общий тон общения ИИ</h4><p class="muted">Этот тон применяется только к ответам ИИ в Telegram-группе. Agent и Agent Pro в Mini App от него не зависят.</p><label>Глобальный тон<select id="aiGlobalTone"><option value="friendly">Дружелюбный</option><option value="respectful">Уважительный и обычный</option><option value="promotional">Мягко-рекламный</option><option value="creative">Творческий и вдохновляющий</option></select></label></div>
@@ -6833,7 +6834,7 @@ async function loadAiBotAdmin(){
    emoji:!!document.getElementById('aiFriendlyEmoji')?.checked,
    photo_feedback:!!document.getElementById('aiFriendlyPhotoFeedback')?.checked
   };
-  settings.friendly_reply_custom_phrases=(document.getElementById('aiFriendlyPhrases')?.value||'').split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean).slice(0,100);
+  settings.friendly_reply_custom_phrases=(document.getElementById('aiFriendlyPhrases')?.value||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean).slice(0,100);
   settings.friendly_reply_interval_seconds=Number(document.getElementById('aiFriendlyInterval')?.value||30);
   const punishmentFields={aiPunishProfanity:'punishment_profanity',aiPunishSpam:'punishment_spam',aiPunishAdvertising:'punishment_advertising',aiPunishLinks:'punishment_suspicious_links',aiPunishRepeated:'punishment_repeated_messages',aiPunishMedia:'punishment_media',aiPunishDefault:'punishment_default',aiWarningEscalation:'warning_escalation_action'};
   Object.entries(punishmentFields).forEach(([id,key])=>{const n=document.getElementById(id);if(n)n.value=v[key]||'warning';});
