@@ -1554,21 +1554,18 @@ html.motion-enabled .bottom{backdrop-filter:blur(max(24px,var(--motion-glass-blu
 html.motion-enabled header{backdrop-filter:blur(var(--motion-glass-blur)) saturate(1.12);-webkit-backdrop-filter:blur(var(--motion-glass-blur)) saturate(1.12)}
 html.motion-glass-off header,html.motion-glass-off .bottom{backdrop-filter:none;-webkit-backdrop-filter:none}
 html.motion-enabled .panel,html.motion-enabled .product,html.motion-enabled .menu-card{transition:opacity var(--motion-button-duration) var(--motion-easing),transform var(--motion-button-duration) var(--motion-easing),border-color var(--motion-button-duration) var(--motion-easing)}
-/* Карточки и информационные виджеты физически прожимаются и упруго возвращаются. */
-html.motion-enabled .panel,html.motion-enabled .product,html.motion-enabled .menu-card,html.motion-enabled .home-section,html.motion-enabled .home-announcement-widget,html.motion-enabled .home-rating-panel,html.motion-enabled .home-vip-benefit-card,html.motion-enabled [role="button"],html.motion-enabled [onclick]{
- transition:transform var(--motion-button-duration) cubic-bezier(.22,1,.36,1),box-shadow var(--motion-button-duration) ease,filter var(--motion-button-duration) ease;
- transform-origin:center;
- -webkit-tap-highlight-color:transparent;
+/* Локальная вмятина следует за точкой пальца — без сжатия всей карточки. */
+html.motion-enabled .motion-press-target{position:relative;-webkit-tap-highlight-color:transparent}
+html.motion-enabled .motion-press-light{
+ position:absolute;inset:0;z-index:4;pointer-events:none;border-radius:inherit;
+ opacity:0;transform:scale(.72);transform-origin:var(--press-xp,50%) var(--press-yp,50%);
+ background:radial-gradient(ellipse 88px 54px at var(--press-x,50%) var(--press-y,50%),rgba(0,0,0,.19) 0%,rgba(0,0,0,.09) 38%,rgba(255,255,255,.17) 58%,transparent 80%);
+ box-shadow:inset 0 1px 5px rgba(0,0,0,.10);
+ transition:opacity 190ms ease,transform 260ms cubic-bezier(.18,1.35,.32,1);
 }
-html.motion-enabled .panel.motion-pressed,html.motion-enabled .product.motion-pressed,html.motion-enabled .menu-card.motion-pressed,html.motion-enabled .home-section.motion-pressed,html.motion-enabled .home-announcement-widget.motion-pressed,html.motion-enabled .home-rating-panel.motion-pressed,html.motion-enabled .home-vip-benefit-card.motion-pressed,html.motion-enabled [role="button"].motion-pressed,html.motion-enabled [onclick].motion-pressed{
- transform:translate3d(0,1px,0) scale(.985);
- filter:brightness(.97);
- box-shadow:inset 0 2px 7px rgba(0,0,0,.10),0 1px 3px rgba(0,0,0,.06);
- transition-duration:90ms;
- transition-timing-function:cubic-bezier(.2,.8,.2,1);
-}
+html.motion-enabled .motion-press-target.motion-pressed .motion-press-light{opacity:1;transform:scale(1);transition-duration:85ms;transition-timing-function:cubic-bezier(.2,.8,.2,1)}
 @media(prefers-reduced-motion:reduce){
- html.motion-enabled .panel.motion-pressed,html.motion-enabled .product.motion-pressed,html.motion-enabled .menu-card.motion-pressed,html.motion-enabled .home-section.motion-pressed,html.motion-enabled .home-announcement-widget.motion-pressed,html.motion-enabled .home-rating-panel.motion-pressed,html.motion-enabled .home-vip-benefit-card.motion-pressed,html.motion-enabled [role="button"].motion-pressed,html.motion-enabled [onclick].motion-pressed{transform:scale(.995)}
+ html.motion-enabled .motion-press-target.motion-pressed .motion-press-light{transition-duration:100ms}
 }
 html.motion-enabled .motion-page-enter{will-change:opacity,transform}
 html[data-page-transition="fade"] .motion-page-enter{animation:motion-page-fade var(--motion-page-duration) var(--motion-easing) both}
@@ -3179,17 +3176,19 @@ async function loadUiMotionSettings(){
  try{const data=await apiFetch('/api/ui-motion');uiMotionSettings={...UI_MOTION_DEFAULTS,...data.settings};applyUiMotionSettings(uiMotionSettings);syncUiMotionControls();}
  catch(error){console.warn('Не удалось загрузить глобальные настройки плавности:',error);}
 }
-/* Упругое нажатие для кнопок И самих виджетов/карточек. */
+/* Локальное продавливание в точке касания: край реагирует отдельно, вся карточка не масштабируется. */
 (function bindMotionButtonPress(){
  if(document.documentElement.dataset.motionPressBound==='1')return;
  document.documentElement.dataset.motionPressBound='1';
  let pressedTarget=null;
  const clear=()=>{
-  if(pressedTarget){pressedTarget.classList.remove('motion-pressed');pressedTarget=null;}
+  if(!pressedTarget)return;
+  pressedTarget.classList.remove('motion-pressed');
+  pressedTarget=null;
  };
- const press=target=>{
+ const press=event=>{
   if(uiMotionSettings.enabled===false)return;
-  const node=target?.nodeType===1?target:null;
+  const node=event.target?.nodeType===1?event.target:null;
   if(!node||node.closest('input,textarea,select,[contenteditable="true"]'))return;
   const button=node.closest('button');
   let candidate=button&&!button.disabled?button:null;
@@ -3198,16 +3197,34 @@ async function loadUiMotionSettings(){
    if(candidate?.matches('button:disabled'))candidate=null;
   }
   if(!candidate)return;
-  if(candidate.matches('button')&&uiMotionSettings.buttonEffect==='none'&&!candidate.closest('.bottom'))return;
-  clear();pressedTarget=candidate;candidate.classList.add('motion-pressed');
+  if(candidate.matches('button')){
+   if(uiMotionSettings.buttonEffect==='none'&&!candidate.closest('.bottom'))return;
+  }else{
+   if(!candidate.querySelector(':scope > .motion-press-light')){
+    const light=document.createElement('span');
+    light.className='motion-press-light';
+    light.setAttribute('aria-hidden','true');
+    candidate.appendChild(light);
+   }
+   candidate.classList.add('motion-press-target');
+   const rect=candidate.getBoundingClientRect();
+   const x=Math.max(0,Math.min(rect.width,event.clientX-rect.left));
+   const y=Math.max(0,Math.min(rect.height,event.clientY-rect.top));
+   candidate.style.setProperty('--press-x',x+'px');
+   candidate.style.setProperty('--press-y',y+'px');
+   candidate.style.setProperty('--press-xp',(rect.width?x/rect.width*100:50)+'%');
+   candidate.style.setProperty('--press-yp',(rect.height?y/rect.height*100:50)+'%');
+  }
+  clear();
+  pressedTarget=candidate;
+  candidate.classList.add('motion-pressed');
  };
- document.addEventListener('pointerdown',event=>press(event.target),{capture:true,passive:true});
+ document.addEventListener('pointerdown',press,{capture:true,passive:true});
  document.addEventListener('pointerup',clear,{capture:true,passive:true});
  document.addEventListener('pointercancel',clear,{capture:true,passive:true});
  document.addEventListener('pointerout',event=>{if(pressedTarget&&event.pointerType==='mouse'&&!pressedTarget.contains(event.relatedTarget))clear();},{capture:true,passive:true});
  document.addEventListener('visibilitychange',()=>{if(document.hidden)clear();});
-})();
-function resetUiMotionSettings(){
+})();function resetUiMotionSettings(){
  uiMotionSettings={...UI_MOTION_DEFAULTS};applyUiMotionSettings(uiMotionSettings);syncUiMotionControls();scheduleUiMotionSave();
 }
 
