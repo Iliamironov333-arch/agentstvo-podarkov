@@ -49,7 +49,7 @@ main{padding:12px 15px}
 .lineitem:last-child{border:0}
 .primary{width:100%;padding:13px;border:0;border-radius:12px;background:linear-gradient(100deg,#ffdc8b,#e6a53d);color:#25180b;font-weight:800;font-size:14px;margin-top:10px}
 .secondary{padding:10px 12px;background:#34271a;color:var(--gold2);border:1px solid #6b4a25;border-radius:10px}
-.bottom{position:fixed;left:12px;right:12px;bottom:max(env(safe-area-inset-bottom),10px);width:auto;display:flex;align-items:center;gap:4px;padding:7px;border:1px solid rgba(255,255,255,.34);border-radius:999px;background:rgba(255,255,255,.13);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 10px 34px rgba(0,0,0,.24),0 2px 8px rgba(0,0,0,.12);backdrop-filter:blur(24px) saturate(1.7);-webkit-backdrop-filter:blur(24px) saturate(1.7);z-index:5;isolation:isolate;overflow:hidden}
+.bottom{position:fixed;left:12px;right:12px;bottom:max(env(safe-area-inset-bottom),10px);width:auto;display:flex;align-items:center;gap:4px;padding:7px;border:1px solid rgba(255,255,255,.34);border-radius:999px;background:rgba(255,255,255,calc(.08 + var(--motion-glass-opacity,.18)*.5));box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 10px 34px rgba(0,0,0,.24),0 2px 8px rgba(0,0,0,.12);backdrop-filter:blur(24px) saturate(1.7);-webkit-backdrop-filter:blur(24px) saturate(1.7);z-index:5;isolation:isolate;overflow:hidden}
 .bottom:before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;background:linear-gradient(155deg,rgba(255,255,255,.3),transparent 44%);opacity:.72}
 .bottom button{position:relative;z-index:1;pointer-events:auto;touch-action:manipulation;flex:1 1 0;min-width:0;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:1px solid transparent;border-radius:999px;background:transparent;color:var(--muted);font-size:10px;font-weight:650;line-height:1.1;padding:5px 3px;white-space:nowrap;transition:flex-grow var(--motion-nav-duration,220ms) var(--motion-easing,cubic-bezier(.22,1,.36,1)),transform var(--motion-nav-press-duration,160ms) var(--motion-easing,cubic-bezier(.22,1,.36,1)),opacity var(--motion-nav-press-duration,160ms) ease,background-color var(--motion-nav-duration,220ms) ease,box-shadow var(--motion-nav-duration,220ms) ease,color var(--motion-nav-duration,220ms) ease}
 .bottom button strong{display:block;font-size:20px;line-height:1.1;margin:0;transition:transform var(--motion-nav-duration,220ms) var(--motion-easing,cubic-bezier(.22,1,.36,1))}
@@ -3032,7 +3032,7 @@ async function loadUiMotionSettings(){
  const clear=()=>{if(pressedButton){pressedButton.classList.remove('motion-pressed');pressedButton=null;}};
  const press=target=>{
   const button=target?.closest?.('button');
-  if(!button||button.disabled||uiMotionSettings.enabled===false||uiMotionSettings.buttonEffect==='none')return;
+  if(!button||button.disabled||uiMotionSettings.enabled===false||(uiMotionSettings.buttonEffect==='none'&&!button.closest('.bottom')))return;
   clear();pressedButton=button;button.classList.add('motion-pressed');
  };
  document.addEventListener('pointerdown',event=>press(event.target),{capture:true,passive:true});
@@ -3041,6 +3041,9 @@ async function loadUiMotionSettings(){
  document.addEventListener('pointerover',event=>{if(event.pointerType==='mouse'&&pressedButton&&event.target!==pressedButton)clear();},{capture:true,passive:true});
  document.addEventListener('visibilitychange',()=>{if(document.hidden)clear();});
 })();
+/* Приоритет отклика нижней панели над общими эффектами кнопок: отдельные параметры чит-панели. */
+html.motion-enabled .bottom button:active:not(:disabled),html.motion-enabled .bottom button.motion-pressed:not(:disabled){opacity:var(--motion-nav-press-opacity,.78);transform:scale(var(--motion-nav-press-scale,.94));transition-duration:var(--motion-nav-press-duration,160ms);box-shadow:inset 0 1px 5px rgba(255,255,255,.24),inset 0 -2px 5px rgba(0,0,0,.1)}
+html[data-button-effect="none"] .bottom button:active:not(:disabled),html[data-button-effect="none"] .bottom button.motion-pressed:not(:disabled){opacity:var(--motion-nav-press-opacity,.78);transform:scale(var(--motion-nav-press-scale,.94))}
 function resetUiMotionSettings(){
  uiMotionSettings={...UI_MOTION_DEFAULTS};applyUiMotionSettings(uiMotionSettings);syncUiMotionControls();scheduleUiMotionSave();
 }
