@@ -2039,6 +2039,35 @@ body.season-summer #menuView .home-vip-panel>.primary{background-image:linear-gr
 /* Приоритет отклика нижней панели над общими эффектами кнопок: отдельные параметры чит-панели. */
 html.motion-enabled .bottom button:active:not(:disabled),html.motion-enabled .bottom button.motion-pressed:not(:disabled){opacity:var(--motion-nav-press-opacity,.78);transform:scale(var(--motion-nav-press-scale,.94));transition-duration:var(--motion-nav-press-duration,160ms);box-shadow:inset 0 1px 5px rgba(255,255,255,.24),inset 0 -2px 5px rgba(0,0,0,.1)}
 html[data-button-effect="none"] .bottom button:active:not(:disabled),html[data-button-effect="none"] .bottom button.motion-pressed:not(:disabled){opacity:var(--motion-nav-press-opacity,.78);transform:scale(var(--motion-nav-press-scale,.94))}
+
+/* Компактная плавающая шапка с появлением по направлению прокрутки. */
+body>header{
+ position:sticky;
+ top:5px;
+ margin:5px 8px 0;
+ border:1px solid var(--line);
+ border-bottom:1px solid var(--line);
+ border-radius:18px;
+ box-shadow:0 5px 18px rgba(0,0,0,.12);
+ transform:translate3d(0,0,0);
+ opacity:1;
+ transition:transform 260ms cubic-bezier(.22,1,.36,1),opacity 190ms ease,box-shadow 220ms ease;
+ will-change:transform;
+}
+body>header.header-scroll-hidden{
+ transform:translate3d(0,calc(-100% - 12px),0);
+ opacity:0;
+ pointer-events:none;
+}
+body.light-theme>header{
+ border:1px solid var(--line);
+ border-bottom:1px solid var(--line);
+ box-shadow:0 5px 18px rgba(102,68,25,.10);
+}
+@media(prefers-reduced-motion:reduce){
+ body>header{transition:none}
+}
+
 </style>
 </head>
 <body>
@@ -7298,5 +7327,36 @@ function toggleHomeVipPause(){
  button.setAttribute('aria-pressed',String(paused));
 }
 </script>
+
+<script>
+/* Показываем шапку при движении вверх, скрываем при движении вниз. */
+(function(){
+ const header=document.querySelector('body>header');
+ if(!header)return;
+ let lastY=Math.max(0,window.scrollY||0);
+ let ticking=false;
+ function updateHeader(){
+  const y=Math.max(0,window.scrollY||0);
+  const delta=y-lastY;
+  if(y<24){
+   header.classList.remove('header-scroll-hidden');
+  }else if(delta>2){
+   header.classList.add('header-scroll-hidden');
+  }else if(delta< -2){
+   header.classList.remove('header-scroll-hidden');
+  }
+  lastY=y;
+  ticking=false;
+ }
+ window.addEventListener('scroll',function(){
+  if(!ticking){ticking=true;window.requestAnimationFrame(updateHeader);}
+ },{passive:true});
+ window.addEventListener('pageshow',function(){
+  lastY=Math.max(0,window.scrollY||0);
+  header.classList.remove('header-scroll-hidden');
+ });
+})();
+</script>
+
 </body>
 </html>
