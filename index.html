@@ -1558,12 +1558,21 @@ html.motion-enabled .panel,html.motion-enabled .product,html.motion-enabled .men
 html.motion-enabled .motion-press-target{position:relative;-webkit-tap-highlight-color:transparent}
 html.motion-enabled .motion-press-light{
  position:absolute;inset:0;z-index:4;pointer-events:none;border-radius:inherit;
- opacity:0;transform:scale(.72);transform-origin:var(--press-xp,50%) var(--press-yp,50%);
- background:radial-gradient(ellipse 88px 54px at var(--press-x,50%) var(--press-y,50%),rgba(0,0,0,.19) 0%,rgba(0,0,0,.09) 38%,rgba(255,255,255,.17) 58%,transparent 80%);
+ opacity:0;transform:none;transform-origin:var(--press-xp,50%) var(--press-yp,50%);
+ background:radial-gradient(ellipse 92px 58px at var(--press-x,50%) var(--press-y,50%),rgba(0,0,0,.25) 0%,rgba(0,0,0,.16) 24%,rgba(0,0,0,.07) 43%,rgba(255,255,255,.23) 61%,rgba(255,255,255,.08) 72%,transparent 84%);
  box-shadow:inset 0 1px 5px rgba(0,0,0,.10);
- transition:opacity 190ms ease,transform 260ms cubic-bezier(.18,1.35,.32,1);
+ transition:opacity 150ms ease,background-position 150ms ease;
 }
-html.motion-enabled .motion-press-target.motion-pressed .motion-press-light{opacity:1;transform:scale(1);transition-duration:85ms;transition-timing-function:cubic-bezier(.2,.8,.2,1)}
+html.motion-enabled .motion-press-target.motion-pressed .motion-press-light{opacity:1;transition-duration:65ms;transition-timing-function:cubic-bezier(.2,.8,.2,1)}
+/* Directional press: the touch point is the hinge; the card never uniformly shrinks. */
+html.motion-enabled .motion-press-target.motion-pressed{
+ transform:perspective(900px) rotateX(var(--press-rotate-x,0deg)) rotateY(var(--press-rotate-y,0deg))!important;
+ transform-origin:var(--press-xp,50%) var(--press-yp,50%)!important;
+ opacity:1!important;
+ transition:transform 150ms cubic-bezier(.2,.8,.2,1),box-shadow 150ms ease!important;
+ box-shadow:inset 0 2px 9px rgba(0,0,0,.09),inset 0 -1px 5px rgba(255,255,255,.35)!important;
+}
+html.motion-enabled button.motion-press-target.motion-pressed{opacity:1!important}
 @media(prefers-reduced-motion:reduce){
  html.motion-enabled .motion-press-target.motion-pressed .motion-press-light{transition-duration:100ms}
 }
@@ -3197,24 +3206,32 @@ async function loadUiMotionSettings(){
    if(candidate?.matches('button:disabled'))candidate=null;
   }
   if(!candidate)return;
-  if(candidate.matches('button')){
+  const isWidget=candidate.matches('.product,.menu-card,.panel,.home-section,.home-announcement-widget,.home-rating-panel,.home-vip-benefit-card,.widget-card,[role="button"][data-widget]');
+  if(!isWidget&&candidate.matches('button')){
    if(uiMotionSettings.buttonEffect==='none'&&!candidate.closest('.bottom'))return;
-  }else{
-   if(!candidate.querySelector(':scope > .motion-press-light')){
-    const light=document.createElement('span');
-    light.className='motion-press-light';
-    light.setAttribute('aria-hidden','true');
-    candidate.appendChild(light);
-   }
-   candidate.classList.add('motion-press-target');
-   const rect=candidate.getBoundingClientRect();
-   const x=Math.max(0,Math.min(rect.width,event.clientX-rect.left));
-   const y=Math.max(0,Math.min(rect.height,event.clientY-rect.top));
-   candidate.style.setProperty('--press-x',x+'px');
-   candidate.style.setProperty('--press-y',y+'px');
-   candidate.style.setProperty('--press-xp',(rect.width?x/rect.width*100:50)+'%');
-   candidate.style.setProperty('--press-yp',(rect.height?y/rect.height*100:50)+'%');
+   clear();
+   pressedTarget=candidate;
+   candidate.classList.add('motion-pressed');
+   return;
   }
+  if(!candidate.querySelector(':scope > .motion-press-light')){
+   const light=document.createElement('span');
+   light.className='motion-press-light';
+   light.setAttribute('aria-hidden','true');
+   candidate.appendChild(light);
+  }
+  candidate.classList.add('motion-press-target');
+  const rect=candidate.getBoundingClientRect();
+  const x=Math.max(0,Math.min(rect.width,event.clientX-rect.left));
+  const y=Math.max(0,Math.min(rect.height,event.clientY-rect.top));
+  const xp=rect.width?x/rect.width:.5;
+  const yp=rect.height?y/rect.height:.5;
+  candidate.style.setProperty('--press-x',x+'px');
+  candidate.style.setProperty('--press-y',y+'px');
+  candidate.style.setProperty('--press-xp',(xp*100)+'%');
+  candidate.style.setProperty('--press-yp',(yp*100)+'%');
+  candidate.style.setProperty('--press-rotate-x',((yp-.5)*-5)+'deg');
+  candidate.style.setProperty('--press-rotate-y',((xp-.5)*5)+'deg');
   clear();
   pressedTarget=candidate;
   candidate.classList.add('motion-pressed');
@@ -3224,7 +3241,7 @@ async function loadUiMotionSettings(){
  document.addEventListener('pointercancel',clear,{capture:true,passive:true});
  document.addEventListener('pointerout',event=>{if(pressedTarget&&event.pointerType==='mouse'&&!pressedTarget.contains(event.relatedTarget))clear();},{capture:true,passive:true});
  document.addEventListener('visibilitychange',()=>{if(document.hidden)clear();});
-})();function resetUiMotionSettings(){
+ })();function resetUiMotionSettings(){
  uiMotionSettings={...UI_MOTION_DEFAULTS};applyUiMotionSettings(uiMotionSettings);syncUiMotionControls();scheduleUiMotionSave();
 }
 
