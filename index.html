@@ -1972,6 +1972,63 @@ body.season-summer #menuView .home-vip-panel>.primary{background-image:linear-gr
 #menuView .home-reviews-track .home-review-stars{margin:0 0 6px!important}
 @media(prefers-reduced-motion:reduce){#menuView .home-reviews-track{scroll-behavior:auto!important}}
 
+/* Фирменная тема Агентства подарков. */
+body.brand-season{--bg:#f4f7ff;--panel:#fff;--panel2:#edf2ff;--gold:#3974ee;--gold2:#7652d6;--text:#202b48;--muted:#71809f;--line:#d7e0f5;background:radial-gradient(ellipse at top,#e8efff 0,#f8f9ff 60%);color:var(--text)}
+body.brand-season header,body.brand-season .bottom{background:rgba(255,255,255,.78);border-color:#d6def3}
+body.brand-season .logo{background:linear-gradient(145deg,#8e7af2,#3974ee);color:#fff;box-shadow:0 7px 22px #526dd52b}
+body.brand-season .balancebar{background:linear-gradient(110deg,#e9efff,#f4efff);border-color:#cdd8f6}
+body.brand-season .balancebar b{color:#6046bb}
+body.brand-season .pill{background:#e8eaff;color:#5546a8}
+body.brand-season .hero,body.brand-season .menu-card:first-child{background:linear-gradient(125deg,#dfeaff,#eee8ff 78%);border-color:#cbd6f7;color:#26365e}
+body.brand-season .hero small,body.brand-season .hero p{color:#5d6e9a}
+body.brand-season .product,body.brand-season .panel,body.brand-season .menu-card,body.brand-season .admin-metric{background:linear-gradient(145deg,#fff,#f6f8ff);border-color:#dce3f6;color:#202b48}
+body.brand-season .art{background:radial-gradient(circle,#e7edff,#f8f9ff 72%)}
+body.brand-season .primary,body.brand-season .add{background:linear-gradient(105deg,#3974ee,#8057d9);color:#fff;box-shadow:0 5px 15px #526dd52b}
+body.brand-season .secondary{background:#edf1ff;color:#4b5fc0;border-color:#cbd5f5}
+body.brand-season nav button{background:#fff;border-color:#d7e0f5;color:#71809f}
+body.brand-season nav button.active{background:linear-gradient(105deg,#3974ee,#8057d9);border-color:transparent;color:#fff}
+body.brand-season .bottom button{color:#71809f}
+body.brand-season .bottom button.active{color:#6046bb}
+body.brand-season .casebox{background:linear-gradient(140deg,#e7edff,#f5efff);border-color:#cbd6f7}
+body.brand-season .admin-category-nav button{background:#fff;border-color:#d7e0f5;color:#202b48}
+body.brand-season .admin-category-nav button.active{background:#edf1ff;border-color:#3974ee}
+body.brand-season .owner-admin-pill{background:linear-gradient(120deg,#3974ee,#8057d9);border-color:#7d8fea;color:#fff}
+body.dark-theme.brand-season{--bg:#171b2c;--panel:#22283d;--panel2:#2b3350;--gold:#7fa6ff;--gold2:#b5a0ff;--text:#f2f5ff;--muted:#b4bfdc;--line:#414d70;background:radial-gradient(ellipse at top,#2b3455,#171b2c 65%);color:var(--text)}
+body.dark-theme.brand-season header,body.dark-theme.brand-season .bottom{background:rgba(28,34,56,.82);border-color:#414d70}
+body.dark-theme.brand-season .product,body.dark-theme.brand-season .panel,body.dark-theme.brand-season .menu-card,body.dark-theme.brand-season .admin-metric{background:#22283d;border-color:#414d70;color:#f2f5ff}
+body.dark-theme.brand-season .hero,body.dark-theme.brand-season .menu-card:first-child{background:linear-gradient(125deg,#303e69,#382e5b);border-color:#596aa0;color:#f2f5ff}
+body.dark-theme.brand-season .hero small,body.dark-theme.brand-season .hero p{color:#d1dcff}
+body.dark-theme.brand-season .secondary{background:#303956;color:#d9d4ff;border-color:#59658c}
+body.dark-theme.brand-season nav button{background:#252d48;border-color:#414d70;color:#b4bfdc}
+body.dark-theme.brand-season nav button.active{background:linear-gradient(105deg,#3974ee,#8057d9);color:#fff}
+body.dark-theme.brand-season .bottom button.active{color:#c6baff}
+
+/* Мягкий Apple Glass: все эффекты управляются существующим разделом «Плавность». */
+html.motion-enabled button:not(:disabled){border-radius:15px}
+html.motion-enabled .panel,html.motion-enabled .product,html.motion-enabled .menu-card,html.motion-enabled .admin-metric,html.motion-enabled .casebox{border-radius:20px}
+html.motion-enabled .bottom{
+ left:12px;right:12px;bottom:calc(7px + env(safe-area-inset-bottom));width:auto;
+ display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;
+ padding:7px 9px calc(7px + env(safe-area-inset-bottom));
+ border:1px solid color-mix(in srgb,var(--line) 72%,white);border-radius:999px;
+ background:color-mix(in srgb,var(--panel) calc(76% + var(--motion-glass-opacity)*24%),transparent);
+ box-shadow:0 9px 30px #17264a1a,inset 0 1px 0 #ffffffa8;
+ transform-origin:center bottom;
+ transition:transform var(--motion-nav-duration) var(--motion-easing),box-shadow var(--motion-nav-duration) var(--motion-easing),background var(--motion-nav-duration) var(--motion-easing)
+}
+html.motion-enabled .bottom::before{content:"";position:absolute;inset:1px 9px auto;height:1px;border-radius:999px;background:linear-gradient(90deg,transparent,#ffffffd9 24%,#ffffffa8 72%,transparent);pointer-events:none;opacity:calc(.35 + var(--motion-glass-opacity))}
+html.motion-enabled .bottom button{min-width:0;min-height:48px;padding:5px 2px;border-radius:999px;position:relative;overflow:hidden;transition:transform var(--motion-nav-duration) var(--motion-easing),background var(--motion-nav-duration) var(--motion-easing),color var(--motion-nav-duration) var(--motion-easing),box-shadow var(--motion-nav-duration) var(--motion-easing)}
+html.motion-enabled .bottom button.active{background:linear-gradient(145deg,#ffffff85,#ffffff20);box-shadow:inset 0 1px 0 #ffffffb8,0 2px 8px #263b6514}
+html.motion-enabled .bottom button:active:not(:disabled){transform:translateY(1px) scale(var(--motion-button-scale,.975),.93);box-shadow:inset 0 3px 7px #24365a24,inset 0 1px 2px #ffffffa8}
+html.motion-enabled .bottom:has(button:active){transform:scaleX(var(--motion-nav-stretch,1.02)) scaleY(.985)}
+html.motion-enabled .bottom button::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(115deg,transparent 15%,#ffffff00 35%,#ffffff70 48%,#ffffff00 62%,transparent 80%);opacity:0;transform:translateX(-55%);transition:opacity var(--motion-nav-duration) var(--motion-easing),transform var(--motion-nav-duration) var(--motion-easing)}
+html.motion-enabled .bottom button:active::after{opacity:1;transform:translateX(0)}
+html.motion-enabled.motion-glass-off .bottom{background:var(--panel);box-shadow:0 5px 18px #17264a18}
+html.motion-enabled .headchip,html.motion-enabled .theme-toggle,html.motion-enabled .secondary,html.motion-enabled .primary,html.motion-enabled .add,html.motion-enabled .menu-card,html.motion-enabled .panel,html.motion-enabled .product{box-shadow:inset 0 1px 0 #ffffff18}
+html.motion-enabled button:active:not(:disabled){box-shadow:inset 0 2px 6px #17264a22}
+html.motion-glass-off .bottom::before,html.motion-glass-off .bottom button::after{display:none}
+html.motion-system-reduced .bottom:has(button:active){transform:none}
+@media(max-width:420px){html.motion-enabled .bottom{left:8px;right:8px;padding-left:5px;padding-right:5px}}
 </style>
 </head>
 <body>
@@ -2321,7 +2378,7 @@ body.season-summer #menuView .home-vip-panel>.primary{background-image:linear-gr
   <button type="button" class="season-theme-card season-autumn" data-season="autumn" onclick="setSeasonTheme('autumn')"><span class="season-theme-art">🍂</span><b>Осень</b><small>Тёплая золотая палитра</small></button>
   <div class="season-theme-card season-winter" role="button" tabindex="0" aria-pressed="false" data-season="winter" onclick="setSeasonTheme('winter')" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();setSeasonTheme('winter')}"><span class="season-theme-art">❄️</span><b>Зима</b><small>Голубой и белый</small><span class="season-settings-gear" role="button" tabindex="0" aria-label="Настройки новогоднего оформления" title="Настройки зимнего оформления" onclick="event.stopPropagation();openWinterNewYearSettings()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();event.stopPropagation();openWinterNewYearSettings()}">⚙</span></div>
   <button type="button" class="season-theme-card season-spring" data-season="spring" onclick="setSeasonTheme('spring')"><span class="season-theme-art">🌷</span><b>Весна</b><small>Свежие пастельные тона</small></button>
-  <button type="button" class="season-theme-card season-summer" data-season="summer" onclick="setSeasonTheme('summer')"><span class="season-theme-art">☀️</span><b>Лето</b><small>Тёплая солнечная тема</small></button></div><p id="adminSeasonThemeStatus" class="notice">Выбранная тема сохраняется на сервере и применяется у всех покупателей.</p></div>
+  <button type="button" class="season-theme-card season-summer" data-season="summer" onclick="setSeasonTheme('summer')"><span class="season-theme-art">☀️</span><b>Лето</b><small>Тёплая солнечная тема</small></button><button type="button" class="season-theme-card season-brand" data-season="brand" onclick="setSeasonTheme('brand')"><span class="season-theme-art">💠</span><b>Фирменная</b><small>Белый · синий · фиолетовый</small></button></div><p id="adminSeasonThemeStatus" class="notice">Выбранная тема сохраняется на сервере и применяется у всех покупателей.</p></div>
   <div class="panel" id="adminSystemControlsPanel">
    <h3>🚦 Экстренное управление</h3>
    <p class="muted">Остановка запрещает новые покупки и оформление заказов. Каталог остаётся доступным, уже оплаченные заказы не затрагиваются.</p>
@@ -2947,7 +3004,8 @@ function applyUiMotionSettings(input){
  root.style.setProperty('--motion-button-scale',String(settings.buttonScale));
  root.style.setProperty('--motion-glass-opacity',String(settings.glassOpacity));
  root.style.setProperty('--motion-glass-blur',settings.glassBlur+'px');
- root.style.setProperty('--motion-card-offset',(8*intensity)+'px');
+  root.style.setProperty('--motion-nav-stretch',(1+0.035*intensity).toFixed(3));
+  root.style.setProperty('--motion-card-offset',(8*intensity)+'px');
  document.querySelectorAll('#products .product').forEach((card,index)=>{
   card.classList.toggle('motion-card-enter',settings.enabled!==false&&settings.cardEffect!=='none');
   card.dataset.cardEffect=settings.cardEffect;
@@ -3034,7 +3092,8 @@ function updateSeasonalCopy(){
   autumn:{name:'Осенняя',icon:'🍂',deal:'Осенняя акция',intro:'Авторские поделки, рисунки и подарки с душой. Осенняя скидка 10% на всё.'},
   winter:{name:'Зимняя',icon:'❄️',deal:'Зимняя акция',intro:'Авторские поделки, рисунки и подарки с душой. Зимняя скидка 10% на всё.'},
   spring:{name:'Весенняя',icon:'🌸',deal:'Весенняя акция',intro:'Авторские поделки, рисунки и подарки с душой. Весенняя скидка 10% на всё.'},
-  summer:{name:'Летняя',icon:'☀️',deal:'Летняя акция',intro:'Авторские поделки, рисунки и подарки с душой. Летняя скидка 10% на всё.'}
+  summer:{name:'Летняя',icon:'☀️',deal:'Летняя акция',intro:'Авторские поделки, рисунки и подарки с душой. Летняя скидка 10% на всё.'},
+  brand:{name:'Фирменная',icon:'💠',deal:'Фирменное оформление',intro:'Агентство подарков — авторские поделки, рисунки и подарки в фирменном стиле.'}
  }[season]||{name:'Осенняя',icon:'🍂',deal:'Осенняя акция',intro:'Авторские поделки, рисунки и подарки с душой. Осенняя скидка 10% на всё.'};
  const set=(id,value)=>{const node=document.getElementById(id);if(node)node.textContent=value;};
  set('seasonalPromoLine',copy.icon+' '+copy.name+' скидка 10% на всё — цены в каталоге не меняются');
@@ -3197,7 +3256,7 @@ function money(n) {
  return n == null ? 'Цена уточняется' : `${Number(n).toLocaleString('ru-RU')} ⭐`;
 }
 
-function updateThemeMeta(){const m=document.querySelector('meta[name="theme-color"]');if(!m)return;if(document.body.classList.contains('event-newyear')){m.content='#071b2b';return}const dark=document.body.classList.contains('dark-theme');const season=['winter','spring','summer'].find(x=>document.body.classList.contains('season-'+x))||'autumn';const colors={autumn:dark?'#211810':'#fff8ed',winter:dark?'#101f2b':'#edf7ff',spring:dark?'#172319':'#f4f8ee',summer:dark?'#2b2111':'#fff9e9'};m.content=colors[season]}
+function updateThemeMeta(){const m=document.querySelector('meta[name="theme-color"]');if(!m)return;if(document.body.classList.contains('event-newyear')){m.content='#071b2b';return}const dark=document.body.classList.contains('dark-theme');const season=['winter','spring','summer','brand'].find(x=>document.body.classList.contains('season-'+x))||'autumn';const colors={autumn:dark?'#211810':'#fff8ed',winter:dark?'#101f2b':'#edf7ff',spring:dark?'#172319':'#f4f8ee',summer:dark?'#2b2111':'#fff9e9',brand:dark?'#171b2c':'#f4f7ff'};m.content=colors[season]}
 /* Праздничные режимы удалены. Сезонные темы работают независимо. */
 function getSeasonEvent(){return ''}
 function applySeasonEvent(){
@@ -3209,10 +3268,10 @@ function applySeasonEvent(){
 function openSeasonEventSettings(){}
 function closeSeasonEventSettings(){document.getElementById('seasonEventSettings')?.remove()}
 function applySeasonTheme(season){
- if(!['autumn','winter','spring','summer'].includes(season))season='autumn';
+ if(!['autumn','winter','spring','summer','brand'].includes(season))season='autumn';
  document.body.classList.remove('event-newyear','event-easter','event-halloween');
  document.getElementById('seasonDecorations')?.remove();
- document.body.classList.remove('winter-season','spring-season','summer-season','season-autumn','season-winter','season-spring','season-summer');
+ document.body.classList.remove('winter-season','spring-season','summer-season','brand-season','season-autumn','season-winter','season-spring','season-summer','season-brand');
  document.body.classList.add('season-'+season);
  if(season!=='autumn')document.body.classList.add(season+'-season');
  document.querySelectorAll('.season-theme-card').forEach(card=>{
@@ -3220,7 +3279,7 @@ function applySeasonTheme(season){
   card.classList.toggle('active',active);
   card.setAttribute('aria-pressed',String(active));
  });
- const labels={autumn:'Осень',winter:'Зима',spring:'Весна',summer:'Лето'};
+ const labels={autumn:'Осень',winter:'Зима',spring:'Весна',summer:'Лето',brand:'Фирменная'};
  updateSeasonalCopy();
  const status=document.getElementById('adminSeasonThemeStatus');
  if(status)status.textContent='Активная тема: '+labels[season]+'.';
