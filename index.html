@@ -1489,6 +1489,37 @@ html[data-button-effect="opacity"] button:active:not(:disabled){transform:none}
 html[data-button-effect="scale"] button:active:not(:disabled){opacity:1}
 html.motion-enabled .bottom button{transition-duration:var(--motion-nav-duration)}
 html.motion-enabled header,html.motion-enabled .bottom{backdrop-filter:blur(var(--motion-glass-blur)) saturate(1.12);-webkit-backdrop-filter:blur(var(--motion-glass-blur)) saturate(1.12)}
+/* Premium glass navigation + tactile controls, driven by the existing Плавность panel. */
+html.motion-enabled button:not(:disabled){border-radius:14px}
+html.motion-enabled .panel,html.motion-enabled .product,html.motion-enabled .menu-card{border-radius:20px}
+html.motion-enabled .bottom{
+ left:50%;right:auto;bottom:calc(8px + env(safe-area-inset-bottom));width:min(94vw,560px);
+ display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;
+ padding:7px;border:1px solid rgba(255,255,255,.28);border-radius:999px;
+ background:linear-gradient(145deg,rgba(255,255,255,calc(var(--motion-glass-opacity) + .12)),rgba(255,255,255,.055));
+ box-shadow:0 12px 38px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.48),inset 0 -1px 0 rgba(255,255,255,.08);
+ transform:translateX(-50%);isolation:isolate;overflow:hidden;
+ transition:background var(--motion-nav-duration) var(--motion-easing),box-shadow var(--motion-nav-duration) var(--motion-easing),border-color var(--motion-nav-duration) var(--motion-easing)
+}
+html.motion-enabled .bottom::before{content:"";position:absolute;inset:1px 12% auto;height:1px;border-radius:999px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.95),transparent);opacity:.9;pointer-events:none}
+html.motion-enabled .bottom::after{content:"";position:absolute;top:-55%;left:-35%;width:30%;height:210%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.18),transparent);transform:translateX(-180%) rotate(18deg);pointer-events:none;opacity:0}
+html.motion-enabled .bottom:active::after{opacity:1;animation:nav-glass-sheen var(--motion-nav-duration) var(--motion-easing) both}
+@keyframes nav-glass-sheen{to{transform:translateX(560%) rotate(18deg);opacity:0}}
+html.motion-enabled .bottom button{min-width:0;min-height:54px;padding:7px 2px;border-radius:999px;color:var(--muted);position:relative;z-index:1;transform:translateZ(0);transition:color var(--motion-nav-duration) var(--motion-easing),background var(--motion-nav-duration) var(--motion-easing),transform var(--motion-nav-duration) var(--motion-easing),box-shadow var(--motion-nav-duration) var(--motion-easing);will-change:transform}
+html.motion-enabled .bottom button::before{content:"";position:absolute;inset:2px;border-radius:999px;background:linear-gradient(145deg,rgba(255,255,255,.25),rgba(255,255,255,.055));border:1px solid rgba(255,255,255,.16);opacity:0;transform:scale(.72,.86);transition:opacity var(--motion-nav-duration) var(--motion-easing),transform var(--motion-nav-duration) var(--motion-easing);z-index:-1}
+html.motion-enabled .bottom button.active{color:var(--gold2);text-shadow:0 1px 12px rgba(255,255,255,.16)}
+html.motion-enabled .bottom button.active::before{opacity:1;transform:scale(1);box-shadow:inset 0 1px 1px rgba(255,255,255,.38),0 3px 12px rgba(0,0,0,.1)}
+html.motion-enabled .bottom button:active:not(:disabled){transform:translateY(1px) scaleX(var(--motion-nav-stretch,1.025)) scaleY(.91);box-shadow:inset 0 3px 8px rgba(0,0,0,.16),inset 0 1px 1px rgba(255,255,255,.3)}
+html.motion-enabled .bottom button strong{transition:transform var(--motion-nav-duration) var(--motion-easing),filter var(--motion-nav-duration) var(--motion-easing)}
+html.motion-enabled .bottom button:active strong{transform:scale(.9) translateY(1px);filter:brightness(1.16)}
+html.motion-glass-off .bottom{background:var(--panel)!important;border-color:var(--line)!important;box-shadow:0 5px 18px rgba(0,0,0,.16)}
+html.motion-glass-off .bottom::before,html.motion-glass-off .bottom::after,html.motion-glass-off .bottom button::before{display:none}
+html.motion-system-reduced .bottom,html.motion-system-reduced .bottom button,html[data-button-effect="none"] .bottom button{transition:none!important;animation:none!important}
+body.brand-season .bottom{background:linear-gradient(145deg,rgba(255,255,255,.88),rgba(236,241,255,.72));border-color:rgba(119,139,220,.3);box-shadow:0 12px 38px rgba(57,86,180,.14),inset 0 1px 0 rgba(255,255,255,.9)}
+body.brand-season .bottom button.active{color:#5546b5}
+body.brand-season .bottom button.active::before{background:linear-gradient(135deg,rgba(57,116,238,.16),rgba(142,122,242,.2));border-color:rgba(111,111,218,.22)}
+@media(max-width:390px){html.motion-enabled .bottom{width:96vw;padding:5px;gap:1px}html.motion-enabled .bottom button{font-size:10px;min-height:50px}}
+
 html.motion-glass-off header,html.motion-glass-off .bottom{backdrop-filter:none;-webkit-backdrop-filter:none}
 html.motion-enabled .panel,html.motion-enabled .product,html.motion-enabled .menu-card{transition:opacity var(--motion-button-duration) var(--motion-easing),transform var(--motion-button-duration) var(--motion-easing),border-color var(--motion-button-duration) var(--motion-easing)}
 html.motion-enabled .motion-page-enter{will-change:opacity,transform}
