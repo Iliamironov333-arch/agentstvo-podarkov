@@ -2004,6 +2004,10 @@ body.dark-theme.brand-season nav button{background:#252d48;border-color:#414d70;
 body.dark-theme.brand-season nav button.active{background:linear-gradient(105deg,#3974ee,#8057d9);color:#fff}
 body.dark-theme.brand-season .bottom button.active{color:#c6baff}
 
+/* Базовая геометрия остаётся округлой даже при отключённой анимации. */
+button:not(.owner-admin-pill){border-radius:15px}
+.panel,.product,.menu-card,.admin-metric,.casebox{border-radius:20px}
+.bottom{left:12px;right:12px;bottom:calc(7px + env(safe-area-inset-bottom));width:auto;border-radius:999px;border:1px solid var(--line)}
 /* Мягкий Apple Glass: все эффекты управляются существующим разделом «Плавность». */
 html.motion-enabled button:not(:disabled){border-radius:15px}
 html.motion-enabled .panel,html.motion-enabled .product,html.motion-enabled .menu-card,html.motion-enabled .admin-metric,html.motion-enabled .casebox{border-radius:20px}
