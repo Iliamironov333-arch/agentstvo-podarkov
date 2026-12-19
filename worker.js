@@ -8,6 +8,7 @@ const UI_MOTION_DEFAULTS = {
   buttonEffect:"ios", buttonOpacity:0.76, buttonScale:0.975, buttonDuration:180,
   cardStagger:true, cardEffect:"fade-up", cardDuration:240, cardInterval:30,
   modalEffect:"slide-up", modalDuration:280, navDuration:220,
+  navStretchEnabled:true, navActiveGrow:1.35, navPressScale:0.94, navPressOpacity:0.78, navPressDuration:160,
   glassEnabled:true, glassOpacity:0.18, glassBlur:12,
   toastDuration:220, respectReducedMotion:true
 };
@@ -33,6 +34,11 @@ function normalizeUiMotion(input) {
     modalEffect:choice(v.modalEffect,["none","fade","slide-up","scale"],UI_MOTION_DEFAULTS.modalEffect),
     modalDuration:number(v.modalDuration,100,900,UI_MOTION_DEFAULTS.modalDuration),
     navDuration:number(v.navDuration,80,600,UI_MOTION_DEFAULTS.navDuration),
+    navStretchEnabled:v.navStretchEnabled!==false,
+    navActiveGrow:number(v.navActiveGrow,1,1.8,UI_MOTION_DEFAULTS.navActiveGrow),
+    navPressScale:number(v.navPressScale,0.88,1,UI_MOTION_DEFAULTS.navPressScale),
+    navPressOpacity:number(v.navPressOpacity,0.4,1,UI_MOTION_DEFAULTS.navPressOpacity),
+    navPressDuration:number(v.navPressDuration,80,400,UI_MOTION_DEFAULTS.navPressDuration),
     glassEnabled:v.glassEnabled!==false,
     glassOpacity:number(v.glassOpacity,0,0.6,UI_MOTION_DEFAULTS.glassOpacity),
     glassBlur:number(v.glassBlur,0,28,UI_MOTION_DEFAULTS.glassBlur),
