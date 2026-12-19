@@ -2089,7 +2089,7 @@ html body>header.header-scroll-visible{
  transform:translate3d(0,0,0);
  opacity:1;
  pointer-events:auto;
- animation:headerDropSpring 480ms cubic-bezier(.18,1.35,.32,1) both;
+ animation:headerDropSpring 360ms cubic-bezier(.22,1,.36,1) both;
 }
 html body>header.header-scroll-hidden{
  transform:translate3d(0,calc(-100% - 16px),0);
@@ -2098,10 +2098,9 @@ html body>header.header-scroll-hidden{
  transition:transform 145ms ease-in,opacity 110ms linear;
 }
 @keyframes headerDropSpring{
- 0%{transform:translate3d(0,-118%,0) scale(.985);opacity:.45}
- 62%{transform:translate3d(0,7px,0) scale(1.006);opacity:1}
- 82%{transform:translate3d(0,-2px,0) scale(.998)}
- 100%{transform:translate3d(0,0,0) scale(1);opacity:1}
+ 0%{transform:translate3d(0,calc(-100% - 6px),0);opacity:.55}
+ 72%{transform:translate3d(0,0,0);opacity:1}
+ 100%{transform:translate3d(0,0,0);opacity:1}
 }
 html body.light-theme>header{
  border:1px solid var(--line);
