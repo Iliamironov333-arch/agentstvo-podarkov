@@ -514,6 +514,28 @@ body.dark-theme.season-summer .season-particles span:before{content:"🍃"}
 .ai-switch input:checked+span{background:#b87920}
 .ai-switch input:checked+span:after{transform:translateX(20px)}
 .ai-switch input:focus+span{outline:2px solid var(--gold);outline-offset:2px}
+.ai-friendly-toggle{display:flex!important;align-items:center;justify-content:space-between;gap:14px;padding:11px 13px;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--panel) 82%,transparent);min-width:0}
+.ai-friendly-toggle>span:first-child{display:grid;gap:3px;min-width:0}
+.ai-friendly-toggle strong{font-size:13px;color:var(--text);font-weight:650}
+.ai-friendly-toggle small,.ai-friendly-phrases-head small{font-size:11px;line-height:1.35;color:var(--muted)}
+.ai-friendly-toggle .ai-switch{margin-left:auto}
+.ai-friendly-toggle .ai-switch i{display:block;width:46px;height:26px;border-radius:99px;background:#8b8174;position:relative;transition:background .2s}
+.ai-friendly-toggle .ai-switch i:after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 4px #0004;transition:transform .2s}
+.ai-friendly-toggle .ai-switch input:checked+i{background:#b87920}
+.ai-friendly-toggle .ai-switch input:checked+i:after{transform:translateX(20px)}
+.ai-friendly-toggle .ai-switch input:focus+i{outline:2px solid var(--gold);outline-offset:2px}
+.ai-friendly-phrases{display:grid;gap:10px;padding:13px;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--panel) 88%,transparent)}
+.ai-friendly-phrases-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.ai-friendly-phrases-head>div{display:grid;gap:3px}
+.ai-friendly-phrase-entry{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+.ai-friendly-phrase-entry input{min-width:0;width:100%;box-sizing:border-box;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:11px;color:var(--text);font:inherit;font-size:13px}
+.ai-friendly-phrase-entry button{white-space:nowrap}
+.ai-friendly-phrase-list{display:grid;gap:7px}
+.ai-friendly-phrase-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 10px;border:1px solid var(--line);border-radius:11px;background:var(--bg,var(--panel))}
+.ai-friendly-phrase-item span{min-width:0;overflow-wrap:anywhere;font-size:13px;color:var(--text)}
+.ai-friendly-phrase-item button{flex:none;padding:6px 9px;min-width:34px}
+@media(max-width:480px){.ai-friendly-phrase-entry{grid-template-columns:1fr}.ai-friendly-phrase-entry button{width:100%}}
+
 .ai-feature-head button{white-space:nowrap;padding:9px 10px;font-size:12px}
 .ai-feature-settings{border-top:1px solid var(--line);margin-top:12px;padding-top:12px;display:grid;gap:10px}
 .ai-feature-settings label,.ai-feature-card>label{display:grid;gap:6px;font-size:12px;color:var(--muted)}
@@ -2905,14 +2927,18 @@ function initAdminCategories(){
      <h4>💬 Условия дружеских ответов</h4>
      <p class="muted">ИИ отвечает на выбранные доброжелательные реплики, не вмешиваясь в обычные сообщения. Условия применяются только при включённом режиме «Просто собеседник» и ответах участникам.</p>
      <div class="ai-control-grid">
-      <label class="admin-detail-line"><input type="checkbox" id="aiFriendlyCompliments"> Комплименты</label>
-      <label class="admin-detail-line"><input type="checkbox" id="aiFriendlyGratitude"> Благодарности</label>
-      <label class="admin-detail-line"><input type="checkbox" id="aiFriendlyJokes"> Шутки и смех</label>
-      <label class="admin-detail-line"><input type="checkbox" id="aiFriendlyShortReplies"> Короткие реплики</label>
-      <label class="admin-detail-line"><input type="checkbox" id="aiFriendlyEmoji"> Сообщения из эмодзи</label>
-      <label class="admin-detail-line"><input type="checkbox" id="aiFriendlyPhotoFeedback"> Отзывы и реакции на фотографии</label>
+      <label class="ai-friendly-toggle"><span><strong>Комплименты</strong><small>Добрые слова и похвала</small></span><span class="ai-switch"><input type="checkbox" id="aiFriendlyCompliments"><i></i></span></label>
+      <label class="ai-friendly-toggle"><span><strong>Благодарности</strong><small>Спасибо и слова признательности</small></span><span class="ai-switch"><input type="checkbox" id="aiFriendlyGratitude"><i></i></span></label>
+      <label class="ai-friendly-toggle"><span><strong>Шутки и смех</strong><small>Лёгкие шутки и смех</small></span><span class="ai-switch"><input type="checkbox" id="aiFriendlyJokes"><i></i></span></label>
+      <label class="ai-friendly-toggle"><span><strong>Короткие реплики</strong><small>Короткие дружеские сообщения</small></span><span class="ai-switch"><input type="checkbox" id="aiFriendlyShortReplies"><i></i></span></label>
+      <label class="ai-friendly-toggle"><span><strong>Сообщения из эмодзи</strong><small>Реакции, состоящие из эмодзи</small></span><span class="ai-switch"><input type="checkbox" id="aiFriendlyEmoji"><i></i></span></label>
+      <label class="ai-friendly-toggle"><span><strong>Отзывы на фотографии</strong><small>Доброжелательные реакции на фото</small></span><span class="ai-switch"><input type="checkbox" id="aiFriendlyPhotoFeedback"><i></i></span></label>
      </div>
-     <label>Собственные слова и фразы владельца<textarea id="aiFriendlyPhrases" rows="4" placeholder="По одной фразе на строку"></textarea></label>
+     <div class="ai-friendly-phrases">
+      <div class="ai-friendly-phrases-head"><div><strong>Собственные слова и фразы</strong><small>Добавляйте фразы по одной. Они появятся в списке ниже.</small></div><span id="aiFriendlyPhraseCount" class="muted">0 / 100</span></div>
+      <div class="ai-friendly-phrase-entry"><input id="aiFriendlyPhraseInput" type="text" maxlength="160" placeholder="Введите свою фразу…"><button class="secondary" type="button" onclick="addAiFriendlyPhrase()">＋ Добавить фразу</button></div>
+      <div id="aiFriendlyPhraseList" class="ai-friendly-phrase-list"><p class="muted">Пока нет собственных фраз.</p></div>
+     </div>
      <label>Интервал между дружескими ответами, секунд<input id="aiFriendlyInterval" type="number" min="10" max="600" step="5" value="30"></label>
      <div class="admin-detail-line">
       <strong>Безопасный предпросмотр</strong>
@@ -6862,7 +6888,7 @@ async function loadAiBotAdmin(){
   const friendlyCategories=v.friendly_reply_categories||{};
    const friendlyFields={aiFriendlyCompliments:'compliments',aiFriendlyGratitude:'gratitude',aiFriendlyJokes:'jokes',aiFriendlyShortReplies:'short_replies',aiFriendlyEmoji:'emoji',aiFriendlyPhotoFeedback:'photo_feedback'};
    Object.entries(friendlyFields).forEach(([id,key])=>{const n=document.getElementById(id);if(n)n.checked=friendlyCategories[key]!==false;});
-   const friendlyPhrases=document.getElementById('aiFriendlyPhrases');if(friendlyPhrases)friendlyPhrases.value=Array.isArray(v.friendly_reply_custom_phrases)?v.friendly_reply_custom_phrases.join('\n'):'';
+   renderAiFriendlyPhrases(Array.isArray(v.friendly_reply_custom_phrases)?v.friendly_reply_custom_phrases:[]);
    const friendlyInterval=document.getElementById('aiFriendlyInterval');if(friendlyInterval)friendlyInterval.value=Number(v.friendly_reply_interval_seconds||30);
    const warningCard=document.getElementById('aiManualWarningCard'),invoiceCard=document.getElementById('aiGroupInvoiceCard');
   if(warningCard)warningCard.hidden=!adminSession?.root_owner;
@@ -6879,6 +6905,33 @@ async function aiAdminAction(action,id){try{await apiFetch('/api/admin/ai-action
 async function resumeAiModeration(){try{await apiFetch('/api/admin/ai-bot/settings',{method:'POST',body:JSON.stringify({settings:{resume_moderation:true}})});toast('Модерация возобновлена.');await loadAiBotAdmin();}catch(e){toast(e.message||'Не удалось возобновить модерацию.');}}
 async function disableAiBotTemporarily(){const minutes=Number(document.getElementById('aiDisableDuration')?.value||60);try{await apiFetch('/api/admin/ai-bot/settings',{method:'POST',body:JSON.stringify({settings:{moderation_disabled_minutes:minutes}})});toast('Модерация временно отключена.');await loadAiBotAdmin();}catch(e){toast(e.message||'Не удалось отключить модерацию.');}}
 function toggleAiSettings(id){const node=document.getElementById(id);if(node)node.classList.toggle('hidden');}
+
+function readAiFriendlyPhrases(){
+ const root=document.getElementById('aiFriendlyPhraseList');
+ return root?Array.from(root.querySelectorAll('[data-friendly-phrase]')).map(node=>node.dataset.friendlyPhrase||'').map(x=>x.trim()).filter(Boolean):[];
+}
+function renderAiFriendlyPhrases(phrases){
+ const root=document.getElementById('aiFriendlyPhraseList');if(!root)return;
+ root.replaceChildren();
+ const clean=Array.from(new Set((Array.isArray(phrases)?phrases:[]).map(x=>String(x).trim()).filter(Boolean))).slice(0,100);
+ if(!clean.length){const empty=aiAdminNode('p','Пока нет собственных фраз.','muted');root.append(empty);}
+ clean.forEach((phrase,index)=>{
+  const row=aiAdminNode('div',undefined,'ai-friendly-phrase-item');
+  const label=aiAdminNode('span',phrase);label.title=phrase;
+  const remove=aiAdminNode('button','×','secondary');remove.type='button';remove.setAttribute('aria-label','Удалить фразу '+phrase);
+  remove.addEventListener('click',()=>{renderAiFriendlyPhrases(readAiFriendlyPhrases().filter((_,i)=>i!==index));});
+  row.dataset.friendlyPhrase=phrase;row.append(label,remove);root.append(row);
+ });
+ const count=document.getElementById('aiFriendlyPhraseCount');if(count)count.textContent=clean.length+' / 100';
+}
+function addAiFriendlyPhrase(){
+ const input=document.getElementById('aiFriendlyPhraseInput');if(!input)return;
+ const phrase=input.value.trim();if(!phrase)return toast('Введите фразу перед добавлением.');
+ const current=readAiFriendlyPhrases();
+ if(current.length>=100)return toast('Можно добавить не более 100 фраз.');
+ if(current.some(x=>x.toLocaleLowerCase()===phrase.toLocaleLowerCase()))return toast('Такая фраза уже есть в списке.');
+ renderAiFriendlyPhrases([...current,phrase]);input.value='';input.focus();
+}
 async function previewAiFriendlyTrigger(){
  const text=document.getElementById('aiFriendlyPreviewText')?.value||'';
  const has_photo=!!document.getElementById('aiFriendlyPreviewPhoto')?.checked;
@@ -6910,7 +6963,7 @@ async function saveAiBotSettings(){
   emoji:!!document.getElementById('aiFriendlyEmoji')?.checked,
   photo_feedback:!!document.getElementById('aiFriendlyPhotoFeedback')?.checked
  };
- settings.friendly_reply_custom_phrases=(document.getElementById('aiFriendlyPhrases')?.value||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean).slice(0,100);
+ settings.friendly_reply_custom_phrases=readAiFriendlyPhrases().slice(0,100);
  settings.friendly_reply_interval_seconds=Number(document.getElementById('aiFriendlyInterval')?.value||30);
  const punishmentFields={aiPunishProfanity:'punishment_profanity',aiPunishSpam:'punishment_spam',aiPunishAdvertising:'punishment_advertising',aiPunishLinks:'punishment_suspicious_links',aiPunishRepeated:'punishment_repeated_messages',aiPunishMedia:'punishment_media',aiPunishDefault:'punishment_default',aiWarningEscalation:'warning_escalation_action'};
  Object.entries(punishmentFields).forEach(([id,key])=>{const n=document.getElementById(id);if(n)settings[key]=n.value;});
