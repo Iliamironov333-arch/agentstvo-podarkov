@@ -2876,7 +2876,31 @@ function initAdminCategories(){
   <div class="ai-feature-card"><div class="ai-feature-head"><div class="ai-feature-info"><strong>🔗 Подозрительные ссылки</strong><small>Казино, фишинг и мошеннические ссылки</small></div><label class="ai-switch"><input type="checkbox" id="aiLinks"><span></span></label><button class="secondary" type="button" onclick="toggleAiSettings('aiLinksSettings')">Настроить</button></div><div id="aiLinksSettings" class="ai-feature-settings hidden"><label>Дополнительные правила<textarea id="aiLinksRules" rows="3"></textarea></label><label>Действие при нарушении<select id="aiPunishLinks"><option value="warning">Предупреждение</option><option value="mute">Мут</option><option value="restriction">Ограничить все сообщения</option></select></label><p class="muted">Обычные безопасные ссылки остаются разрешёнными.</p></div></div>
   <div class="ai-feature-card"><div class="ai-feature-head"><div class="ai-feature-info"><strong>🔁 Повторяющиеся сообщения</strong><small>Защита от одинаковых сообщений</small></div><label class="ai-switch"><input type="checkbox" id="aiRepeated"><span></span></label><button class="secondary" type="button" onclick="toggleAiSettings('aiRepeatedSettings')">Настроить</button></div><div id="aiRepeatedSettings" class="ai-feature-settings hidden"><label>Дополнительные правила<textarea id="aiRepeatedRules" rows="3"></textarea></label><label>Действие при нарушении<select id="aiPunishRepeated"><option value="warning">Предупреждение</option><option value="mute">Мут</option><option value="restriction">Ограничить все сообщения</option></select></label></div></div>
   <div class="ai-feature-card"><div class="ai-feature-head"><div class="ai-feature-info"><strong>🖼️ Медиа и файлы</strong><small>Проверка доступных изображений и вложений</small></div><label class="ai-switch"><input type="checkbox" id="aiMedia"><span></span></label><button class="secondary" type="button" onclick="toggleAiSettings('aiMediaSettings')">Настроить</button></div><div id="aiMediaSettings" class="ai-feature-settings hidden"><label>Дополнительные правила<textarea id="aiMediaRules" rows="3"></textarea></label><label>Действие при нарушении<select id="aiPunishMedia"><option value="warning">Предупреждение</option><option value="mute">Мут</option><option value="restriction">Ограничить все сообщения</option></select></label><p class="muted">Некоторые видео и документы нельзя полностью проверить автоматически. В таких случаях бот уведомляет владельца, не наказывая автоматически.</p></div></div>
-  <div class="ai-feature-card"><div class="ai-feature-head"><div class="ai-feature-info"><strong>💬 Ответы ИИ участникам группы</strong><small>Включает и отключает ответы помощника обычным участникам в Telegram-группе</small></div><label class="ai-switch"><input type="checkbox" id="aiGroupMembersAnswers"><span></span></label><button class="secondary" type="button" onclick="toggleAiSettings('aiAnswersSettings')">Настроить</button></div><div id="aiAnswersSettings" class="ai-feature-settings hidden"><label>Инструкция ИИ-помощнику группы<textarea id="aiInstructions" rows="6"></textarea></label></div></div>
+  <div class="ai-feature-card"><div class="ai-feature-head"><div class="ai-feature-info"><strong>💬 Ответы ИИ участникам группы</strong><small>Включает и отключает ответы помощника обычным участникам в Telegram-группе</small></div><label class="ai-switch"><input type="checkbox" id="aiGroupMembersAnswers"><span></span></label><button class="secondary" type="button" onclick="toggleAiSettings('aiAnswersSettings')">Настроить</button></div><div id="aiAnswersSettings" class="ai-feature-settings hidden">
+    <label>Инструкция ИИ-помощнику группы<textarea id="aiInstructions" rows="6"></textarea></label>
+    <div class="ai-feature-card ai-instructions-card" style="margin-top:12px">
+     <h4>💬 Условия дружеских ответов</h4>
+     <p class="muted">ИИ отвечает на выбранные доброжелательные реплики, не вмешиваясь в обычные сообщения. Условия применяются только при включённом режиме «Просто собеседник» и ответах участникам.</p>
+     <div class="ai-control-grid">
+      <label class="admin-detail-line"><input type="checkbox" id="aiFriendlyCompliments"> Комплименты</label>
+      <label class="admin-detail-line"><input type="checkbox" id="aiFriendlyGratitude"> Благодарности</label>
+      <label class="admin-detail-line"><input type="checkbox" id="aiFriendlyJokes"> Шутки и смех</label>
+      <label class="admin-detail-line"><input type="checkbox" id="aiFriendlyShortReplies"> Короткие реплики</label>
+      <label class="admin-detail-line"><input type="checkbox" id="aiFriendlyEmoji"> Сообщения из эмодзи</label>
+      <label class="admin-detail-line"><input type="checkbox" id="aiFriendlyPhotoFeedback"> Отзывы и реакции на фотографии</label>
+     </div>
+     <label>Собственные слова и фразы владельца<textarea id="aiFriendlyPhrases" rows="4" placeholder="По одной фразе на строку"></textarea></label>
+     <label>Интервал между дружескими ответами, секунд<input id="aiFriendlyInterval" type="number" min="10" max="600" step="5" value="30"></label>
+     <div class="admin-detail-line">
+      <strong>Безопасный предпросмотр</strong>
+      <p class="muted">Проверяет только совпадение условий. Ничего не отправляет в Telegram и не вызывает ИИ.</p>
+      <input id="aiFriendlyPreviewText" type="text" maxlength="500" placeholder="Например: Мяу или Бриллиантово!">
+      <label><input id="aiFriendlyPreviewPhoto" type="checkbox"> Считать, что к сообщению прикреплена фотография</label>
+      <button class="secondary" type="button" onclick="previewAiFriendlyTrigger()">Проверить совпадение</button>
+      <div id="aiFriendlyPreviewResult" class="notice" aria-live="polite">Введите пример для проверки.</div>
+     </div>
+    </div>
+   </div>
   <div class="ai-feature-card"><div class="ai-feature-head"><div class="ai-feature-info"><strong>👑 Ответы ИИ владельцу в группе</strong><small>Отдельный переключатель: не зависит от ответов участникам</small></div><label class="ai-switch"><input type="checkbox" id="aiGroupOwnerAnswers"><span></span></label></div></div>
   <div class="ai-feature-card"><div class="ai-feature-head"><div class="ai-feature-info"><strong>🎁 Индивидуальные заказы</strong><small>Сбор пожеланий и передача заказа владельцу</small></div><label class="ai-switch"><input type="checkbox" id="aiOrdersEnabled"><span></span></label><button class="secondary" type="button" onclick="toggleAiSettings('aiOrdersSettings')">Настроить</button></div><div id="aiOrdersSettings" class="ai-feature-settings hidden"><label>Дополнительные правила заказов<textarea id="aiOrdersRules" rows="3"></textarea></label><p class="muted">Цена и подтверждение заказа остаются под контролем владельца.</p></div></div>
   <div class="ai-feature-card ai-instructions-card"><h4>🎙️ Общий тон общения ИИ</h4><p class="muted">Этот тон применяется только к ответам ИИ в Telegram-группе. Agent и Agent Pro в Mini App от него не зависят.</p><label>Глобальный тон<select id="aiGlobalTone"><option value="friendly">Дружелюбный</option><option value="respectful">Уважительный и обычный</option><option value="promotional">Мягко-рекламный</option><option value="creative">Творческий и вдохновляющий</option></select></label></div>
@@ -6801,6 +6825,16 @@ async function loadAiBotAdmin(){
   Object.entries(fields).forEach(([id,key])=>{const n=document.getElementById(id);if(n)n.checked=id==='aiEnabled'?(v.configured_enabled!==false):!!v[key];});
   const textFields={aiGreetingText:'greeting_text',aiRulesText:'rules_text',aiModeratorInstructions:'moderation_instructions',aiInstructions:'ai_instructions',aiProfanityRules:'profanity_rules',aiSpamRules:'spam_rules',aiAdvertisingRules:'advertising_rules',aiLinksRules:'links_rules',aiRepeatedRules:'repeated_rules',aiMediaRules:'media_rules',aiComplaintsRules:'complaints_rules',aiNightRules:'night_rules',aiOrdersRules:'ai_orders_rules'};
   Object.entries(textFields).forEach(([id,key])=>{const n=document.getElementById(id);if(n)n.value=v[key]||'';});
+  settings.friendly_reply_categories={
+   compliments:!!document.getElementById('aiFriendlyCompliments')?.checked,
+   gratitude:!!document.getElementById('aiFriendlyGratitude')?.checked,
+   jokes:!!document.getElementById('aiFriendlyJokes')?.checked,
+   short_replies:!!document.getElementById('aiFriendlyShortReplies')?.checked,
+   emoji:!!document.getElementById('aiFriendlyEmoji')?.checked,
+   photo_feedback:!!document.getElementById('aiFriendlyPhotoFeedback')?.checked
+  };
+  settings.friendly_reply_custom_phrases=(document.getElementById('aiFriendlyPhrases')?.value||'').split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean).slice(0,100);
+  settings.friendly_reply_interval_seconds=Number(document.getElementById('aiFriendlyInterval')?.value||30);
   const punishmentFields={aiPunishProfanity:'punishment_profanity',aiPunishSpam:'punishment_spam',aiPunishAdvertising:'punishment_advertising',aiPunishLinks:'punishment_suspicious_links',aiPunishRepeated:'punishment_repeated_messages',aiPunishMedia:'punishment_media',aiPunishDefault:'punishment_default',aiWarningEscalation:'warning_escalation_action'};
   Object.entries(punishmentFields).forEach(([id,key])=>{const n=document.getElementById(id);if(n)n.value=v[key]||'warning';});
   const numberFields={aiWarningsBeforeRestriction:'warnings_before_restriction',aiWarningActiveDays:'warning_active_days',aiWarningHistoryDays:'warning_history_days',aiMuteDuration:'mute_duration_minutes',aiRestrictionDuration:'restriction_duration_hours'};
@@ -6811,7 +6845,12 @@ async function loadAiBotAdmin(){
   const interval=document.getElementById('aiAnswerInterval');if(interval)interval.value=Number(v.answer_interval_seconds||5);
   const globalTone=document.getElementById('aiGlobalTone');if(globalTone)globalTone.value=v.global_tone||'respectful';
   const companionTone=document.getElementById('aiCompanionTone');if(companionTone)companionTone.value=v.ai_group_members_companion_tone||'friendly';
-  const warningCard=document.getElementById('aiManualWarningCard'),invoiceCard=document.getElementById('aiGroupInvoiceCard');
+  const friendlyCategories=v.friendly_reply_categories||{};
+   const friendlyFields={aiFriendlyCompliments:'compliments',aiFriendlyGratitude:'gratitude',aiFriendlyJokes:'jokes',aiFriendlyShortReplies:'short_replies',aiFriendlyEmoji:'emoji',aiFriendlyPhotoFeedback:'photo_feedback'};
+   Object.entries(friendlyFields).forEach(([id,key])=>{const n=document.getElementById(id);if(n)n.checked=friendlyCategories[key]!==false;});
+   const friendlyPhrases=document.getElementById('aiFriendlyPhrases');if(friendlyPhrases)friendlyPhrases.value=Array.isArray(v.friendly_reply_custom_phrases)?v.friendly_reply_custom_phrases.join('\\n'):'';
+   const friendlyInterval=document.getElementById('aiFriendlyInterval');if(friendlyInterval)friendlyInterval.value=Number(v.friendly_reply_interval_seconds||30);
+   const warningCard=document.getElementById('aiManualWarningCard'),invoiceCard=document.getElementById('aiGroupInvoiceCard');
   if(warningCard)warningCard.hidden=!adminSession?.root_owner;
   if(invoiceCard)invoiceCard.hidden=!adminSession?.root_owner;
   status.textContent='Настройки загружены. Группа: '+(v.group_chat_id||'бот ещё не получил сообщение из группы')+'. Ночной режим: '+(v.night_start||'23:00')+'–'+(v.night_end||'07:00')+' по Екатеринбургу.'+(v.moderation_temporarily_disabled?' Модерация временно отключена до '+formatDate(v.moderation_disabled_until)+'.':'');
@@ -6826,6 +6865,19 @@ async function aiAdminAction(action,id){try{await apiFetch('/api/admin/ai-action
 async function resumeAiModeration(){try{await apiFetch('/api/admin/ai-bot/settings',{method:'POST',body:JSON.stringify({settings:{resume_moderation:true}})});toast('Модерация возобновлена.');await loadAiBotAdmin();}catch(e){toast(e.message||'Не удалось возобновить модерацию.');}}
 async function disableAiBotTemporarily(){const minutes=Number(document.getElementById('aiDisableDuration')?.value||60);try{await apiFetch('/api/admin/ai-bot/settings',{method:'POST',body:JSON.stringify({settings:{moderation_disabled_minutes:minutes}})});toast('Модерация временно отключена.');await loadAiBotAdmin();}catch(e){toast(e.message||'Не удалось отключить модерацию.');}}
 function toggleAiSettings(id){const node=document.getElementById(id);if(node)node.classList.toggle('hidden');}
+async function previewAiFriendlyTrigger(){
+ const text=document.getElementById('aiFriendlyPreviewText')?.value||'';
+ const has_photo=!!document.getElementById('aiFriendlyPreviewPhoto')?.checked;
+ const result=document.getElementById('aiFriendlyPreviewResult');if(!result)return;
+ if(!text.trim()&&!has_photo){result.textContent='Введите текст или отметьте наличие фотографии.';return;}
+ result.textContent='Проверяем локальные условия…';
+ try{
+  const data=await apiFetch('/api/admin/ai-friendly-preview',{method:'POST',body:JSON.stringify({text,has_photo})});
+  const labels={compliments:'Комплимент',gratitude:'Благодарность',jokes:'Шутка или смех',short_replies:'Короткая реплика',emoji:'Эмодзи',photo_feedback:'Фотография',custom_phrase:'Собственная фраза'};
+  const matched=(data.categories||[]).map(key=>labels[key]||key);
+  result.textContent=matched.length?'✓ Совпадение: '+matched.join(', ')+(data.companion_mode_enabled&&data.member_answers_enabled?'':' · Но режим собеседника или ответы участникам сейчас выключены.'):'Совпадений нет. Обычное сообщение не вызовет дружеский ответ.';
+ }catch(error){result.textContent=error.message||'Не удалось проверить пример.';}
+}
 async function saveAiBotSettings(){
  const ids={aiEnabled:'enabled',aiModerationEnabled:'moderation_enabled',aiComplaints:'complaints_enabled',aiNightMode:'night_mode',aiGreeting:'greeting_enabled',aiRulesEnabled:'rules_enabled',aiProfanity:'profanity',aiSpam:'spam',aiAdvertising:'advertising',aiLinks:'suspicious_links',aiRepeated:'repeated_messages',aiMedia:'media_checks',aiGroupMembersAnswers:'ai_group_members_answers',aiGroupOwnerAnswers:'ai_group_owner_answers',aiOrdersEnabled:'ai_orders',aiGroupMembersCompanionMode:'ai_group_members_companion_mode',aiSuggestions:'owner_suggestions'};
  const textFields={aiGreetingText:'greeting_text',aiRulesText:'rules_text',aiModeratorInstructions:'moderation_instructions',aiInstructions:'ai_instructions',aiProfanityRules:'profanity_rules',aiSpamRules:'spam_rules',aiAdvertisingRules:'advertising_rules',aiLinksRules:'links_rules',aiRepeatedRules:'repeated_rules',aiMediaRules:'media_rules',aiComplaintsRules:'complaints_rules',aiNightRules:'night_rules',aiOrdersRules:'ai_orders_rules'};
