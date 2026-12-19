@@ -1993,6 +1993,7 @@ body.brand-season .casebox{background:linear-gradient(140deg,#e7edff,#f5efff);bo
 body.brand-season .admin-category-nav button{background:#fff;border-color:#d7e0f5;color:#202b48}
 body.brand-season .admin-category-nav button.active{background:#edf1ff;border-color:#3974ee}
 body.brand-season .owner-admin-pill{background:linear-gradient(120deg,#3974ee,#8057d9);border-color:#7d8fea;color:#fff}
+.season-theme-card[data-season=brand]{background:linear-gradient(145deg,#fff,#e7edff 55%,#c9b9ff);color:#293b70}
 body.dark-theme.brand-season{--bg:#171b2c;--panel:#22283d;--panel2:#2b3350;--gold:#7fa6ff;--gold2:#b5a0ff;--text:#f2f5ff;--muted:#b4bfdc;--line:#414d70;background:radial-gradient(ellipse at top,#2b3455,#171b2c 65%);color:var(--text)}
 body.dark-theme.brand-season header,body.dark-theme.brand-season .bottom{background:rgba(28,34,56,.82);border-color:#414d70}
 body.dark-theme.brand-season .product,body.dark-theme.brand-season .panel,body.dark-theme.brand-season .menu-card,body.dark-theme.brand-season .admin-metric{background:#22283d;border-color:#414d70;color:#f2f5ff}
@@ -2009,9 +2010,9 @@ html.motion-enabled .panel,html.motion-enabled .product,html.motion-enabled .men
 html.motion-enabled .bottom{
  left:12px;right:12px;bottom:calc(7px + env(safe-area-inset-bottom));width:auto;
  display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;
- padding:7px 9px calc(7px + env(safe-area-inset-bottom));
+ padding:7px 9px 7px;
  border:1px solid color-mix(in srgb,var(--line) 72%,white);border-radius:999px;
- background:color-mix(in srgb,var(--panel) calc(76% + var(--motion-glass-opacity)*24%),transparent);
+ background:color-mix(in srgb,var(--panel) 84%,transparent);
  box-shadow:0 9px 30px #17264a1a,inset 0 1px 0 #ffffffa8;
  transform-origin:center bottom;
  transition:transform var(--motion-nav-duration) var(--motion-easing),box-shadow var(--motion-nav-duration) var(--motion-easing),background var(--motion-nav-duration) var(--motion-easing)
