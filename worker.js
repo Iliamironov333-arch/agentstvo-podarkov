@@ -1520,7 +1520,7 @@ export default {
       if (path === "/api/public/appearance" && method === "GET") {
         const row=await env.DB.prepare("SELECT value,updated_at FROM app_settings WHERE key='global_appearance'").first();
         let stored={};try{stored=row?.value?JSON.parse(row.value):{};}catch{}
-        const season=["autumn","winter","spring","summer"].includes(stored.season)?stored.season:"autumn";
+        const season=["autumn","winter","spring","summer","brand"].includes(stored.season)?stored.season:"autumn";
         return json({ok:true,settings:{season,winter_newyear:stored.winter_newyear===true&&season==="winter"},updated_at:row?.updated_at||null},200,origin);
       }
 
@@ -3432,12 +3432,12 @@ if (path === "/api/admin/packs" && method === "GET") {
         if (path === "/api/admin/appearance" && method === "GET") {
           const row=await env.DB.prepare("SELECT value,updated_at FROM app_settings WHERE key='global_appearance'").first();
           let stored={};try{stored=row?.value?JSON.parse(row.value):{};}catch{}
-          const season=["autumn","winter","spring","summer"].includes(stored.season)?stored.season:"autumn";
+          const season=["autumn","winter","spring","summer","brand"].includes(stored.season)?stored.season:"autumn";
           return json({ok:true,settings:{season,winter_newyear:stored.winter_newyear===true&&season==="winter"},updated_at:row?.updated_at||null},200,origin);
         }
         if (path === "/api/admin/appearance" && method === "POST") {
           const body=await readJson(request);
-          const season=["autumn","winter","spring","summer"].includes(body.season)?body.season:null;
+          const season=["autumn","winter","spring","summer","brand"].includes(body.season)?body.season:null;
           if(!season)return json({error:"Выберите корректную сезонную тему."},400,origin);
           const settings={season,winter_newyear:season==="winter"&&body.winter_newyear===true};
           await env.DB.prepare("INSERT INTO app_settings (key,value,updated_at) VALUES ('global_appearance',?,CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=CURRENT_TIMESTAMP").bind(JSON.stringify(settings)).run();
