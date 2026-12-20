@@ -486,7 +486,7 @@ async def start(message: Message):
     ]) if WEBAPP_URL.startswith("https://") else None
     first_name = message.from_user.first_name or "Илья"
     await message.answer(
-        f"🎁 Добро пожаловать в «Агентство подарков», {first_name}!\\n"
+        f"🎁 Добро пожаловать в «Агентство подарков», {first_name}!\n"
         "Здесь можно посмотреть каталог, выбрать подарок и оформить заказ. "
         "Нажмите кнопку ниже, чтобы открыть мини-приложение.",
         reply_markup=kb
