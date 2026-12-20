@@ -3168,18 +3168,32 @@ async function loadUiMotionSettings(){
  try{const data=await apiFetch('/api/ui-motion');uiMotionSettings={...UI_MOTION_DEFAULTS,...data.settings};applyUiMotionSettings(uiMotionSettings);syncUiMotionControls();}
  catch(error){console.warn('Не удалось загрузить глобальные настройки плавности:',error);}
 }
-/* Локальное продавливание в точке касания: край реагирует отдельно, вся карточка не масштабируется. */
+/* Локальное продавливание: для карточек сначала отличаем касание от прокрутки. */
 (function bindMotionButtonPress(){
  if(document.documentElement.dataset.motionPressBound==='1')return;
  document.documentElement.dataset.motionPressBound='1';
- let pressedTarget=null;
+ let pressedTarget=null,pendingTarget=null,pendingTimer=0,pointerStart=null;
  const clear=()=>{
-  if(!pressedTarget)return;
-  pressedTarget.classList.remove('motion-pressed');
-  pressedTarget=null;
+  if(pendingTimer){clearTimeout(pendingTimer);pendingTimer=0;}
+  pendingTarget=null;pointerStart=null;
+  if(pressedTarget){pressedTarget.classList.remove('motion-pressed');pressedTarget=null;}
+ };
+ const activate=(candidate,event)=>{
+  if(!candidate||!event)return;
+  candidate.classList.add('motion-press-target');
+  const rect=candidate.getBoundingClientRect();
+  const xp=rect.width?Math.max(0,Math.min(1,(event.clientX-rect.left)/rect.width)):.5;
+  const yp=rect.height?Math.max(0,Math.min(1,(event.clientY-rect.top)/rect.height)):.5;
+  candidate.style.setProperty('--press-xp',(xp*100)+'%');
+  candidate.style.setProperty('--press-yp',(yp*100)+'%');
+  const horizontal=Math.abs(xp-.5)>=Math.abs(yp-.5);
+  candidate.style.setProperty('--press-scale-x',horizontal?'1.018':'1.008');
+  candidate.style.setProperty('--press-scale-y',horizontal?'.986':'.978');
+  pressedTarget=candidate;
+  candidate.classList.add('motion-pressed');
  };
  const press=event=>{
-  if(uiMotionSettings.enabled===false)return;
+  if(uiMotionSettings.enabled===false||event.pointerType==='touch'&&event.button!==0)return;
   const node=event.target?.nodeType===1?event.target:null;
   if(!node||node.closest('input,textarea,select,[contenteditable="true"]'))return;
   const button=node.closest('button');
@@ -3189,36 +3203,33 @@ async function loadUiMotionSettings(){
    if(candidate?.matches('button:disabled'))candidate=null;
   }
   if(!candidate)return;
+  if(node.closest('a,[role="link"],[role="menuitem"],summary'))return;
   const isWidget=candidate.matches('.product,.menu-card,.panel,.home-section,.home-announcement-widget,.home-rating-panel,.home-vip-benefit-card,.widget-card,[role="button"][data-widget]');
   if(!isWidget&&candidate.matches('button')){
    if(uiMotionSettings.buttonEffect==='none'&&!candidate.closest('.bottom'))return;
-   clear();
-   pressedTarget=candidate;
-   candidate.classList.add('motion-pressed');
-   return;
+   clear();pressedTarget=candidate;candidate.classList.add('motion-pressed');return;
   }
-  /* Реагирует только пустая поверхность: вложенные кнопки и ссылки сохраняют свой отклик. */
-  if(node.closest('a,[role="link"],[role="menuitem"],summary'))return;
-  candidate.classList.add('motion-press-target');
-  const rect=candidate.getBoundingClientRect();
-  const xp=rect.width?Math.max(0,Math.min(1,(event.clientX-rect.left)/rect.width)):.5;
-  const yp=rect.height?Math.max(0,Math.min(1,(event.clientY-rect.top)/rect.height)):.5;
-  candidate.style.setProperty('--press-xp',(xp*100)+'%');
-  candidate.style.setProperty('--press-yp',(yp*100)+'%');
-  /* Точка касания — опора: ближняя ось чуть сжимается, поперечная растягивается. */
-  const horizontal=Math.abs(xp-.5)>=Math.abs(yp-.5);
-  candidate.style.setProperty('--press-scale-x',horizontal?'1.018':'1.008');
-  candidate.style.setProperty('--press-scale-y',horizontal?'.986':'.978');
   clear();
-  pressedTarget=candidate;
-  candidate.classList.add('motion-pressed');
+  pendingTarget=candidate;
+  pointerStart={id:event.pointerId,x:event.clientX,y:event.clientY,event};
+  /* Небольшая пауза: свайп успеет проявиться и отменит эффект до продавливания. */
+  pendingTimer=setTimeout(()=>{
+   if(!pendingTarget||!pointerStart)return;
+   activate(pendingTarget,pointerStart.event);
+   pendingTarget=null;pendingTimer=0;
+  },95);
+ };
+ const move=event=>{
+  if(!pointerStart||event.pointerId!==pointerStart.id)return;
+  if(Math.hypot(event.clientX-pointerStart.x,event.clientY-pointerStart.y)>8)clear();
  };
  document.addEventListener('pointerdown',press,{capture:true,passive:true});
+ document.addEventListener('pointermove',move,{capture:true,passive:true});
  document.addEventListener('pointerup',clear,{capture:true,passive:true});
  document.addEventListener('pointercancel',clear,{capture:true,passive:true});
  document.addEventListener('pointerout',event=>{if(pressedTarget&&event.pointerType==='mouse'&&!pressedTarget.contains(event.relatedTarget))clear();},{capture:true,passive:true});
  document.addEventListener('visibilitychange',()=>{if(document.hidden)clear();});
- })();function resetUiMotionSettings(){
+})();function resetUiMotionSettings(){
  uiMotionSettings={...UI_MOTION_DEFAULTS};applyUiMotionSettings(uiMotionSettings);syncUiMotionControls();scheduleUiMotionSave();
 }
 
