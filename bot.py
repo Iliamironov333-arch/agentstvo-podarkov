@@ -484,10 +484,11 @@ async def start(message: Message):
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="🎁 Открыть мини-приложение", web_app=WebAppInfo(url=WEBAPP_URL))]
     ]) if WEBAPP_URL.startswith("https://") else None
+    first_name = message.from_user.first_name or "Илья"
     await message.answer(
-        "Добро пожаловать в «Агентство подарков»! 🎁\n"
-        "Здесь можно посмотреть каталог, оформить заказ, открыть кейсы и проверить баллы.\n"
-        "Баланс и игровой прогресс хранятся в аккаунте Telegram.",
+        f"🎁 Добро пожаловать в «Агентство подарков», {first_name}!\\n"
+        "Здесь можно посмотреть каталог, выбрать подарок и оформить заказ. "
+        "Нажмите кнопку ниже, чтобы открыть мини-приложение.",
         reply_markup=kb
     )
 
