@@ -1554,27 +1554,23 @@ html.motion-enabled .bottom{backdrop-filter:blur(max(24px,var(--motion-glass-blu
 html.motion-enabled header{backdrop-filter:blur(var(--motion-glass-blur)) saturate(1.12);-webkit-backdrop-filter:blur(var(--motion-glass-blur)) saturate(1.12)}
 html.motion-glass-off header,html.motion-glass-off .bottom{backdrop-filter:none;-webkit-backdrop-filter:none}
 html.motion-enabled .panel,html.motion-enabled .product,html.motion-enabled .menu-card{transition:opacity var(--motion-button-duration) var(--motion-easing),transform var(--motion-button-duration) var(--motion-easing),border-color var(--motion-button-duration) var(--motion-easing)}
-/* Локальная вмятина следует за точкой пальца — без сжатия всей карточки. */
-html.motion-enabled .motion-press-target{position:relative;-webkit-tap-highlight-color:transparent}
-html.motion-enabled .motion-press-light{
- position:absolute;inset:0;z-index:4;pointer-events:none;border-radius:inherit;
- opacity:0;transform:none;transform-origin:var(--press-xp,50%) var(--press-yp,50%);
- background:radial-gradient(ellipse 92px 58px at var(--press-x,50%) var(--press-y,50%),rgba(0,0,0,.25) 0%,rgba(0,0,0,.16) 24%,rgba(0,0,0,.07) 43%,rgba(255,255,255,.23) 61%,rgba(255,255,255,.08) 72%,transparent 84%);
- box-shadow:inset 0 1px 5px rgba(0,0,0,.10);
- transition:opacity 150ms ease,background-position 150ms ease;
+/* Мягкая резиновая деформация только фона виджета — без затемняющего пятна. */
+html.motion-enabled .motion-press-target{
+ position:relative;
+ -webkit-tap-highlight-color:transparent;
 }
-html.motion-enabled .motion-press-target.motion-pressed .motion-press-light{opacity:1;transition-duration:65ms;transition-timing-function:cubic-bezier(.2,.8,.2,1)}
-/* Directional press: the touch point is the hinge; the card never uniformly shrinks. */
 html.motion-enabled .motion-press-target.motion-pressed{
- transform:perspective(900px) rotateX(var(--press-rotate-x,0deg)) rotateY(var(--press-rotate-y,0deg))!important;
  transform-origin:var(--press-xp,50%) var(--press-yp,50%)!important;
+ transform:perspective(1100px) scale3d(var(--press-scale-x,1.012),var(--press-scale-y,.988),1)!important;
+ transition:transform 230ms cubic-bezier(.2,.85,.25,1.18)!important;
  opacity:1!important;
- transition:transform 150ms cubic-bezier(.2,.8,.2,1),box-shadow 150ms ease!important;
- box-shadow:inset 0 2px 9px rgba(0,0,0,.09),inset 0 -1px 5px rgba(255,255,255,.35)!important;
+}
+html.motion-enabled .motion-press-target:not(.motion-pressed){
+ transition:transform 420ms cubic-bezier(.18,.9,.25,1.12)!important;
 }
 html.motion-enabled button.motion-press-target.motion-pressed{opacity:1!important}
 @media(prefers-reduced-motion:reduce){
- html.motion-enabled .motion-press-target.motion-pressed .motion-press-light{transition-duration:100ms}
+ html.motion-enabled .motion-press-target.motion-pressed{transition-duration:100ms!important}
 }
 html.motion-enabled .motion-page-enter{will-change:opacity,transform}
 html[data-page-transition="fade"] .motion-page-enter{animation:motion-page-fade var(--motion-page-duration) var(--motion-easing) both}
@@ -2062,53 +2058,39 @@ body.season-summer #menuView .home-vip-panel>.primary{background-image:linear-gr
 html.motion-enabled .bottom button:active:not(:disabled),html.motion-enabled .bottom button.motion-pressed:not(:disabled){opacity:var(--motion-nav-press-opacity,.78);transform:scale(var(--motion-nav-press-scale,.94));transition-duration:var(--motion-nav-press-duration,160ms);box-shadow:inset 0 1px 5px rgba(255,255,255,.24),inset 0 -2px 5px rgba(0,0,0,.1)}
 html[data-button-effect="none"] .bottom button:active:not(:disabled),html[data-button-effect="none"] .bottom button.motion-pressed:not(:disabled){opacity:var(--motion-nav-press-opacity,.78);transform:scale(var(--motion-nav-press-scale,.94))}
 
-/* Плавающая шапка: возвращается сверху с короткой упругой анимацией. */
+/* Шапка остаётся в обычном потоке страницы и видна только у настоящего верха. */
 html body>header{
- position:sticky!important;
- top:5px!important;
- margin:5px 8px 0;
- border:1px solid var(--line);
- border-bottom:1px solid var(--line);
- border-radius:18px;
- box-shadow:0 5px 18px rgba(0,0,0,.12);
- transform:translate3d(0,0,0);
- opacity:1;
- will-change:transform,opacity;
+ position:relative!important;
+ top:auto!important;
+ left:auto!important;
+ right:auto!important;
+ width:auto!important;
+ margin:5px 8px 0!important;
+ transform:none!important;
+ opacity:1!important;
+ z-index:auto!important;
+ pointer-events:auto!important;
+ will-change:auto!important;
+ animation:none!important;
 }
 html body>header.header-scroll-visible,
 html body>header.header-scroll-hidden{
- position:fixed!important;
- top:5px!important;
- left:8px!important;
- right:8px!important;
+ position:relative!important;
+ top:auto!important;
+ left:auto!important;
+ right:auto!important;
  width:auto!important;
- margin:0!important;
- z-index:10000!important;
-}
-html body>header.header-scroll-visible{
- transform:translate3d(0,0,0);
- opacity:1;
- pointer-events:auto;
- animation:headerDropSpring 360ms cubic-bezier(.22,1,.36,1) both;
-}
-html body>header.header-scroll-hidden{
- transform:translate3d(0,calc(-100% - 16px),0);
- opacity:0;
- pointer-events:none;
- transition:transform 145ms ease-in,opacity 110ms linear;
-}
-@keyframes headerDropSpring{
- 0%{transform:translate3d(0,calc(-100% - 6px),0);opacity:.55}
- 72%{transform:translate3d(0,0,0);opacity:1}
- 100%{transform:translate3d(0,0,0);opacity:1}
+ margin:5px 8px 0!important;
+ transform:none!important;
+ opacity:1!important;
+ z-index:auto!important;
+ pointer-events:auto!important;
+ animation:none!important;
 }
 html body.light-theme>header{
  border:1px solid var(--line);
  border-bottom:1px solid var(--line);
  box-shadow:0 5px 18px rgba(102,68,25,.10);
-}
-@media(prefers-reduced-motion:reduce){
- html body>header.header-scroll-visible{animation-duration:180ms}
 }
 
 </style>
@@ -3213,24 +3195,18 @@ async function loadUiMotionSettings(){
    candidate.classList.add('motion-pressed');
    return;
   }
-  if(!candidate.querySelector(':scope > .motion-press-light')){
-   const light=document.createElement('span');
-   light.className='motion-press-light';
-   light.setAttribute('aria-hidden','true');
-   candidate.appendChild(light);
-  }
+  /* Реагирует только пустая поверхность: вложенные кнопки и ссылки сохраняют свой отклик. */
+  if(node.closest('a,[role="link"],[role="menuitem"],summary'))return;
   candidate.classList.add('motion-press-target');
   const rect=candidate.getBoundingClientRect();
-  const x=Math.max(0,Math.min(rect.width,event.clientX-rect.left));
-  const y=Math.max(0,Math.min(rect.height,event.clientY-rect.top));
-  const xp=rect.width?x/rect.width:.5;
-  const yp=rect.height?y/rect.height:.5;
-  candidate.style.setProperty('--press-x',x+'px');
-  candidate.style.setProperty('--press-y',y+'px');
+  const xp=rect.width?Math.max(0,Math.min(1,(event.clientX-rect.left)/rect.width)):.5;
+  const yp=rect.height?Math.max(0,Math.min(1,(event.clientY-rect.top)/rect.height)):.5;
   candidate.style.setProperty('--press-xp',(xp*100)+'%');
   candidate.style.setProperty('--press-yp',(yp*100)+'%');
-  candidate.style.setProperty('--press-rotate-x',((yp-.5)*-5)+'deg');
-  candidate.style.setProperty('--press-rotate-y',((xp-.5)*5)+'deg');
+  /* Точка касания — опора: ближняя ось чуть сжимается, поперечная растягивается. */
+  const horizontal=Math.abs(xp-.5)>=Math.abs(yp-.5);
+  candidate.style.setProperty('--press-scale-x',horizontal?'1.018':'1.008');
+  candidate.style.setProperty('--press-scale-y',horizontal?'.986':'.978');
   clear();
   pressedTarget=candidate;
   candidate.classList.add('motion-pressed');
@@ -7405,38 +7381,11 @@ function toggleHomeVipPause(){
 </script>
 
 <script>
-/* Шапка следует направлению прокрутки: вверх — мгновенный упругий выезд, вниз — скрытие. */
+/* Шапка не плавает поверх содержимого: она находится только в начале документа. */
 (function(){
  const header=document.querySelector('body>header');
  if(!header)return;
- const visible='header-scroll-visible';
- const hidden='header-scroll-hidden';
- let lastY=Math.max(0,window.scrollY||0);
- if(lastY>=24)header.classList.add(hidden);
- function handleScroll(){
-  const y=Math.max(0,window.scrollY||0);
-  const delta=y-lastY;
-  if(y<24){
-   header.classList.remove(visible,hidden);
-  }else if(delta<0){
-   if(header.classList.contains(hidden)||!header.classList.contains(visible)){
-    header.classList.remove(hidden);
-    header.classList.remove(visible);
-    void header.offsetHeight;
-    header.classList.add(visible);
-   }
-  }else if(delta>0){
-   header.classList.remove(visible);
-   header.classList.add(hidden);
-  }
-  lastY=y;
- }
- window.addEventListener('scroll',handleScroll,{passive:true});
- window.addEventListener('pageshow',function(){
-  lastY=Math.max(0,window.scrollY||0);
-  header.classList.remove(visible,hidden);
-  if(lastY>=24)header.classList.add(hidden);
- });
+ header.classList.remove('header-scroll-visible','header-scroll-hidden');
 })();
 </script>
 
