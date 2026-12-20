@@ -3193,7 +3193,7 @@ async function loadUiMotionSettings(){
   candidate.classList.add('motion-pressed');
  };
  const press=event=>{
-  if(uiMotionSettings.enabled===false||event.pointerType==='touch'&&event.button!==0)return;
+  if(uiMotionSettings.enabled===false)return;
   const node=event.target?.nodeType===1?event.target:null;
   if(!node||node.closest('input,textarea,select,[contenteditable="true"]'))return;
   const button=node.closest('button');
@@ -3225,7 +3225,7 @@ async function loadUiMotionSettings(){
  };
  document.addEventListener('pointerdown',press,{capture:true,passive:true});
  document.addEventListener('pointermove',move,{capture:true,passive:true});
- document.addEventListener('pointerup',clear,{capture:true,passive:true});
+ document.addEventListener('pointerup',event=>{if(pointerStart&&event.pointerId===pointerStart.id&&pendingTarget){if(pendingTimer){clearTimeout(pendingTimer);pendingTimer=0;}activate(pendingTarget,pointerStart.event);pendingTarget=null;pointerStart=null;setTimeout(()=>{if(pressedTarget){pressedTarget.classList.remove('motion-pressed');pressedTarget=null;}},145);return;}if(pointerStart&&event.pointerId===pointerStart.id)pointerStart=null;if(pressedTarget)setTimeout(()=>{if(pressedTarget){pressedTarget.classList.remove('motion-pressed');pressedTarget=null;}},145);},{capture:true,passive:true});
  document.addEventListener('pointercancel',clear,{capture:true,passive:true});
  document.addEventListener('pointerout',event=>{if(pressedTarget&&event.pointerType==='mouse'&&!pressedTarget.contains(event.relatedTarget))clear();},{capture:true,passive:true});
  document.addEventListener('visibilitychange',()=>{if(document.hidden)clear();});
