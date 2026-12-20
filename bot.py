@@ -356,7 +356,6 @@ async def api_case_step(request):
         stage += 1
         if stage > 4:
             if case_index == 3:
-                # Главный приз в финальном кейсе
                 grand = random.choice(["600 баллов", "Дом Севастьянова"])
                 if grand == "600 баллов":
                     add_points(uid, 600)
@@ -389,7 +388,6 @@ async def api_case_continue(request):
         u = user_row(uid)
         if u["balance"] < 200:
             return web.json_response({"ok": False, "error": "Нужно 200 баллов для продолжения."}, status=400)
-        # Пропускаем этап с чёрной меткой, чтобы не зациклиться.
         stage = row["stage"] + 1
         case_index = row["case_index"]
         marks = json.loads(row["marks"])
@@ -485,7 +483,7 @@ async def start(message: Message):
         [InlineKeyboardButton(text="🎁 Открыть мини-приложение", web_app=WebAppInfo(url=WEBAPP_URL))]
     ]) if WEBAPP_URL.startswith("https://") else None
     await message.answer(
-        "Добро пожаловать в «Агентство подарков»! 🎁\n\n"
+        "Добро пожаловать в «Агентство подарков»! 🎁\n"
         "Здесь можно посмотреть каталог, оформить заказ, открыть кейсы и проверить баллы.\n"
         "Баланс и игровой прогресс хранятся в аккаунте Telegram.",
         reply_markup=kb
