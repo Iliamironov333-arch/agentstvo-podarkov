@@ -433,23 +433,27 @@ async function createPaymentIntent(env, data) {
   }
 }
 
-async function calculateDeliveryQuote(address, priority) {
+async function calculateDeliveryQuote(address, priority, coordinates) {
   const clean = String(address || "").trim().replace(/\s+/g," ").slice(0,350);
   if (clean.length < 8) throw new Error("Укажите полный адрес доставки: улицу и номер дома.");
   const headers = { "User-Agent": "AgentstvoPodarkov/1.1 (delivery calculation)", "Accept-Language": "ru" };
-  const queries = [
-    clean + ", Екатеринбург, Свердловская область, Россия",
-    clean + ", Екатеринбург, Россия",
-    clean + ", Екатеринбург"
-  ];
   let candidates = [];
-  for (const textQuery of queries) {
-    const url = "https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=5&countrycodes=ru&q=" + encodeURIComponent(textQuery);
-    const response = await fetch(url, { headers });
-    if (!response.ok) throw new Error("Сервис проверки адреса временно недоступен. Попробуйте ещё раз чуть позже.");
-    const results = await response.json();
-    if (Array.isArray(results)) candidates = candidates.concat(results);
-    if (candidates.length) break;
+  const lat=Number(coordinates?.latitude),lon=Number(coordinates?.longitude);
+  const hasCoordinates=Number.isFinite(lat)&&Number.isFinite(lon)&&lat>=-90&&lat<=90&&lon>=-180&&lon<=180&&lat!==0&&lon!==0;
+  if(hasCoordinates){
+    const response=await fetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&lat="+lat+"&lon="+lon,{headers});
+    if(!response.ok)throw new Error("Сервис проверки точки временно недоступен. Попробуйте ещё раз.");
+    const result=await response.json();if(result)candidates=[result];
+  }else{
+    const queries = [clean + ", Екатеринбург, Свердловская область, Россия",clean + ", Екатеринбург, Россия",clean + ", Екатеринбург"];
+    for (const textQuery of queries) {
+      const url = "https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=5&countrycodes=ru&q=" + encodeURIComponent(textQuery);
+      const response = await fetch(url, { headers });
+      if (!response.ok) throw new Error("Сервис проверки адреса временно недоступен. Попробуйте ещё раз чуть позже.");
+      const results = await response.json();
+      if (Array.isArray(results)) candidates = candidates.concat(results);
+      if (candidates.length) break;
+    }
   }
   const cityMatch = place => {
     const a = place?.address || {};
@@ -457,14 +461,14 @@ async function calculateDeliveryQuote(address, priority) {
       .filter(Boolean).join(" ").toLowerCase();
     return cityText.includes("екатеринбург");
   };
-  const place = candidates.find(cityMatch) || null;
+  const place = hasCoordinates ? (candidates.find(cityMatch)||null) : (candidates.find(cityMatch)||null);
   if (!place) {
     if (candidates.length) throw new Error("Доставка доступна только по Екатеринбургу. Проверьте город в адресе.");
     throw new Error("Адрес не найден. Укажите улицу и номер дома в Екатеринбурге.");
   }
-  const lat = Number(place.lat), lon = Number(place.lon);
-  if (!Number.isFinite(lat) || !Number.isFinite(lon)) throw new Error("Не удалось определить координаты адреса. Уточните адрес.");
-  const routeResponse = await fetch("https://router.project-osrm.org/route/v1/driving/60.601094,56.908881;" + lon + "," + lat + "?overview=false&steps=false&alternatives=false");
+  const routeLat = hasCoordinates ? lat : Number(place.lat), routeLon = hasCoordinates ? lon : Number(place.lon);
+  if (!Number.isFinite(routeLat) || !Number.isFinite(routeLon)) throw new Error("Не удалось определить координаты адреса. Уточните адрес.");
+  const routeResponse = await fetch("https://router.project-osrm.org/route/v1/driving/60.601094,56.908881;" + routeLon + "," + routeLat + "?overview=false&steps=false&alternatives=false");
   if (!routeResponse.ok) throw new Error("Сервис расчёта маршрута временно недоступен. Попробуйте ещё раз.");
   const routeData = await routeResponse.json();
   const meters = Number(routeData.routes?.[0]?.distance);
@@ -4274,7 +4278,7 @@ if (path === "/api/admin/packs" && method === "GET") {
           };
         } else {
           try {
-            delivery = await calculateDeliveryQuote(deliveryAddress,priorityDelivery);
+            const deliveryCoordinates={latitude:Number(body.delivery_latitude),longitude:Number(body.delivery_longitude)}; delivery = await calculateDeliveryQuote(deliveryAddress,priorityDelivery,deliveryCoordinates);
           } catch (deliveryError) {
             const message = String(deliveryError?.message || "Не удалось рассчитать доставку.");
             const clientInputError = /Адрес не найден|Доставка доступна только|Укажите полный адрес|Уточните адрес|Проверьте номер дома/i.test(message);
