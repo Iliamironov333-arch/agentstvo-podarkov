@@ -8,6 +8,7 @@
 <title>Агентство подарков</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&family=Unbounded:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#17130f;--panel:#241d16;--panel2:#30261c;--gold:#f3bd57;--gold2:#ffe3a0;--text:#fff7e8;--muted:#c4b49b;--line:#4b3a27;--green:#6dd6a3;--red:#ff8b7b}
 *{box-sizing:border-box}
@@ -2095,6 +2096,110 @@ html body.light-theme>header{
  box-shadow:0 5px 18px rgba(102,68,25,.10);
 }
 
+
+/* Новая стеклянная версия — визуальный слой поверх всех четырёх сезонных палитр. */
+html[data-modern-glass="true"] body{
+ font-family:'Onest',system-ui,-apple-system,sans-serif;
+ letter-spacing:-.012em;
+}
+html[data-modern-glass="true"] h1,
+html[data-modern-glass="true"] h2,
+html[data-modern-glass="true"] h3,
+html[data-modern-glass="true"] .brand h1,
+html[data-modern-glass="true"] .sectionhead h2,
+html[data-modern-glass="true"] .sectionhead h3{
+ font-family:'Unbounded','Onest',system-ui,sans-serif;
+ letter-spacing:-.045em;
+}
+html[data-modern-glass="true"] .panel,
+html[data-modern-glass="true"] .product,
+html[data-modern-glass="true"] .menu-card,
+html[data-modern-glass="true"] .hero,
+html[data-modern-glass="true"] .home-announcement-widget,
+html[data-modern-glass="true"] .home-rating-panel,
+html[data-modern-glass="true"] .home-create-panel,
+html[data-modern-glass="true"] .home-section,
+html[data-modern-glass="true"] .casebox,
+html[data-modern-glass="true"] .admin-metric,
+html[data-modern-glass="true"] .notice,
+html[data-modern-glass="true"] .bottom,
+html[data-modern-glass="true"] header,
+html[data-modern-glass="true"] .toast,
+html[data-modern-glass="true"] .season-theme-card{
+ background-color:color-mix(in srgb,var(--panel) 64%,transparent)!important;
+ background-image:linear-gradient(145deg,rgba(255,255,255,.48),rgba(255,255,255,.12))!important;
+ -webkit-backdrop-filter:blur(28px) saturate(1.65);
+ backdrop-filter:blur(28px) saturate(1.65);
+ border:1px solid color-mix(in srgb,var(--line) 54%,rgba(255,255,255,.8))!important;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.82),0 12px 36px rgba(34,54,75,.10),0 2px 8px rgba(34,54,75,.05)!important;
+}
+html[data-modern-glass="true"] .panel,
+html[data-modern-glass="true"] .product,
+html[data-modern-glass="true"] .menu-card,
+html[data-modern-glass="true"] .hero,
+html[data-modern-glass="true"] .home-announcement-widget,
+html[data-modern-glass="true"] .home-rating-panel,
+html[data-modern-glass="true"] .home-create-panel,
+html[data-modern-glass="true"] .home-section,
+html[data-modern-glass="true"] .casebox,
+html[data-modern-glass="true"] .admin-metric,
+html[data-modern-glass="true"] .season-theme-card{
+ border-radius:22px;
+}
+html[data-modern-glass="true"] nav button,
+html[data-modern-glass="true"] button.secondary,
+html[data-modern-glass="true"] button.headchip,
+html[data-modern-glass="true"] .theme-toggle,
+html[data-modern-glass="true"] .row-actions button{
+ background:rgba(255,255,255,.48)!important;
+ -webkit-backdrop-filter:blur(18px) saturate(1.5);
+ backdrop-filter:blur(18px) saturate(1.5);
+ border:1px solid rgba(255,255,255,.72)!important;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 5px 16px rgba(35,55,75,.08)!important;
+}
+html[data-modern-glass="true"] nav button.active,
+html[data-modern-glass="true"] button.primary{
+ background:color-mix(in srgb,var(--gold) 72%,white)!important;
+ border-color:rgba(255,255,255,.8)!important;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 7px 20px color-mix(in srgb,var(--gold) 22%,transparent)!important;
+}
+html[data-modern-glass="true"] input:not([type=checkbox]):not([type=radio]),
+html[data-modern-glass="true"] textarea,
+html[data-modern-glass="true"] select{
+ background:rgba(255,255,255,.52)!important;
+ -webkit-backdrop-filter:blur(16px);
+ backdrop-filter:blur(16px);
+ border-color:color-mix(in srgb,var(--line) 55%,white)!important;
+ border-radius:14px!important;
+}
+html[data-modern-glass="true"] .season-theme-card.active{
+ outline:2px solid color-mix(in srgb,var(--gold) 65%,white);
+ outline-offset:2px;
+}
+html[data-modern-glass="true"] .modern-glass-control{
+ display:flex;align-items:center;justify-content:space-between;gap:14px;
+ margin:14px 0 16px;padding:15px 16px;border-radius:20px;
+ background:rgba(255,255,255,.52);border:1px solid rgba(255,255,255,.78);
+ -webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 9px 28px rgba(35,55,75,.08);
+}
+html[data-modern-glass="true"] .modern-glass-copy{display:grid;gap:5px;min-width:0}
+html[data-modern-glass="true"] .modern-glass-copy strong{font:600 14px 'Onest',sans-serif;letter-spacing:-.02em}
+html[data-modern-glass="true"] .modern-glass-copy small{font:400 12px/1.45 'Onest',sans-serif;color:var(--muted)}
+.modern-glass-switch{position:relative;display:inline-flex;flex:0 0 52px;width:52px;height:31px}
+.modern-glass-switch input{position:absolute;opacity:0;width:1px;height:1px}
+.modern-glass-switch span{position:absolute;inset:0;border-radius:30px;background:#a9b2bc;transition:background .22s ease,box-shadow .22s ease}
+.modern-glass-switch span:before{content:'';position:absolute;width:25px;height:25px;left:3px;top:3px;border-radius:50%;background:#fff;box-shadow:0 2px 7px #0002;transition:transform .22s cubic-bezier(.2,.8,.2,1)}
+.modern-glass-switch input:checked+span{background:var(--gold)}
+.modern-glass-switch input:checked+span:before{transform:translateX(21px)}
+.modern-glass-switch input:focus-visible+span{outline:3px solid color-mix(in srgb,var(--gold) 60%,white);outline-offset:3px}
+@media(prefers-reduced-motion:reduce){.modern-glass-switch span,.modern-glass-switch span:before{transition:none}}
+/* Карта доставки остаётся нативно интерактивной и не получает стеклянные фильтры. */
+html[data-modern-glass="true"] #deliveryMap,
+html[data-modern-glass="true"] .leaflet-container,
+html[data-modern-glass="true"] .leaflet-pane,
+html[data-modern-glass="true"] .leaflet-tile{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+
 </style>
 </head>
 <body>
@@ -2444,7 +2549,10 @@ html body.light-theme>header{
    </div></details>
    <div class="row-actions"><button class="secondary" type="button" onclick="resetUiMotionSettings()">↺ Вернуть стандартную плавность</button></div>
   </div>
-  <div class="panel" id="adminSeasonThemesPanel"><div class="sectionhead"><h3>🎨 Сезонное оформление</h3><span>Выберите тему для приложения</span></div><p class="muted">Осень оставлена без изменений. Выберите сезонную тему:</p><div class="season-theme-grid">
+  <div class="panel" id="adminSeasonThemesPanel"><div class="sectionhead"><h3>🎨 Сезонное оформление</h3><span>Выберите тему для приложения</span></div><p class="muted">Осень оставлена без изменений. Выберите сезонную тему:</p><div class="modern-glass-control">
+ <div class="modern-glass-copy"><strong>✨ Использовать новейшую версию</strong><small>Стеклянный стиль, типографика и оформление как в Первогорном мессенджере. Настройка действует во всех четырёх сезонах.</small></div>
+ <label class="modern-glass-switch" aria-label="Использовать новейшую версию"><input type="checkbox" id="modernGlassVersionToggle" onchange="setModernGlassVersion(this.checked)"><span></span></label>
+</div><div class="season-theme-grid">
   <button type="button" class="season-theme-card season-autumn" data-season="autumn" onclick="setSeasonTheme('autumn')"><span class="season-theme-art">🍂</span><b>Осень</b><small>Тёплая золотая палитра</small></button>
   <div class="season-theme-card season-winter" role="button" tabindex="0" aria-pressed="false" data-season="winter" onclick="setSeasonTheme('winter')" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();setSeasonTheme('winter')}"><span class="season-theme-art">❄️</span><b>Зима</b><small>Голубой и белый</small><span class="season-settings-gear" role="button" tabindex="0" aria-label="Настройки новогоднего оформления" title="Настройки зимнего оформления" onclick="event.stopPropagation();openWinterNewYearSettings()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();event.stopPropagation();openWinterNewYearSettings()}">⚙</span></div>
   <button type="button" class="season-theme-card season-spring" data-season="spring" onclick="setSeasonTheme('spring')"><span class="season-theme-art">🌷</span><b>Весна</b><small>Свежие пастельные тона</small></button>
@@ -3419,6 +3527,26 @@ function applySeasonEvent(){
 }
 function openSeasonEventSettings(){}
 function closeSeasonEventSettings(){document.getElementById('seasonEventSettings')?.remove()}
+function applyModernGlassVersion(enabled){
+ const active=enabled===true;
+ document.documentElement.toggleAttribute('data-modern-glass',active);
+ if(active)document.documentElement.setAttribute('data-modern-glass','true');
+ else document.documentElement.removeAttribute('data-modern-glass');
+ const toggle=document.getElementById('modernGlassVersionToggle');
+ if(toggle)toggle.checked=active;
+}
+async function setModernGlassVersion(enabled){
+ const toggle=document.getElementById('modernGlassVersionToggle');
+ if(toggle)toggle.disabled=true;
+ try{
+  await saveGlobalAppearance({modern_glass:enabled===true});
+  applyModernGlassVersion(enabled===true);
+  toast(enabled?'Новейшая стеклянная версия включена для всех покупателей.':'Возвращён прежний стиль для всех покупателей.');
+ }catch(error){
+  if(toggle)toggle.checked=window.globalAppearance?.modern_glass===true;
+  toast('Не удалось сохранить оформление: '+(error.message||'ошибка'));
+ }finally{if(toggle)toggle.disabled=false;}
+}
 function applySeasonTheme(season){
  if(!['autumn','winter','spring','summer'].includes(season))season='autumn';
  document.body.classList.remove('event-newyear','event-easter','event-halloween');
@@ -3442,6 +3570,7 @@ async function saveGlobalAppearance(patch){
  const data=await apiFetch('/api/admin/appearance',{method:'POST',body:JSON.stringify({...current,...patch})});
  window.globalAppearance=data.settings;
  applySeasonTheme(data.settings.season);
+ applyModernGlassVersion(data.settings.modern_glass===true);
  window.syncWinterNewYear?.();
  return data.settings;
 }
@@ -7465,11 +7594,12 @@ async function loadAiReports(){
    if(!response.ok)throw new Error('HTTP '+response.status);
    const data=await response.json();
    const next=data.settings||{season:'autumn',winter_newyear:false};
-   const signature=JSON.stringify({season:next.season,winter_newyear:next.winter_newyear===true});
+   const signature=JSON.stringify({season:next.season,winter_newyear:next.winter_newyear===true,modern_glass:next.modern_glass===true});
    if(signature!==lastAppearanceSignature){
     lastAppearanceSignature=signature;
     window.globalAppearance=next;
     window.applySeasonTheme(next.season);
+    window.applyModernGlassVersion(next.modern_glass===true);
     window.syncWinterNewYear();
    }
    const status=document.getElementById('adminSeasonThemeStatus');
