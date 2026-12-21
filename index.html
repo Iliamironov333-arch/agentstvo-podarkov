@@ -3202,7 +3202,11 @@ async function loadUiMotionSettings(){
  const press=event=>{
   if(uiMotionSettings.enabled===false)return;
   const node=event.target?.nodeType===1?event.target:null;
-  if(!node||node.closest('input,textarea,select,[contenteditable="true"]'))return;
+  if(!node)return;
+  // Карта доставки — интерактивная область, а не виджет-кнопка.
+  // Не запускаем пружинное нажатие на тайлах, маркере и элементах управления Leaflet.
+  if(node.closest('#deliveryMap, .leaflet-container, .leaflet-control, .leaflet-pane, .leaflet-marker-icon, .leaflet-popup'))return;
+  if(node.closest('input,textarea,select,[contenteditable="true"]'))return;
   const button=node.closest('button');
   let candidate=button&&!button.disabled?button:null;
   if(!candidate){
