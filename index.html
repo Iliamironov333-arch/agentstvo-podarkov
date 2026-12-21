@@ -2188,6 +2188,76 @@ html[data-modern-glass="true"] select{
  border-radius:14px!important;color:#18384b!important;
 }
 html[data-modern-glass="true"] .season-theme-card.active{outline:2px solid #6ab8dc;outline-offset:2px}
+
+/* Exact Liquid Glass recipe copied from Pervogorney Messenger.
+   Surfaces belong to foreground cards; feed wrappers remain transparent. */
+html[data-modern-glass="true"]{
+ --glass:rgba(255,255,255,.55);--glass-strong:rgba(255,255,255,.78);
+ --glass-border:rgba(255,255,255,.70);--glass-highlight:rgba(255,255,255,.90);
+ --glass-shadow:rgba(35,55,75,.18);
+}
+html[data-modern-glass="true"] .home-work-card,
+html[data-modern-glass="true"] .home-review-card,
+html[data-modern-glass="true"] .home-rating-panel,
+html[data-modern-glass="true"] .home-announcement-widget,
+html[data-modern-glass="true"] .home-create-panel,
+html[data-modern-glass="true"] .home-vip-panel,
+html[data-modern-glass="true"] .home-brand,
+html[data-modern-glass="true"] .home-project-panel,
+html[data-modern-glass="true"] .home-leaderboard-panel,
+html[data-modern-glass="true"] .panel,
+html[data-modern-glass="true"] .season-theme-card{
+ background-color:var(--glass)!important;
+ -webkit-backdrop-filter:blur(28px) saturate(1.7)!important;
+ backdrop-filter:blur(28px) saturate(1.7)!important;
+ border:1px solid var(--glass-border)!important;
+ box-shadow:inset 0 1px 0 0 var(--glass-highlight),0 10px 40px -16px var(--glass-shadow)!important;
+}
+html[data-modern-glass="true"] .home-work-card,
+html[data-modern-glass="true"] .home-review-card,
+html[data-modern-glass="true"] .home-rating-panel,
+html[data-modern-glass="true"] .home-announcement-widget,
+html[data-modern-glass="true"] .home-create-panel,
+html[data-modern-glass="true"] .home-vip-panel,
+html[data-modern-glass="true"] .home-brand,
+html[data-modern-glass="true"] .home-project-panel,
+html[data-modern-glass="true"] .home-leaderboard-panel,
+html[data-modern-glass="true"] .panel,
+html[data-modern-glass="true"] .season-theme-card{position:relative;isolation:isolate}
+html[data-modern-glass="true"] .home-work-card::before,
+html[data-modern-glass="true"] .home-review-card::before,
+html[data-modern-glass="true"] .home-rating-panel::before,
+html[data-modern-glass="true"] .home-announcement-widget::before,
+html[data-modern-glass="true"] .home-create-panel::before,
+html[data-modern-glass="true"] .home-vip-panel::before,
+html[data-modern-glass="true"] .home-brand::before,
+html[data-modern-glass="true"] .home-project-panel::before,
+html[data-modern-glass="true"] .home-leaderboard-panel::before,
+html[data-modern-glass="true"] .panel::before,
+html[data-modern-glass="true"] .season-theme-card::before{
+ content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:0;
+ background:linear-gradient(155deg,rgba(255,255,255,.35) 0%,rgba(255,255,255,0) 42%);opacity:.6;
+}
+html[data-modern-glass="true"] .home-work-card>*,
+html[data-modern-glass="true"] .home-review-card>*,
+html[data-modern-glass="true"] .home-rating-panel>*,
+html[data-modern-glass="true"] .home-announcement-widget>*,
+html[data-modern-glass="true"] .home-create-panel>*,
+html[data-modern-glass="true"] .home-vip-panel>*,
+html[data-modern-glass="true"] .home-brand>*,
+html[data-modern-glass="true"] .home-project-panel>*,
+html[data-modern-glass="true"] .home-leaderboard-panel>*,
+html[data-modern-glass="true"] .panel>*,
+html[data-modern-glass="true"] .season-theme-card>*{position:relative;z-index:1}
+/* No giant glass frames behind work/review carousels. */
+html[data-modern-glass="true"] .home-section,
+html[data-modern-glass="true"] .home-works-viewport,
+html[data-modern-glass="true"] .home-works-track,
+html[data-modern-glass="true"] .home-reviews-track{
+ background:transparent!important;border:0!important;box-shadow:none!important;
+ -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+
 html[data-modern-glass="true"] #deliveryMap,
 html[data-modern-glass="true"] .leaflet-container,
 html[data-modern-glass="true"] .leaflet-pane,
