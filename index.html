@@ -3718,12 +3718,44 @@ function loadDeliveryMapLibrary(){
 }
 async function getTelegramLocation(){
  const lm=window.Telegram?.WebApp?.LocationManager;
- if(lm?.init&&lm?.getLocation){
-  await new Promise((resolve,reject)=>lm.init(ok=>ok?resolve():reject(new Error('Telegram не смог инициализировать геолокацию.'))));
-  return await new Promise((resolve,reject)=>lm.getLocation(loc=>loc?resolve(loc):reject(new Error('Доступ к местоположению не предоставлен. Разрешите его в Telegram или выберите адрес вручную.'))));
+ let telegramError=null;
+ // Telegram LocationManager доступен не во всех версиях клиента и WebView.
+ // При сбое инициализации пробуем стандартную геолокацию WebView.
+ if(lm&&typeof lm.init==='function'&&typeof lm.getLocation==='function'){
+  try{
+   await new Promise((resolve,reject)=>{
+    let settled=false;
+    const finish=ok=>{if(settled)return;settled=true;clearTimeout(timer);ok?resolve():reject(new Error('Telegram LocationManager недоступен.'))};
+    const timer=setTimeout(()=>finish(false),5000);
+    try{lm.init(finish)}catch(error){finish(false)}
+   });
+   return await new Promise((resolve,reject)=>{
+    let settled=false;
+    const timer=setTimeout(()=>{if(!settled){settled=true;reject(new Error('Telegram не вернул координаты.'))}},12000);
+    try{
+     lm.getLocation(loc=>{
+      if(settled)return;
+      settled=true;clearTimeout(timer);
+      if(loc&&Number.isFinite(Number(loc.latitude))&&Number.isFinite(Number(loc.longitude)))resolve({latitude:Number(loc.latitude),longitude:Number(loc.longitude)});
+      else reject(new Error('Telegram не предоставил местоположение.'));
+     });
+    }catch(error){if(!settled){settled=true;clearTimeout(timer);reject(error)}}
+   });
+  }catch(error){telegramError=error}
  }
- if(!navigator.geolocation)throw new Error('Геолокация недоступна на этом устройстве.');
- return await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(p=>resolve({latitude:p.coords.latitude,longitude:p.coords.longitude}),()=>reject(new Error('Не удалось получить местоположение. Проверьте разрешение и попробуйте снова.')),{enableHighAccuracy:true,timeout:12000}));
+ if(!navigator.geolocation){
+  throw new Error(telegramError?'Telegram не поддерживает получение местоположения в этой версии. Разрешите геолокацию для Telegram в настройках устройства или введите адрес вручную.':'Геолокация недоступна на этом устройстве. Введите адрес вручную.');
+ }
+ return await new Promise((resolve,reject)=>{
+  navigator.geolocation.getCurrentPosition(
+   p=>resolve({latitude:p.coords.latitude,longitude:p.coords.longitude}),
+   error=>{
+    const reason=error?.code===1?'Доступ к местоположению запрещён. Разрешите геолокацию для Telegram в настройках устройства или введите адрес вручную.':error?.code===3?'Не удалось определить местоположение вовремя. Попробуйте ещё раз или введите адрес вручную.':'Не удалось получить местоположение. Проверьте разрешение геолокации или введите адрес вручную.';
+    reject(new Error(reason));
+   },
+   {enableHighAccuracy:true,timeout:15000,maximumAge:60000}
+  );
+ });
 }
 async function openDeliveryPointPicker(){
  const status=document.getElementById('deliveryPointStatus'),panel=document.getElementById('deliveryMapPanel'),button=document.getElementById('chooseDeliveryPointBtn');
