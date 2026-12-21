@@ -2097,109 +2097,92 @@ html body.light-theme>header{
 }
 
 
-/* Новая стеклянная версия — визуальный слой поверх всех четырёх сезонных палитр. */
-html[data-modern-glass="true"] body{
- font-family:'Onest',system-ui,-apple-system,sans-serif;
- letter-spacing:-.012em;
+/* Новая версия: точная механика Liquid Glass из app/globals.css мессенджера */
+.modern-glass-control{
+ display:flex;align-items:center;justify-content:space-between;gap:14px;
+ margin:14px 0 16px;padding:15px 16px;border-radius:20px;
+ background:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.7);
+ -webkit-backdrop-filter:blur(28px) saturate(1.7);backdrop-filter:blur(28px) saturate(1.7);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 10px 40px -16px rgba(40,55,75,.18);
 }
+.modern-glass-copy{display:grid;gap:5px;min-width:0}
+.modern-glass-copy strong{font:600 14px 'Onest',system-ui,sans-serif;letter-spacing:-.02em;color:#17364a}
+.modern-glass-copy small{font:400 12px/1.45 'Onest',system-ui,sans-serif;color:#668092}
+.modern-glass-switch{position:relative;display:inline-flex;flex:0 0 52px;width:52px;height:31px;cursor:pointer}
+.modern-glass-switch input{position:absolute!important;opacity:0!important;width:1px!important;height:1px!important;margin:0!important}
+.modern-glass-switch span{position:absolute;inset:0;border-radius:30px;background:#aebbc5;border:1px solid rgba(255,255,255,.8);box-shadow:inset 0 1px 3px #34495e22;transition:background .22s ease,box-shadow .22s ease}
+.modern-glass-switch span:before{content:'';position:absolute;width:25px;height:25px;left:2px;top:2px;border-radius:50%;background:linear-gradient(145deg,#fff,#eaf2f7);box-shadow:0 2px 7px #18344a35;transition:transform .22s cubic-bezier(.2,.8,.2,1)}
+.modern-glass-switch input:checked+span{background:linear-gradient(135deg,#62b8df,#3287bd);box-shadow:0 0 0 3px #62b8df20}
+.modern-glass-switch input:checked+span:before{transform:translateX(21px)}
+.modern-glass-switch input:focus-visible+span{outline:3px solid #5ba9d5;outline-offset:3px}
+.modern-glass-switch input:disabled+span{opacity:.55;cursor:wait}
+
+/* Apply the same messenger glass recipe to actual surfaces, not text wrappers. */
+html[data-modern-glass="true"] body{font-family:'Onest',system-ui,-apple-system,sans-serif;letter-spacing:-.012em}
 html[data-modern-glass="true"] h1,
 html[data-modern-glass="true"] h2,
 html[data-modern-glass="true"] h3,
-html[data-modern-glass="true"] .brand h1,
-html[data-modern-glass="true"] .sectionhead h2,
-html[data-modern-glass="true"] .sectionhead h3{
- font-family:'Unbounded','Onest',system-ui,sans-serif;
- letter-spacing:-.045em;
-}
+html[data-modern-glass="true"] .brand h1{font-family:'Unbounded','Onest',system-ui,sans-serif;letter-spacing:-.045em}
 html[data-modern-glass="true"] .panel,
-html[data-modern-glass="true"] .product,
-html[data-modern-glass="true"] .menu-card,
 html[data-modern-glass="true"] .hero,
-html[data-modern-glass="true"] .home-announcement-widget,
-html[data-modern-glass="true"] .home-rating-panel,
-html[data-modern-glass="true"] .home-create-panel,
 html[data-modern-glass="true"] .home-section,
-html[data-modern-glass="true"] .casebox,
-html[data-modern-glass="true"] .admin-metric,
-html[data-modern-glass="true"] .notice,
+html[data-modern-glass="true"] .home-brand,
+html[data-modern-glass="true"] .home-rating-panel,
+html[data-modern-glass="true"] .home-project-panel,
+html[data-modern-glass="true"] .home-leaderboard-panel,
+html[data-modern-glass="true"] .home-vip-panel,
+html[data-modern-glass="true"] .home-work-card,
+html[data-modern-glass="true"] .home-review-card,
+html[data-modern-glass="true"] .announcement-slide,
 html[data-modern-glass="true"] .bottom,
 html[data-modern-glass="true"] header,
-html[data-modern-glass="true"] .toast,
 html[data-modern-glass="true"] .season-theme-card{
- background-color:color-mix(in srgb,var(--panel) 64%,transparent)!important;
- background-image:linear-gradient(145deg,rgba(255,255,255,.48),rgba(255,255,255,.12))!important;
- -webkit-backdrop-filter:blur(28px) saturate(1.65);
- backdrop-filter:blur(28px) saturate(1.65);
- border:1px solid color-mix(in srgb,var(--line) 54%,rgba(255,255,255,.8))!important;
- box-shadow:inset 0 1px 0 rgba(255,255,255,.82),0 12px 36px rgba(34,54,75,.10),0 2px 8px rgba(34,54,75,.05)!important;
+ background-color:rgba(255,255,255,.55)!important;
+ -webkit-backdrop-filter:blur(28px) saturate(1.7);
+ backdrop-filter:blur(28px) saturate(1.7);
+ border:1px solid rgba(255,255,255,.7)!important;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 10px 40px -16px rgba(40,55,75,.18)!important;
+ color:#18384b;
 }
 html[data-modern-glass="true"] .panel,
-html[data-modern-glass="true"] .product,
-html[data-modern-glass="true"] .menu-card,
 html[data-modern-glass="true"] .hero,
-html[data-modern-glass="true"] .home-announcement-widget,
-html[data-modern-glass="true"] .home-rating-panel,
-html[data-modern-glass="true"] .home-create-panel,
 html[data-modern-glass="true"] .home-section,
-html[data-modern-glass="true"] .casebox,
-html[data-modern-glass="true"] .admin-metric,
-html[data-modern-glass="true"] .season-theme-card{
- border-radius:22px;
-}
+html[data-modern-glass="true"] .home-brand,
+html[data-modern-glass="true"] .home-rating-panel,
+html[data-modern-glass="true"] .home-project-panel,
+html[data-modern-glass="true"] .home-leaderboard-panel,
+html[data-modern-glass="true"] .home-vip-panel{border-radius:24px}
+html[data-modern-glass="true"] .home-works-viewport,
+html[data-modern-glass="true"] .home-works-track,
+html[data-modern-glass="true"] .home-reviews-track{background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+html[data-modern-glass="true"] .home-work-card{overflow:hidden;border-radius:19px!important;background:rgba(255,255,255,.68)!important}
+html[data-modern-glass="true"] .home-work-title{background:transparent!important;box-shadow:none!important;border:0!important}
+html[data-modern-glass="true"] .home-create-panel{background:rgba(255,255,255,.55)!important;color:#18384b!important;border-color:rgba(255,255,255,.7)!important}
+html[data-modern-glass="true"] .home-create-panel p{color:#668092!important}
 html[data-modern-glass="true"] nav button,
 html[data-modern-glass="true"] button.secondary,
 html[data-modern-glass="true"] button.headchip,
 html[data-modern-glass="true"] .theme-toggle,
 html[data-modern-glass="true"] .row-actions button{
- background:rgba(255,255,255,.48)!important;
- -webkit-backdrop-filter:blur(18px) saturate(1.5);
- backdrop-filter:blur(18px) saturate(1.5);
- border:1px solid rgba(255,255,255,.72)!important;
- box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 5px 16px rgba(35,55,75,.08)!important;
+ background:rgba(255,255,255,.55)!important;color:#285d7c!important;
+ -webkit-backdrop-filter:blur(28px) saturate(1.7);backdrop-filter:blur(28px) saturate(1.7);
+ border:1px solid rgba(255,255,255,.7)!important;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 10px 40px -16px rgba(40,55,75,.18)!important;
 }
 html[data-modern-glass="true"] nav button.active,
-html[data-modern-glass="true"] button.primary{
- background:color-mix(in srgb,var(--gold) 72%,white)!important;
- border-color:rgba(255,255,255,.8)!important;
- box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 7px 20px color-mix(in srgb,var(--gold) 22%,transparent)!important;
-}
+html[data-modern-glass="true"] button.primary{background:linear-gradient(135deg,#e8f7ff,#cdeafa)!important;color:#205879!important;border:1px solid #fff!important}
 html[data-modern-glass="true"] input:not([type=checkbox]):not([type=radio]),
 html[data-modern-glass="true"] textarea,
 html[data-modern-glass="true"] select{
- background:rgba(255,255,255,.52)!important;
- -webkit-backdrop-filter:blur(16px);
- backdrop-filter:blur(16px);
- border-color:color-mix(in srgb,var(--line) 55%,white)!important;
- border-radius:14px!important;
+ background:rgba(255,255,255,.62)!important;border:1px solid rgba(255,255,255,.8)!important;
+ border-radius:14px!important;color:#18384b!important;
 }
-html[data-modern-glass="true"] .season-theme-card.active{
- outline:2px solid color-mix(in srgb,var(--gold) 65%,white);
- outline-offset:2px;
-}
-html[data-modern-glass="true"] .modern-glass-control{
- display:flex;align-items:center;justify-content:space-between;gap:14px;
- margin:14px 0 16px;padding:15px 16px;border-radius:20px;
- background:rgba(255,255,255,.52);border:1px solid rgba(255,255,255,.78);
- -webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6);
- box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 9px 28px rgba(35,55,75,.08);
-}
-html[data-modern-glass="true"] .modern-glass-copy{display:grid;gap:5px;min-width:0}
-html[data-modern-glass="true"] .modern-glass-copy strong{font:600 14px 'Onest',sans-serif;letter-spacing:-.02em}
-html[data-modern-glass="true"] .modern-glass-copy small{font:400 12px/1.45 'Onest',sans-serif;color:var(--muted)}
-.modern-glass-switch{position:relative;display:inline-flex;flex:0 0 52px;width:52px;height:31px}
-.modern-glass-switch input{position:absolute;opacity:0;width:1px;height:1px}
-.modern-glass-switch span{position:absolute;inset:0;border-radius:30px;background:#a9b2bc;transition:background .22s ease,box-shadow .22s ease}
-.modern-glass-switch span:before{content:'';position:absolute;width:25px;height:25px;left:3px;top:3px;border-radius:50%;background:#fff;box-shadow:0 2px 7px #0002;transition:transform .22s cubic-bezier(.2,.8,.2,1)}
-.modern-glass-switch input:checked+span{background:var(--gold)}
-.modern-glass-switch input:checked+span:before{transform:translateX(21px)}
-.modern-glass-switch input:focus-visible+span{outline:3px solid color-mix(in srgb,var(--gold) 60%,white);outline-offset:3px}
-@media(prefers-reduced-motion:reduce){.modern-glass-switch span,.modern-glass-switch span:before{transition:none}}
-/* Карта доставки остаётся нативно интерактивной и не получает стеклянные фильтры. */
+html[data-modern-glass="true"] .season-theme-card.active{outline:2px solid #6ab8dc;outline-offset:2px}
 html[data-modern-glass="true"] #deliveryMap,
 html[data-modern-glass="true"] .leaflet-container,
 html[data-modern-glass="true"] .leaflet-pane,
 html[data-modern-glass="true"] .leaflet-tile{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
-
+@media(prefers-reduced-motion:reduce){.modern-glass-switch span,.modern-glass-switch span:before{transition:none}}
 </style>
 </head>
 <body>
