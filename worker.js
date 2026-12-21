@@ -1531,7 +1531,7 @@ export default {
         const row=await env.DB.prepare("SELECT value,updated_at FROM app_settings WHERE key='global_appearance'").first();
         let stored={};try{stored=row?.value?JSON.parse(row.value):{};}catch{}
         const season=["autumn","winter","spring","summer"].includes(stored.season)?stored.season:"autumn";
-        return json({ok:true,settings:{season,winter_newyear:stored.winter_newyear===true&&season==="winter"},updated_at:row?.updated_at||null},200,origin);
+        return json({ok:true,settings:{season,winter_newyear:stored.winter_newyear===true&&season==="winter",modern_glass:stored.modern_glass===true},updated_at:row?.updated_at||null},200,origin);
       }
 
       if (path === "/api/public/promos" && method === "GET") {
@@ -3449,7 +3449,7 @@ if (path === "/api/admin/packs" && method === "GET") {
           const body=await readJson(request);
           const season=["autumn","winter","spring","summer"].includes(body.season)?body.season:null;
           if(!season)return json({error:"Выберите корректную сезонную тему."},400,origin);
-          const settings={season,winter_newyear:season==="winter"&&body.winter_newyear===true};
+          const settings={season,winter_newyear:season==="winter"&&body.winter_newyear===true,modern_glass:body.modern_glass===true};
           await env.DB.prepare("INSERT INTO app_settings (key,value,updated_at) VALUES ('global_appearance',?,CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=CURRENT_TIMESTAMP").bind(JSON.stringify(settings)).run();
           if(await tableExists(env,"admin_action_log"))await env.DB.prepare("INSERT INTO admin_action_log (actor_telegram_id,action_type,details) VALUES (?,?,?)").bind(telegramId,"global_appearance_updated",JSON.stringify(settings)).run();
           return json({ok:true,settings,updated_at:new Date().toISOString()},200,origin);
