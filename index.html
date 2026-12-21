@@ -2391,6 +2391,51 @@ html[data-modern-glass="true"] #menuView .home-review-card {
   overflow: hidden;
 }
 
+
+/* AGENCY_FORCE_ALWAYS_ON_GLASS_FRAMES
+   Always-on visible glass for home widgets. Intentionally independent
+   from data-modern-glass so a stale global appearance flag cannot hide it. */
+#menuView .home-announcement-widget,
+#menuView .home-section,
+#menuView .home-rating-panel,
+#menuView .home-project-about,
+#menuView .home-vip-benefit-card,
+#menuView .home-work-card,
+#menuView .home-review-card {
+  background: rgba(255,255,255,.62) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(1.7) !important;
+  backdrop-filter: blur(28px) saturate(1.7) !important;
+  border: 1.5px solid rgba(112,177,210,.48) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.96),
+    0 8px 26px -10px rgba(40,91,120,.20) !important;
+}
+#menuView .home-section {
+  border-radius: 24px !important;
+  padding: 18px !important;
+}
+#menuView .home-announcement-widget,
+#menuView .home-rating-panel,
+#menuView .home-project-about {
+  border-radius: 22px !important;
+}
+#menuView .home-vip-benefit-card,
+#menuView .home-work-card,
+#menuView .home-review-card {
+  border-radius: 19px !important;
+}
+#menuView .home-works-viewport,
+#menuView .home-works-track,
+#menuView .home-reviews-track,
+#menuView .home-vip-benefits-viewport,
+#menuView .home-vip-benefits-track {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
 </style>
 </head>
 <body>
