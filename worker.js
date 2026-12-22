@@ -1453,7 +1453,7 @@ export default {
       const cleanup=[];
       // Orders (including unfinished) and all linked conversations/details: 30-day retention.
       if(await tableExists(env,"orders")){
-        const expiredOrders=await env.DB.prepare("SELECT id FROM orders WHERE datetime(created_at)<=datetime('now','-30 days')").all();
+        const expiredOrders=await env.DB.prepare("SELECT id FROM orders WHERE datetime(created_at)<=datetime('now','-30 days') AND payment_status NOT IN ('cancelled','refunded') AND fulfillment_status<>'cancelled' AND id NOT IN (SELECT id FROM custom_orders WHERE status IN ('cancelled','canceled'))").all();
         const ids=(expiredOrders.results||[]).map(x=>String(x.id));
         for(const id of ids){
           if(await tableExists(env,"order_chat_messages"))cleanup.push(env.DB.prepare("DELETE FROM order_chat_messages WHERE order_id=?").bind(id));
@@ -1465,9 +1465,9 @@ export default {
           if(await tableExists(env,"ai_order_drafts"))cleanup.push(env.DB.prepare("DELETE FROM ai_order_drafts WHERE order_id=?").bind(id));
           if(await tableExists(env,"gift_bundles"))cleanup.push(env.DB.prepare("DELETE FROM gift_bundles WHERE order_id=?").bind(id));
         }
-        if(ids.length)cleanup.push(env.DB.prepare("DELETE FROM orders WHERE datetime(created_at)<=datetime('now','-30 days')"));
+        if(ids.length)cleanup.push(env.DB.prepare("DELETE FROM orders WHERE datetime(created_at)<=datetime('now','-30 days') AND payment_status NOT IN ('cancelled','refunded') AND fulfillment_status<>'cancelled' AND id NOT IN (SELECT id FROM custom_orders WHERE status IN ('cancelled','canceled'))"));
       }
-      if(await tableExists(env,"custom_orders"))cleanup.push(env.DB.prepare("DELETE FROM custom_orders WHERE datetime(created_at)<=datetime('now','-30 days')"));
+      if(await tableExists(env,"custom_orders"))cleanup.push(env.DB.prepare("DELETE FROM custom_orders WHERE datetime(created_at)<=datetime('now','-30 days') AND status NOT IN ('cancelled','canceled')"));
       if(await tableExists(env,"ai_order_drafts"))cleanup.push(env.DB.prepare("DELETE FROM ai_order_drafts WHERE datetime(created_at)<=datetime('now','-30 days')"));
       // Assistant conversations without an order: remove messages and conversation records after 60 days of inactivity.
       if(await tableExists(env,"support_chat_messages")){
@@ -4042,6 +4042,7 @@ if (path === "/api/admin/packs" && method === "GET") {
         if(linked.payment_status==="pending"){
           const cancelled=await cancelPendingOrderAndRefund(env,orderId,telegramId);
           if(!cancelled)return json({error:"Не удалось отменить заказ. Обновите список заказов."},409,origin);
+          await env.DB.prepare("INSERT INTO order_cancellation_requests(id,order_id,telegram_id,reason,status,resolved_by,resolution_note,resolved_at) VALUES(?,?,?,?,'approved',?,'Автоматическая отмена неоплаченного заказа',CURRENT_TIMESTAMP) ON CONFLICT DO NOTHING").bind(makeId(),orderId,telegramId,reason,telegramId).run();
           await env.DB.prepare("UPDATE custom_orders SET status='cancelled' WHERE id=? AND telegram_id=?").bind(orderId,telegramId).run();
           return json({ok:true,cancelled:true,refunded:true},200,origin);
         }
