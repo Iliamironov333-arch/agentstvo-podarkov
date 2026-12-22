@@ -5419,6 +5419,7 @@ async function openAdminOrder(orderId,orderType,targetBox) {
   addLine('Telegram ID',order.telegram_id);
   const crmButton=document.createElement('button');crmButton.type='button';crmButton.className='secondary';crmButton.textContent='Открыть CRM-карточку покупателя';const crmDetail=document.createElement('div');crmDetail.className='admin-user-detail hidden';crmDetail.style.marginTop='10px';crmButton.addEventListener('click',()=>openAdminConversation(order.telegram_id,'',crmDetail));box.append(crmButton,crmDetail);
   addLine('Дата',order.created_at);
+  if(order.cancellation_status){addLine('Отмена',order.cancellation_status==='requested'?'Запрос ожидает решения владельца':order.cancellation_status==='approved'?'Запрос одобрен':order.cancellation_status==='rejected'?'В запросе отказано':order.cancellation_status);if(order.cancellation_reason)addLine('Причина отмены',order.cancellation_reason);}
   addLine('Сумма',Number(order.total_stars||0)+' ⭐');
   if(orderType==='product'){
    addLine('Оплата',order.payment_status);
@@ -5736,7 +5737,7 @@ async function loadAdminOrders() {
    const info=document.createElement('div');info.className='admin-user-info';
    const name=document.createElement('strong');name.textContent=(order.order_type==='custom'?'📝 ':'🛍️ ')+(order.title||'Заказ');
    const meta=document.createElement('small');
-   const paymentLabel=order.payment_status==='paid'?'Оплачен':order.payment_status==='pending'?'Ожидает оплаты':order.payment_status==='cancelled'||order.payment_status==='refunded'?'Отменён':(labels[order.admin_status]||order.admin_status||'Статус неизвестен');
+   const paymentLabel=order.cancellation_status==='requested'?'Запрос на отмену · ждёт решения':order.cancellation_status==='approved'?'Отмена одобрена':order.payment_status==='paid'?'Оплачен':order.payment_status==='pending'?'Ожидает оплаты':order.payment_status==='cancelled'||order.payment_status==='refunded'?'Отменён':(labels[order.admin_status]||order.admin_status||'Статус неизвестен');
    meta.textContent='№ '+order.id+' · '+(order.first_name||'Покупатель')+' · ID '+order.telegram_id+' · '+Number(order.total_stars||0)+' ⭐ · '+paymentLabel+' · '+(order.created_at||'')+(Number(order.priority_delivery)===1?' · ⚡ ПРИОРИТЕТ':'');
    info.append(name,meta);
    const detail=document.createElement('button');detail.type='button';detail.className='secondary';detail.textContent='Подробнее';
@@ -7285,14 +7286,15 @@ async function loadMe() {
     const status=String(o.status||'').toLowerCase();
     const paymentStatus=String(o.payment_status||'').toLowerCase();
     const isPaid=paymentStatus==='paid'||status==='paid';
-    const isCancelled=['cancelled','canceled'].includes(status)||['cancelled','canceled'].includes(paymentStatus);
+    const cancellationStatus=String(o.cancellation_status||'').toLowerCase();
+    const isCancelled=['cancelled','canceled'].includes(status)||['cancelled','canceled'].includes(paymentStatus)||['requested','approved'].includes(cancellationStatus);
     const terminal=isPaid||isCancelled||['completed','fulfilled','delivered'].includes(status);
     const waitingPrice=o.order_type==='custom'&&status==='awaiting_price';
     const payable=['pending','awaiting_payment','unpaid','payment_pending','new'].includes(status)&&Number(o.amount)>0&&!terminal&&!waitingPrice;
     const fulfillmentLabels={new:'ожидает обработки',in_progress:'в работе',ready:'готов',completed:'завершён',fulfilled:'завершён',delivered:'доставлен',in_transit:'Доставляется',awaiting_pickup:'Ожидает в пункте выдачи'};
     const fulfillment=String(o.fulfillment_status||'').toLowerCase();
     const aiCustomDeliveryState=o.order_type==='custom'&&isPaid&&['in_transit','awaiting_pickup'].includes(fulfillment);
-    const state=isCancelled?'Отменён':aiCustomDeliveryState?fulfillmentLabels[fulfillment]:isPaid?'Оплачен'+(fulfillmentLabels[fulfillment]?' · '+fulfillmentLabels[fulfillment]:''):o.order_type==='custom'?(waitingPrice?'Ожидает назначения цены':status==='new'?'Принят • ожидает обработки':payable?'Ожидает оплаты':o.status):(payable?'Ожидает оплаты':o.status);
+    const state=cancellationStatus==='requested'?'Запрос на отмену · ожидает решения':isCancelled?'Отменён':aiCustomDeliveryState?fulfillmentLabels[fulfillment]:isPaid?'Оплачен'+(fulfillmentLabels[fulfillment]?' · '+fulfillmentLabels[fulfillment]:''):o.order_type==='custom'?(waitingPrice?'Ожидает назначения цены':status==='new'?'Принят • ожидает обработки':payable?'Ожидает оплаты':o.status):(payable?'Ожидает оплаты':o.status);
     const id=String(o.order_id).replace(/[^a-zA-Z0-9_-]/g,'');
     const ageMs=Date.now()-new Date(String(o.created_at||'').replace(' ','T')+'Z').getTime();
     const canCancel=Number.isFinite(ageMs)&&ageMs>=0&&ageMs<=72*60*60*1000&&!['cancelled','canceled','completed','fulfilled','delivered'].includes(status)&&!isCancelled;
@@ -7305,7 +7307,7 @@ async function loadMe() {
     const actions='<div class="order-actions">'+(payable?'<button type="button" class="primary order-action-btn" data-order-action="pay" data-order-id="'+id+'">Оплатить</button>':'')+cancelButton+chatButton+'</div>';
     return '<div class="order-card"><div class="lineitem"><span><b>'+orderTitle+'</b><br><small>'+(o.order_type==='custom'?'Индивидуальный заказ':'Заказ из каталога')+' · '+formatDate(o.created_at)+'</small>'+(deliveryLabel?'<br><small>Получение: '+deliveryLabel+'</small>':'')+deliveryDetails+'</span><b>'+money(o.amount)+'<br><small>'+escapeOrderText(state)+'</small></b></div>'+actions+'</div>';
    };
-   const cancelledOrders=orders.filter(o=>['cancelled','canceled'].includes(String(o.status||'').toLowerCase())||['cancelled','canceled'].includes(String(o.payment_status||'').toLowerCase()));
+   const cancelledOrders=orders.filter(o=>['cancelled','canceled'].includes(String(o.status||'').toLowerCase())||['cancelled','canceled'].includes(String(o.payment_status||'').toLowerCase())||['requested','approved'].includes(String(o.cancellation_status||'').toLowerCase()));
    const paidOrders=orders.filter(o=>!cancelledOrders.includes(o)&&(String(o.status||'').toLowerCase()==='paid'||String(o.payment_status||'').toLowerCase()==='paid'));
    const activeOrders=orders.filter(o=>!paidOrders.includes(o)&&!cancelledOrders.includes(o));
    const collapsedGroup=(key,title,items)=>items.length?'<details class="orders-collapsible" data-orders-group="'+key+'"><summary><span>'+title+'</span><small>'+items.length+'</small></summary>'+items.map(renderOrder).join('')+'</details>':'';
