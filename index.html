@@ -2436,6 +2436,76 @@ html[data-modern-glass="true"] #menuView .home-review-card {
   backdrop-filter: none !important;
 }
 
+
+/* AGENCY_CONTROL_LIQUID_GLASS_CONTRAST_V1
+   Controls sit visibly above their parent widget instead of melting into it.
+   Reuses the cool Liquid Glass treatment already used by the Agent UI. */
+html[data-modern-glass="true"] .panel input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+html[data-modern-glass="true"] .panel textarea,
+html[data-modern-glass="true"] .panel select,
+html[data-modern-glass="true"] #adminPanelView input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+html[data-modern-glass="true"] #adminPanelView textarea,
+html[data-modern-glass="true"] #adminPanelView select,
+html[data-modern-glass="true"] #cartView input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+html[data-modern-glass="true"] #cartView textarea,
+html[data-modern-glass="true"] #cartView select {
+ background:rgba(224,242,253,.82)!important;
+ color:#18384b!important;
+ border:1.5px solid rgba(104,169,204,.68)!important;
+ border-radius:14px!important;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.98),0 4px 14px rgba(37,91,122,.10)!important;
+ -webkit-backdrop-filter:blur(22px) saturate(1.65)!important;
+ backdrop-filter:blur(22px) saturate(1.65)!important;
+}
+html[data-modern-glass="true"] .panel input:not([type="checkbox"]):not([type="radio"]):not([type="file"])::placeholder,
+html[data-modern-glass="true"] .panel textarea::placeholder,
+html[data-modern-glass="true"] #adminPanelView input::placeholder,
+html[data-modern-glass="true"] #adminPanelView textarea::placeholder,
+html[data-modern-glass="true"] #cartView input::placeholder,
+html[data-modern-glass="true"] #cartView textarea::placeholder {
+ color:#668398!important;opacity:1;
+}
+html[data-modern-glass="true"] .panel input:not([type="checkbox"]):not([type="radio"]):focus,
+html[data-modern-glass="true"] .panel textarea:focus,
+html[data-modern-glass="true"] .panel select:focus,
+html[data-modern-glass="true"] #adminPanelView input:not([type="checkbox"]):not([type="radio"]):focus,
+html[data-modern-glass="true"] #adminPanelView textarea:focus,
+html[data-modern-glass="true"] #adminPanelView select:focus {
+ border-color:#4b9ac4!important;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.98),0 0 0 3px rgba(82,164,207,.20),0 5px 16px rgba(37,91,122,.12)!important;
+ outline:none!important;
+}
+html[data-modern-glass="true"] .panel button.secondary,
+html[data-modern-glass="true"] #cartView button.secondary,
+html[data-modern-glass="true"] #adminPanelView .secondary,
+html[data-modern-glass="true"] #cartView #chooseDeliveryPointBtn,
+html[data-modern-glass="true"] #cartView #applyPromoButton {
+ background:linear-gradient(145deg,rgba(245,251,255,.94),rgba(205,231,246,.86))!important;
+ color:#205879!important;
+ border:1.5px solid rgba(105,170,205,.72)!important;
+ border-radius:13px!important;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.98),0 5px 16px rgba(37,91,122,.13)!important;
+ -webkit-backdrop-filter:blur(24px) saturate(1.7)!important;
+ backdrop-filter:blur(24px) saturate(1.7)!important;
+ transition:background .2s ease,border-color .2s ease,box-shadow .2s ease!important;
+}
+html[data-modern-glass="true"] .panel button.secondary:active,
+html[data-modern-glass="true"] #cartView button.secondary:active,
+html[data-modern-glass="true"] #adminPanelView .secondary:active {
+ background:linear-gradient(145deg,rgba(215,239,252,.98),rgba(183,220,241,.94))!important;
+ border-color:#5a9fc5!important;
+}
+html[data-modern-glass="true"] .panel button.primary,
+html[data-modern-glass="true"] #cartView button.primary,
+html[data-modern-glass="true"] #adminPanelView button.primary {
+ border:1.5px solid rgba(255,255,255,.96)!important;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 6px 18px rgba(37,91,122,.16)!important;
+}
+html[data-modern-glass="true"] #cartView #deliveryMapPanel #deliveryMap {
+ border:1.5px solid rgba(104,169,204,.62)!important;
+ box-shadow:0 5px 18px rgba(37,91,122,.10)!important;
+}
+
 </style>
 </head>
 <body>
