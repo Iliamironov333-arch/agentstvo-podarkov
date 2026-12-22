@@ -2918,7 +2918,7 @@ if (path === "/api/admin/packs" && method === "GET") {
           if (!orderId || !["product","custom"].includes(orderType)) return json({ error: "Укажите номер и тип заказа." }, 400, origin);
           if (orderType === "product") {
             const [order, items, payment, delivery, bundle, revisions] = await Promise.all([
-              env.DB.prepare("SELECT o.*,u.first_name,u.username FROM orders o LEFT JOIN users u ON u.telegram_id=o.telegram_id WHERE o.id=?").bind(orderId).first(),
+              env.DB.prepare("SELECT o.*,u.first_name,u.username,(SELECT cr.status FROM order_cancellation_requests cr WHERE cr.order_id=o.id AND cr.telegram_id=o.telegram_id ORDER BY cr.created_at DESC LIMIT 1) AS cancellation_status,(SELECT cr.reason FROM order_cancellation_requests cr WHERE cr.order_id=o.id AND cr.telegram_id=o.telegram_id ORDER BY cr.created_at DESC LIMIT 1) AS cancellation_reason FROM orders o LEFT JOIN users u ON u.telegram_id=o.telegram_id WHERE o.id=?").bind(orderId).first(),
               env.DB.prepare("SELECT product_title,quantity,image_url,delivery_status,delivered_at FROM order_items WHERE order_id=? ORDER BY id").bind(orderId).all(),
               env.DB.prepare("SELECT amount_stars,currency,status,created_at,confirmed_at FROM payments WHERE order_id=?").bind(orderId).first(),
               env.DB.prepare("SELECT address,delivery_details,delivery_note,distance_km,delivery_stars,priority_delivery,priority_stars FROM order_delivery WHERE order_id=?").bind(orderId).first(),
@@ -2930,7 +2930,7 @@ if (path === "/api/admin/packs" && method === "GET") {
             let giftBundle=null;try{giftBundle=bundle?JSON.parse(bundle.bundle_json||"{}"):null;}catch{giftBundle=null;}
             return json({ ok: true, order_type: orderType, order, items: items.results || [], payment: payment || null, delivery: delivery || null, gift_bundle:giftBundle, revisions:revisions.results||[], admin_status: meta.admin_status, history: meta.history, migrations_pending: meta.migrations_pending }, 200, origin);
           }
-          const order = await env.DB.prepare("SELECT c.*,o.payment_status,o.balance_applied_stars FROM custom_orders c LEFT JOIN orders o ON o.id=c.id AND o.telegram_id=c.telegram_id WHERE c.id=?").bind(orderId).first();
+          const order = await env.DB.prepare("SELECT c.*,o.payment_status,o.balance_applied_stars,(SELECT cr.status FROM order_cancellation_requests cr WHERE cr.order_id=c.id AND cr.telegram_id=c.telegram_id ORDER BY cr.created_at DESC LIMIT 1) AS cancellation_status,(SELECT cr.reason FROM order_cancellation_requests cr WHERE cr.order_id=c.id AND cr.telegram_id=c.telegram_id ORDER BY cr.created_at DESC LIMIT 1) AS cancellation_reason FROM custom_orders c LEFT JOIN orders o ON o.id=c.id AND o.telegram_id=c.telegram_id WHERE c.id=?").bind(orderId).first();
           if (!order) return json({ error: "Индивидуальный заказ не найден." }, 404, origin);
           const meta = await getAdminOrderMeta(env, orderType, order);
           return json({ ok: true, order_type: orderType, order, items: [], payment: null, admin_status: meta.admin_status, history: meta.history, migrations_pending: meta.migrations_pending }, 200, origin);
