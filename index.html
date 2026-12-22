@@ -5627,7 +5627,7 @@ function initAdminOrderCategories(){
   const paidSummary=document.createElement('summary');paidSummary.textContent='Оплаченные';paidSummary.style.cssText='cursor:pointer;font-weight:700;padding:9px 0';
   const paidList=document.createElement('div');paidList.className='admin-order-paid-list';paid.append(paidSummary,paidList);
   const cancelled=document.createElement('details');cancelled.className='admin-detail-line admin-order-cancelled';
-  const cancelledSummary=document.createElement('summary');cancelledSummary.textContent='Отменённые';cancelledSummary.style.cssText='cursor:pointer;font-weight:700;padding:9px 0';
+  const cancelledSummary=document.createElement('summary');cancelledSummary.textContent='🔐 Отменённые';cancelledSummary.style.cssText='cursor:pointer;font-weight:700;padding:9px 0';
   const cancelledList=document.createElement('div');cancelledList.className='admin-order-cancelled-list';cancelled.append(cancelledSummary,cancelledList);
   section.append(head,active,paid,cancelled);root.append(section);
   section._orderCounts={active:0,paid:0,cancelled:0};
@@ -7314,7 +7314,7 @@ async function loadMe() {
    const aiFolderEmpty=aiDraftLoadFailed?'<p class="muted">Не удалось загрузить список. Обновите раздел позже.</p>':'<p class="muted">Пока нет незавершённых заказов.</p>';
    const aiFolder='<details class="orders-collapsible" data-ai-drafts-folder open><summary><span>🎨 Незавершённые</span><small>'+unfinishedAi.length+'</small></summary>'+(aiDraftCards||aiFolderEmpty)+'</details>';
    root.innerHTML=aiFolder+(orders.length
-    ?activeOrders.map(renderOrder).join('')+collapsedGroup('paid','Оплаченные заказы',paidOrders)+collapsedGroup('cancelled','Отменённые заказы',cancelledOrders)
+    ?activeOrders.map(renderOrder).join('')+collapsedGroup('paid','Оплаченные заказы',paidOrders)+collapsedGroup('cancelled','🔐 Отменённые',cancelledOrders)
     :'<p class="muted">Пока обычных заказов нет.</p>');
    const paidDisclosure=root.querySelector('[data-orders-group="paid"]');if(paidDisclosure)paidDisclosure.open=paidWasOpen;
    const cancelledDisclosure=root.querySelector('[data-orders-group="cancelled"]');if(cancelledDisclosure)cancelledDisclosure.open=cancelledWasOpen;
