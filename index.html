@@ -7278,8 +7278,8 @@ async function loadMe() {
   const pc=document.getElementById('profileOrderCount');if(pc&&pc.textContent==='—')pc.textContent=orders.length;
   const root=document.getElementById('ordersList');
   if(root){
-   const paidWasOpen=root.querySelector('[data-orders-group="paid"]')?.open===true;
-   const cancelledWasOpen=root.querySelector('[data-orders-group="cancelled"]')?.open===true;
+   const unfinishedWasOpen=root.querySelector('[data-orders-folder="unfinished"]')?.open??true;
+   const completedWasOpen=root.querySelector('[data-orders-folder="completed"]')?.open??false;
    const escapeOrderText=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
    const renderOrder=o=>{
     const status=String(o.status||'').toLowerCase();
@@ -7308,14 +7308,20 @@ async function loadMe() {
    const cancelledOrders=orders.filter(o=>['cancelled','canceled'].includes(String(o.status||'').toLowerCase())||['cancelled','canceled'].includes(String(o.payment_status||'').toLowerCase()));
    const paidOrders=orders.filter(o=>!cancelledOrders.includes(o)&&(String(o.status||'').toLowerCase()==='paid'||String(o.payment_status||'').toLowerCase()==='paid'));
    const activeOrders=orders.filter(o=>!paidOrders.includes(o)&&!cancelledOrders.includes(o));
-   const collapsedGroup=(key,title,items)=>items.length?'<details class="orders-collapsible" data-orders-group="'+key+'"><summary><span>'+title+'</span><small>'+items.length+'</small></summary>'+items.map(renderOrder).join('')+'</details>':'';
-   const aiFolderEmpty=aiDraftLoadFailed?'<p class="muted">Не удалось загрузить список. Обновите раздел позже.</p>':'<p class="muted">Пока нет незавершённых заказов.</p>';
-   const aiFolder='<details class="orders-collapsible" data-ai-drafts-folder open><summary><span>🎨 Незавершённые</span><small>'+unfinishedAi.length+'</small></summary>'+(aiDraftCards||aiFolderEmpty)+'</details>';
-   root.innerHTML=aiFolder+(orders.length
-    ?activeOrders.map(renderOrder).join('')+collapsedGroup('paid','Оплаченные заказы',paidOrders)+collapsedGroup('cancelled','Отменённые заказы',cancelledOrders)
-    :'<p class="muted">Пока обычных заказов нет.</p>');
-   const paidDisclosure=root.querySelector('[data-orders-group="paid"]');if(paidDisclosure)paidDisclosure.open=paidWasOpen;
-   const cancelledDisclosure=root.querySelector('[data-orders-group="cancelled"]');if(cancelledDisclosure)cancelledDisclosure.open=cancelledWasOpen;
+   const unfinishedCount=unfinishedAi.length+activeOrders.length;
+   const completedOrders=[...paidOrders,...cancelledOrders];
+   const unfinishedContent=(aiDraftCards||aiFolderEmpty)+activeOrders.map(renderOrder).join('');
+   const unfinishedEmpty=aiDraftLoadFailed
+    ?'<p class="muted">Не удалось загрузить список. Обновите раздел позже.</p>'
+    :'<p class="muted">Незавершённых заказов пока нет.</p>';
+   const completedEmpty='<p class="muted">Завершённых заказов пока нет.</p>';
+   root.innerHTML=
+    '<details class="orders-collapsible" data-orders-folder="unfinished"><summary><span>🛍️ Незавершённые</span><small>'+unfinishedCount+'</small></summary>'+
+    (unfinishedCount?unfinishedContent:unfinishedEmpty)+'</details>'+
+    '<details class="orders-collapsible" data-orders-folder="completed"><summary><span>✓ Завершённые</span><small>'+completedOrders.length+'</small></summary>'+
+    (completedOrders.length?completedOrders.map(renderOrder).join(''):completedEmpty)+'</details>';
+   const unfinishedDisclosure=root.querySelector('[data-orders-folder="unfinished"]');if(unfinishedDisclosure)unfinishedDisclosure.open=unfinishedWasOpen;
+   const completedDisclosure=root.querySelector('[data-orders-folder="completed"]');if(completedDisclosure)completedDisclosure.open=completedWasOpen;
   }
  }catch(e){
   console.warn('Не удалось загрузить список заказов:',e);
