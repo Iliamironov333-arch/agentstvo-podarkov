@@ -5646,7 +5646,7 @@ function resetAdminOrderCategory(key){
  section.querySelector('.admin-order-paid-list')?.replaceChildren();
  section.querySelector('.admin-order-cancelled-list')?.replaceChildren();
  const paid=section.querySelector('.admin-order-paid');if(paid){paid.open=false;paid.hidden=true;}
- const cancelled=section.querySelector('.admin-order-cancelled');if(cancelled){cancelled.open=false;cancelled.hidden=true;}
+ const cancelled=section.querySelector('.admin-order-cancelled');if(cancelled){cancelled.open=false;cancelled.hidden=false;}
  if(key==='assistant'){
   section._assistantFolderCounts={unfinished:0,recent:0,older:0,paid:0,cancelled:0};
   section.querySelectorAll('[data-assistant-folder],.admin-assistant-empty').forEach(node=>node.remove());
@@ -5700,8 +5700,8 @@ function finishAdminOrderCategory(key){
  if(!counts.active){const empty=document.createElement('p');empty.className='muted';empty.textContent='Нет неоплаченных или незавершённых заказов.';section.querySelector('.admin-order-active-list')?.append(empty);}
  const paid=section.querySelector('.admin-order-paid'),paidSummary=section.querySelector('.admin-order-paid summary');
  if(paid){paid.hidden=!counts.paid;if(paidSummary)paidSummary.textContent='Оплаченные · '+counts.paid;}
- const cancelled=section.querySelector('.admin-order-cancelled'),cancelledSummary=section.querySelector('.admin-order-cancelled summary');
- if(cancelled){cancelled.hidden=!counts.cancelled;if(cancelledSummary)cancelledSummary.textContent='Отменённые · '+counts.cancelled;}
+ const cancelled=section.querySelector('.admin-order-cancelled'),cancelledSummary=section.querySelector('.admin-order-cancelled summary'),cancelledList=section.querySelector('.admin-order-cancelled-list');
+ if(cancelled){cancelled.hidden=false;if(cancelledSummary)cancelledSummary.textContent='🔐 Отменённые · '+counts.cancelled;if(!counts.cancelled&&cancelledList){const empty=document.createElement('p');empty.className='muted';empty.textContent='Отменённых заказов пока нет.';cancelledList.replaceChildren(empty);}}
 }
 
 async function loadAdminOrders() {
@@ -7311,12 +7311,10 @@ async function loadMe() {
    const cancelledOrders=orders.filter(o=>['cancelled','canceled'].includes(String(o.status||'').toLowerCase())||['cancelled','canceled'].includes(String(o.payment_status||'').toLowerCase())||['requested','approved'].includes(String(o.cancellation_status||'').toLowerCase()));
    const paidOrders=orders.filter(o=>!cancelledOrders.includes(o)&&(String(o.status||'').toLowerCase()==='paid'||String(o.payment_status||'').toLowerCase()==='paid'));
    const activeOrders=orders.filter(o=>!paidOrders.includes(o)&&!cancelledOrders.includes(o));
-   const collapsedGroup=(key,title,items)=>items.length?'<details class="orders-collapsible" data-orders-group="'+key+'"><summary><span>'+title+'</span><small>'+items.length+'</small></summary>'+items.map(renderOrder).join('')+'</details>':'';
+   const collapsedGroup=(key,title,items,always=false)=>items.length||always?'<details class="orders-collapsible" data-orders-group="'+key+'"><summary><span>'+title+'</span><small>'+items.length+'</small></summary>'+(items.length?items.map(renderOrder).join(''):'<p class="muted">Отменённых заказов пока нет.</p>')+'</details>':'';
    const aiFolderEmpty=aiDraftLoadFailed?'<p class="muted">Не удалось загрузить список. Обновите раздел позже.</p>':'<p class="muted">Пока нет незавершённых заказов.</p>';
    const aiFolder='<details class="orders-collapsible" data-ai-drafts-folder open><summary><span>🎨 Незавершённые</span><small>'+unfinishedAi.length+'</small></summary>'+(aiDraftCards||aiFolderEmpty)+'</details>';
-   root.innerHTML=aiFolder+(orders.length
-    ?activeOrders.map(renderOrder).join('')+collapsedGroup('paid','Оплаченные заказы',paidOrders)+collapsedGroup('cancelled','🔐 Отменённые',cancelledOrders)
-    :'<p class="muted">Пока обычных заказов нет.</p>');
+   root.innerHTML=aiFolder+activeOrders.map(renderOrder).join('')+collapsedGroup('paid','Оплаченные заказы',paidOrders)+collapsedGroup('cancelled','🔐 Отменённые',cancelledOrders,true)+(orders.length?'':'<p class="muted">Пока обычных заказов нет.</p>');
    const paidDisclosure=root.querySelector('[data-orders-group="paid"]');if(paidDisclosure)paidDisclosure.open=paidWasOpen;
    const cancelledDisclosure=root.querySelector('[data-orders-group="cancelled"]');if(cancelledDisclosure)cancelledDisclosure.open=cancelledWasOpen;
   }
