@@ -5599,7 +5599,8 @@ let adminAiOrdersCache=[];
 function adminOrderBucket(order){
  const payment=String(order.payment_status||'').toLowerCase();
  const status=String(order.admin_status||order.status||'').toLowerCase();
- if(['cancelled','canceled','refunded'].includes(payment)||['cancelled','canceled'].includes(status))return 'cancelled';
+ const cancellation=String(order.cancellation_status||'').toLowerCase();
+ if(['requested','approved','cancelled','canceled'].includes(cancellation)||['cancelled','canceled','refunded'].includes(payment)||['cancelled','canceled'].includes(status))return 'cancelled';
  if(payment==='paid'||status==='paid')return 'paid';
  return 'active';
 }
