@@ -2912,7 +2912,7 @@ html[data-modern-glass="true"] .announcement-carousel-dots span.active{
    <label>Текст сообщения<textarea id="adminCampaignBody" rows="5" maxlength="4000" placeholder="Сообщение, которое получат пользователи"></textarea></label>
    <label>Аудитория<select id="adminCampaignAudience" onchange="updateCampaignAudienceUi()"><option value="all">Все пользователи</option><option value="buyers">Покупатели с подтверждённой оплатой</option><option value="inactive">Неактивные 30 дней</option><option value="selected">Выбранные покупатели</option></select></label>
    <div id="adminCampaignIdsWrap" class="hidden"><div class="campaign-picker-head"><label for="adminCampaignUserSearch">Найти покупателя</label><input id="adminCampaignUserSearch" placeholder="Имя, @username или Telegram ID" oninput="filterCampaignUsers()"><div class="campaign-picker-actions"><button class="secondary" type="button" onclick="selectVisibleCampaignUsers(true)">Выбрать показанных</button><button class="secondary" type="button" onclick="selectVisibleCampaignUsers(false)">Снять выбор</button></div><p id="adminCampaignSelectedCount" class="muted">Выбрано: 0</p></div><div id="adminCampaignUsersList" class="campaign-user-list" aria-label="Список покупателей"></div></div>
-   <label>Изображение для рассылки (необязательно)<input id="adminCampaignImageFile" type="file" accept="image/jpeg,image/png,image/webp" onchange="uploadCampaignImage(this)"><small class="muted">Нажмите «Выбрать файл», чтобы открыть галерею устройства. JPG, PNG или WEBP, до 5 МБ.</small></label><input type="hidden" id="adminCampaignMediaUrl"><p id="adminCampaignImageUploadStatus" class="notice" aria-live="polite"></p>
+   <label>Изображение для рассылки (необязательно)<input id="adminCampaignImageFile" type="file" accept="image/jpeg,image/png,image/webp" onchange="uploadCampaignImage(this)"><small class="muted">Нажмите «Выбрать файл», чтобы открыть галерею устройства. JPG, PNG или WEBP, до 50 МБ.</small></label><input type="hidden" id="adminCampaignMediaUrl"><p id="adminCampaignImageUploadStatus" class="notice" aria-live="polite"></p>
    <label>Дата и время отправки (по местному времени устройства)<input id="adminCampaignScheduledAt" type="datetime-local"><small class="muted">Оставьте пустым, если хотите выбрать «Отправить сейчас».</small></label>
    <label>Кнопка внизу сообщения<select id="adminCampaignButtonChoice"><option value="">Без кнопки</option><option value="owner">Написать владельцу</option><option value="app">Открыть мини-приложение</option></select></label>
    <div id="adminCampaignImagePreview" class="hidden"></div>
@@ -6347,7 +6347,7 @@ async function prepareAdminProductImage(file){
  ctx.fillStyle='#ffffff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close?.();
  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',0.82));
  if(!blob)throw new Error('Не удалось сжать изображение.');
- if(blob.size>5*1024*1024)throw new Error('Фото после сжатия больше 5 МБ. Выберите изображение поменьше.');
+ if(blob.size>50*1024*1024)throw new Error('Фото после подготовки больше 50 МБ. Выберите изображение поменьше.');
  return new File([blob],'product-image.webp',{type:blob.type||'image/webp'});
 }
 async function saveAdminProduct(){
@@ -6915,8 +6915,8 @@ function handleSupportImageSelect(event){
  if(!["image/jpeg","image/png","image/webp"].includes(file.type)){
   toast("Поддерживаются фотографии JPG, PNG и WEBP.");event.target.value="";return;
  }
- if(file.size<1||file.size>5*1024*1024){
-  toast("Размер фотографии не должен превышать 5 МБ.");event.target.value="";return;
+ if(file.size<1||file.size>50*1024*1024){
+  toast("Размер фотографии не должен превышать 50 МБ.");event.target.value="";return;
  }
  if(supportImagePreviewUrl)URL.revokeObjectURL(supportImagePreviewUrl);
  supportSelectedImage=file;supportImagePreviewUrl=URL.createObjectURL(file);
