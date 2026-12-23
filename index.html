@@ -2437,6 +2437,60 @@ html[data-modern-glass="true"] #menuView .home-review-card {
 }
 
 
+
+/* Announcement carousel: clear contrast for every text and control on glass. */
+html[data-modern-glass="true"] .announcement-slide{
+  background:linear-gradient(135deg,#f3f9ff 0%,#dceeff 100%)!important;
+  background-color:#e8f4ff!important;
+  color:#17364f!important;
+  border:1px solid #79a8cc!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.98),0 9px 24px rgba(25,65,96,.18)!important;
+  -webkit-backdrop-filter:blur(16px) saturate(1.25)!important;
+  backdrop-filter:blur(16px) saturate(1.25)!important;
+}
+html[data-modern-glass="true"] .announcement-slide h3{
+  color:#102f49!important;font-weight:800!important;text-shadow:none!important;
+}
+html[data-modern-glass="true"] .announcement-slide p,
+html[data-modern-glass="true"] .announcement-slide .announcement-poll-note{
+  color:#36566f!important;opacity:1!important;
+}
+html[data-modern-glass="true"] .announcement-slide .announcement-emoji{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-width:42px;min-height:42px;margin-bottom:8px;padding:5px;
+  border:1px solid #a9c8e0;border-radius:13px;
+  background:rgba(255,255,255,.88);
+  box-shadow:0 3px 9px rgba(24,62,92,.10);
+}
+html[data-modern-glass="true"] .announcement-slide .announcement-cta{
+  background:linear-gradient(135deg,#205d83,#123f60)!important;
+  color:#fff!important;border:1px solid #0e3855!important;
+  box-shadow:0 3px 9px rgba(15,55,82,.2)!important;
+}
+html[data-modern-glass="true"] .announcement-poll-options button{
+  background:#fff!important;color:#173e5a!important;
+  border:1px solid #7fa9c8!important;font-weight:650!important;
+  box-shadow:0 2px 6px rgba(24,62,92,.08)!important;
+}
+html[data-modern-glass="true"] .announcement-poll-options button:disabled{
+  background:#dcebf6!important;color:#234a66!important;opacity:1!important;
+}
+html[data-modern-glass="true"] .announcement-poll-result{
+  background:rgba(255,255,255,.88)!important;
+  color:#173e5a!important;border:1px solid #8aafca!important;
+}
+html[data-modern-glass="true"] .announcement-poll-result:before{
+  background:#75acd2!important;opacity:.42;
+}
+html[data-modern-glass="true"] .announcement-poll-result span{
+  color:#12344e!important;font-weight:700!important;
+}
+html[data-modern-glass="true"] .announcement-carousel-dots span{
+  background:#6489a5!important;opacity:.65!important;
+}
+html[data-modern-glass="true"] .announcement-carousel-dots span.active{
+  background:#174f73!important;opacity:1!important;
+}
 </style>
 </head>
 <body>
