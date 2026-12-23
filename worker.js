@@ -1564,7 +1564,7 @@ export default {
         const file=form.get("image");
         if(!file||typeof file.arrayBuffer!=="function")return json({error:"Выберите фотографию."},400,origin);
         if(!["image/jpeg","image/png","image/webp"].includes(file.type))return json({error:"Поддерживаются только JPG, PNG и WEBP."},400,origin);
-        if(file.size<1||file.size>5*1024*1024)return json({error:"Размер фотографии должен быть от 1 байта до 5 МБ."},413,origin);
+        if(file.size<1||file.size>50*1024*1024)return json({error:"Размер фотографии должен быть от 1 байта до 50 МБ."},413,origin);
         if(!env.CLOUDINARY_API_KEY||!env.CLOUDINARY_API_SECRET)return json({error:"Хранилище фотографий временно не настроено."},503,origin);
         const cloudName="dzdxfmsn",timestamp=Math.floor(Date.now()/1000),publicId="agent-chat-"+crypto.randomUUID();
         const signatureParams={folder:"agentstvo-podarkov",public_id:publicId,timestamp:String(timestamp)};
@@ -2243,7 +2243,7 @@ if (path === "/api/admin/packs" && method === "GET") {
           const form=await request.formData(),file=form.get("image");
           if(!file||typeof file.arrayBuffer!=="function")return json({error:"Выберите файл изображения."},400,origin);
           if(!["image/jpeg","image/png","image/webp"].includes(file.type))return json({error:"Поддерживаются только JPG, PNG и WEBP."},400,origin);
-          if(file.size<1||file.size>5*1024*1024)return json({error:"Размер изображения должен быть от 1 байта до 5 МБ."},413,origin);
+          if(file.size<1||file.size>5*1024*1024)return json({error:"Размер изображения должен быть от 1 байта до 50 МБ."},413,origin);
           if(!env.CLOUDINARY_API_KEY||!env.CLOUDINARY_API_SECRET)return json({error:"Cloudinary не настроен."},503,origin);
           const cloudName="dzdxfmsn",timestamp=Math.floor(Date.now()/1000),publicId="campaign-"+crypto.randomUUID();
           const signatureParams={folder:"agentstvo-podarkov",public_id:publicId,timestamp:String(timestamp)};
@@ -2264,7 +2264,7 @@ if (path === "/api/admin/packs" && method === "GET") {
           const file=form.get("image");
           if(!/^\\d{1,12}$/.test(id)||!file||typeof file.arrayBuffer!=="function")return json({error:"Выберите объявление и фотографию."},400,origin);
           if(!["image/jpeg","image/png","image/webp"].includes(file.type))return json({error:"Поддерживаются только JPG, PNG и WEBP."},400,origin);
-          if(file.size<1||file.size>5*1024*1024)return json({error:"Размер изображения после сжатия не должен превышать 5 МБ."},413,origin);
+          if(file.size<1||file.size>5*1024*1024)return json({error:"Размер изображения не должен превышать 50 МБ."},413,origin);
           if(!env.CLOUDINARY_API_KEY||!env.CLOUDINARY_API_SECRET)return json({error:"Cloudinary ещё не подключён: проверьте секреты Worker."},503,origin);
           const announcement=await env.DB.prepare("SELECT id FROM announcements WHERE id=?").bind(Number(id)).first();
           if(!announcement)return json({error:"Сначала сохраните объявление."},404,origin);
@@ -2291,7 +2291,7 @@ if (path === "/api/admin/packs" && method === "GET") {
           const file = form.get("image");
           if (!id || !file || typeof file.arrayBuffer !== "function") return json({error:"Выберите товар и файл изображения."},400,origin);
           if (!["image/jpeg","image/png","image/webp"].includes(file.type)) return json({error:"Поддерживаются только JPG, PNG и WEBP."},400,origin);
-          if (file.size < 1 || file.size > 900*1024) return json({error:"Размер изображения после сжатия не должен превышать 5 МБ."},413,origin);
+          if (file.size < 1 || file.size > 50*1024*1024) return json({error:"Размер изображения после сжатия не должен превышать 5 МБ."},413,origin);
           if (!env.CLOUDINARY_API_KEY || !env.CLOUDINARY_API_SECRET) return json({error:"Cloudinary ещё не подключён: добавьте CLOUDINARY_API_KEY и CLOUDINARY_API_SECRET в секреты Worker."},503,origin);
           const product = await env.DB.prepare("SELECT id FROM products WHERE id=?").bind(id).first();
           if (!product) return json({error:"Сначала сохраните товар."},404,origin);
