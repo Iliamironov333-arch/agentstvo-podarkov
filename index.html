@@ -2768,7 +2768,7 @@ html[data-modern-glass="true"] .announcement-carousel-dots span.active{
      <span class="admin-product-category-title">Категория товара</span>
      <div id="adminProductCategoryChoices" class="admin-product-category-choices" aria-label="Выберите категорию"></div>
      <div class="admin-product-category-add"><input id="adminProductNewCategory" maxlength="60" placeholder="Название новой категории"><button class="secondary" type="button" onclick="addAdminProductCategory()">＋ Добавить</button></div>
-     <small class="muted">Отметьте одну категорию галочкой. Новая категория появится в списке после сохранения товара.</small>
+     <small class="muted">Можно выбрать несколько категорий. Новая категория появится в списке после сохранения товара.</small>
     </div>
     <label>Цена в Telegram Stars<input id="adminProductPrice" type="number" min="0" max="1000000" step="1" inputmode="numeric" placeholder="Цена"></label>
     <label>Публикация<select id="adminProductActive"><option value="0">Черновик — не виден покупателям</option><option value="1">Опубликован в каталоге</option></select></label>
@@ -3275,7 +3275,7 @@ async function loadProducts() {
  try {
   const data = await apiFetch('/api/products');
   if (!Array.isArray(data.products)) throw new Error('Сервер вернул некорректный каталог.');
-  products = data.products.map(p => [String(p.id),String(p.title),Number(p.price_stars),p.emoji || '🎁',p.category || 'art',p.image_url || null,p.description || '',Number(p.is_new)===1]);
+  products = data.products.map(p => [String(p.id),String(p.title),Number(p.price_stars),p.emoji || '🎁',p.category || 'art',p.image_url || null,p.description || '',Number(p.is_new)===1,p.created_at||null,Array.isArray(p.category_ids)?p.category_ids:(p.category?[p.category]:[])]);
   // IDs in D1 are TEXT (often UUIDs). Never coerce them to Number: UUIDs become NaN and collide as one cart key.
   const validProductIds=new Set(products.map(product=>String(product[0])));
   const cleanCart={};
@@ -3914,7 +3914,7 @@ function drawProducts() {
    const created=Date.parse(String(p[8]).replace(' ','T')+'Z');
    return Number.isFinite(created) && now-created<=30*24*60*60*1000 && now>=created;
   }
-  return p[4]===activeFilter;
+  return (Array.isArray(p[9])&&p[9].includes(activeFilter))||p[4]===activeFilter;
  });
  if(Array.isArray(semanticSearchProductIds)){const rank=new Map(semanticSearchProductIds.map((id,index)=>[String(id),index]));shown.sort((a,b)=>(rank.get(String(a[0]))??9999)-(rank.get(String(b[0]))??9999));}
  document.getElementById('count').textContent = packsOnly ? `${surprisePacks.length} паков` : `${shown.length} работ`;
@@ -6277,32 +6277,32 @@ async function purchaseSurprisePack(packId,button){
   await loadSurprisePacks();await loadMe();showPackReveal(result);toast('Пак успешно открыт!');
  }catch(error){toast(error.message||'Не удалось открыть пак.');if(button)button.disabled=false;}
 }
-function renderAdminProductCategoryChoices(selected=''){
+function readAdminProductCategories(value){
+ try{const parsed=JSON.parse(String(value||'[]'));return Array.isArray(parsed)?[...new Set(parsed.map(x=>String(x||'').trim()).filter(Boolean))]:[];}catch{return String(value||'').trim()?[String(value).trim()]:[];}
+}
+function renderAdminProductCategoryChoices(selected=[]){
  const root=document.getElementById('adminProductCategoryChoices');if(!root)return;
  const hidden=document.getElementById('adminProductCategory');
- const current=String(selected||hidden?.value||'').trim();
- const options=Array.from(new Set([...(window.adminProductCategoryOptions||[]),...(current?[current]:[])])).sort((a,b)=>a.localeCompare(b,'ru'));
+ const current=Array.isArray(selected)?selected:readAdminProductCategories(selected||hidden?.value);
+ const chosen=new Set(current);
+ const options=Array.from(new Set([...(window.adminProductCategoryOptions||[]),...current])).sort((a,b)=>a.localeCompare(b,'ru'));
  root.replaceChildren();
  options.forEach(category=>{
-  const label=document.createElement('label');label.className='admin-product-category-choice'+(category===current?' selected':'');
-  const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.checked=category===current;checkbox.setAttribute('aria-label','Выбрать категорию '+category);
-  checkbox.addEventListener('change',()=>{
-   if(checkbox.checked){if(hidden)hidden.value=category;renderAdminProductCategoryChoices(category);}
-   else if(hidden?.value===category){hidden.value='';renderAdminProductCategoryChoices('');}
-  });
-  const name=document.createElement('span');name.textContent=category;
-  label.append(checkbox,name);root.append(label);
+  const label=document.createElement('label');label.className='admin-product-category-choice'+(chosen.has(category)?' selected':'');
+  const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.checked=chosen.has(category);checkbox.setAttribute('aria-label','Выбрать категорию '+category);
+  checkbox.addEventListener('change',()=>{if(checkbox.checked)chosen.add(category);else chosen.delete(category);if(hidden)hidden.value=JSON.stringify([...chosen]);label.classList.toggle('selected',checkbox.checked);});
+  const name=document.createElement('span');name.textContent=category;label.append(checkbox,name);root.append(label);
  });
+ if(hidden)hidden.value=JSON.stringify([...chosen]);
 }
 function addAdminProductCategory(){
  const input=document.getElementById('adminProductNewCategory');const value=String(input?.value||'').trim().slice(0,60);
  if(!value){toast('Введите название новой категории.');return;}
  const category=/^art$/i.test(value)?'art':value;
  window.adminProductCategoryOptions=Array.from(new Set([...(window.adminProductCategoryOptions||[]),category]));
- const hidden=document.getElementById('adminProductCategory');if(hidden)hidden.value=category;
- if(input)input.value='';
- renderAdminProductCategoryChoices(category);
- toast('Категория добавлена. Она сохранится вместе с товаром.');
+ const hidden=document.getElementById('adminProductCategory');const selected=readAdminProductCategories(hidden?.value);
+ if(!selected.includes(category))selected.push(category);
+ if(input)input.value='';renderAdminProductCategoryChoices(selected);toast('Категория добавлена к выбору. Она сохранится вместе с товаром.');
 }
 function newAdminProduct(){
  const editor=document.getElementById('adminProductEditor');if(!editor)return;
@@ -6311,8 +6311,8 @@ function newAdminProduct(){
  document.getElementById('adminProductTitle').value='';
  document.getElementById('adminProductDescription').value='';
  resetAdminProductImage('');
- document.getElementById('adminProductCategory').value='';
- renderAdminProductCategoryChoices('');
+ document.getElementById('adminProductCategory').value='[]';
+ renderAdminProductCategoryChoices([]);
  document.getElementById('adminProductNewCategory').value='';
  document.getElementById('adminProductPrice').value='';
  document.getElementById('adminProductActive').value='0';
@@ -6325,8 +6325,10 @@ function editAdminProduct(product){
  document.getElementById('adminProductTitle').value=product.title||'';
  document.getElementById('adminProductDescription').value=product.description||'';
  resetAdminProductImage(product.image_url||'');
- document.getElementById('adminProductCategory').value=/^art$/i.test(String(product.category||''))?'art':(product.category||'');
- renderAdminProductCategoryChoices(document.getElementById('adminProductCategory').value);
+ const selectedCategories=Array.isArray(product.category_ids)?product.category_ids:readAdminProductCategories(product.category_ids||'');
+ if(!selectedCategories.length&&product.category)selectedCategories.push(/^art$/i.test(String(product.category))?'art':String(product.category));
+ document.getElementById('adminProductCategory').value=JSON.stringify(selectedCategories);
+ renderAdminProductCategoryChoices(selectedCategories);
  document.getElementById('adminProductNewCategory').value='';
  document.getElementById('adminProductPrice').value=String(product.price_stars??0);
  document.getElementById('adminProductActive').value=Number(product.is_active)===1?'1':'0';
@@ -6356,7 +6358,7 @@ async function saveAdminProduct(){
   title:document.getElementById('adminProductTitle').value.trim(),
   description:document.getElementById('adminProductDescription').value.trim(),
   image_url:document.getElementById('adminProductImageUrl').value.trim(),
-  category:document.getElementById('adminProductCategory').value.trim(),
+  categories:readAdminProductCategories(document.getElementById('adminProductCategory').value),
   price_stars:Number(document.getElementById('adminProductPrice').value),
   is_active:document.getElementById('adminProductActive').value==='1',
 
