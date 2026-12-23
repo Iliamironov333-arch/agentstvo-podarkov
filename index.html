@@ -7933,3 +7933,74 @@ function toggleHomeVipPause(){
 
 </body>
 </html>
+
+
+ 
+/* AGENCY_DISTINCT_INPUT_SURFACES_V1
+   Glass remains on cards and panels. Form controls are separate, crisp surfaces:
+   no backdrop blur, stronger edge contrast and a restrained inset highlight. */
+html[data-modern-glass="true"] input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not(.catalog-search-wrap input),
+html[data-modern-glass="true"] textarea,
+html[data-modern-glass="true"] select,
+html[data-modern-glass="true"] [contenteditable="true"] {
+  background: #f5f9fc !important;
+  background-color: #f5f9fc !important;
+  color: #20394c !important;
+  border: 1.5px solid #9db6c8 !important;
+  border-radius: 12px !important;
+  box-shadow: inset 0 1px 2px rgba(28,55,76,.08), 0 1px 2px rgba(28,55,76,.05) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+html[data-modern-glass="true"] input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus,
+html[data-modern-glass="true"] textarea:focus,
+html[data-modern-glass="true"] select:focus,
+html[data-modern-glass="true"] [contenteditable="true"]:focus {
+  background: #ffffff !important;
+  border-color: #4f91b8 !important;
+  box-shadow: 0 0 0 3px rgba(79,145,184,.18), inset 0 1px 2px rgba(28,55,76,.06) !important;
+  outline: none !important;
+}
+html[data-modern-glass="true"] body.dark-theme input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+html[data-modern-glass="true"] body.dark-theme textarea,
+html[data-modern-glass="true"] body.dark-theme select,
+html[data-modern-glass="true"] body.dark-theme [contenteditable="true"] {
+  background: #202a35 !important;
+  background-color: #202a35 !important;
+  color: #f1f5f9 !important;
+  border-color: #647d92 !important;
+}
+html[data-modern-glass="true"] body.dark-theme input:focus,
+html[data-modern-glass="true"] body.dark-theme textarea:focus,
+html[data-modern-glass="true"] body.dark-theme select:focus,
+html[data-modern-glass="true"] body.dark-theme [contenteditable="true"]:focus {
+  background: #263545 !important;
+  border-color: #8bc6e8 !important;
+  box-shadow: 0 0 0 3px rgba(139,198,232,.2) !important;
+}
+html[data-modern-glass="true"] input::placeholder,
+html[data-modern-glass="true"] textarea::placeholder {
+  color: #71879a !important;
+  opacity: 1 !important;
+}
+html[data-modern-glass="true"] body.dark-theme input::placeholder,
+html[data-modern-glass="true"] body.dark-theme textarea::placeholder {
+  color: #a9bac8 !important;
+}
+html[data-modern-glass="true"] .catalog-search-wrap input {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+/* Keep glass on the outer panel, never on a field nested inside it. */
+html[data-modern-glass="true"] .panel input,
+html[data-modern-glass="true"] .panel textarea,
+html[data-modern-glass="true"] .panel select,
+html[data-modern-glass="true"] .admin-category-section input,
+html[data-modern-glass="true"] .admin-category-section textarea,
+html[data-modern-glass="true"] .admin-category-section select {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
