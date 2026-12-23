@@ -149,7 +149,9 @@ function promoEligibleSubtotal(catalog, quantities, promo) {
   for (const [id, qty] of quantities) {
     const product = catalog.find(item => String(item.id) === String(id));
     if (!product) continue;
-    if (!scoped || productIds.includes(String(id)) || categoryIds.includes(String(product.category || ""))) {
+    let productCategories=[];try{const parsed=JSON.parse(product.category_ids||"[]");if(Array.isArray(parsed))productCategories=parsed.map(String);}catch{}
+    if(!productCategories.length&&product.category)productCategories=[String(product.category)];
+    if (!scoped || productIds.includes(String(id)) || categoryIds.some(category=>productCategories.includes(category))) {
       eligible += Number(product.price_stars) * Number(qty);
     }
   }
