@@ -2494,6 +2494,13 @@ html[data-modern-glass="true"] .announcement-carousel-dots span.active{
 /* Multi-photo product gallery */
 .admin-product-images-preview{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:9px}
 .admin-product-image-thumb{min-width:0;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--panel);display:grid;gap:7px}
+/* Фото товара: одна горизонтальная лента с перетаскиванием по долгому нажатию. */
+.admin-product-images-preview{display:flex;flex-wrap:nowrap;align-items:stretch;gap:9px;overflow-x:auto;overflow-y:hidden;padding:4px 2px 10px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;touch-action:pan-x;overscroll-behavior-x:contain}
+.admin-product-image-thumb{flex:0 0 112px;width:112px;scroll-snap-align:start;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}
+.admin-product-image-thumb img{pointer-events:none}
+.admin-product-image-thumb.is-pressing{border-color:var(--gold);box-shadow:0 0 0 2px color-mix(in srgb,var(--gold) 28%,transparent)}
+.admin-product-image-thumb.is-dragging{opacity:.72;border-color:var(--gold);box-shadow:0 8px 24px #0003;cursor:grabbing;transform:scale(.97)}
+.admin-product-images-help{display:block;margin:4px 0 8px;color:var(--muted);font-size:12px;line-height:1.4}
 .admin-product-image-thumb img{display:block;width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:8px;background:var(--panel2)}
 .admin-product-image-thumb-meta{display:grid;gap:6px;min-width:0}
 .admin-product-image-thumb-meta small{font-size:11px;color:var(--muted)}
@@ -2777,7 +2784,7 @@ html[data-modern-glass="true"] .announcement-carousel-dots span.active{
     <input type="hidden" id="adminProductId">
     <label>Название<input id="adminProductTitle" maxlength="120" placeholder="Название работы"></label>
     <label>Описание<textarea id="adminProductDescription" rows="3" maxlength="2000" placeholder="Расскажите о работе"></textarea></label>
-    <input type="hidden" id="adminProductImageUrl"><label>Фотографии работы<input id="adminProductImage" type="file" accept="image/*" multiple onchange="previewAdminProductImage(this)"><small class="muted">Можно выбрать сразу несколько фотографий. На редактировании текущие фото сохраняются; новые добавятся в конец. Удалите ненужные снимки кнопкой под ними.</small></label><div id="adminProductImagePreviewBox" class="admin-product-images-preview"></div>
+    <input type="hidden" id="adminProductImageUrl"><label>Фотографии работы<input id="adminProductImage" type="file" accept="image/*" multiple onchange="previewAdminProductImage(this)"><small class="muted">Можно выбрать сразу несколько фотографий. Удерживайте фото и перетащите его, чтобы изменить порядок. Кнопка «Убрать» удаляет снимок.</small></label><div id="adminProductImagePreviewBox" class="admin-product-images-preview"></div>
     <input type="hidden" id="adminProductCategory">
     <div class="admin-product-category-picker">
      <span class="admin-product-category-title">Категория товара</span>
@@ -4141,7 +4148,7 @@ function openProductDetail(product){
   const updateActive=()=>{const width=Math.max(1,track.clientWidth),next=Math.max(0,Math.min(galleryUrls.length-1,Math.round(track.scrollLeft/width)));if(next===activePhoto)return;activePhoto=next;bars.forEach((bar,index)=>bar.classList.toggle('active',index===activePhoto));};
   track.addEventListener('scroll',updateActive,{passive:true});image.append(track);if(galleryUrls.length>1)image.append(indicators);
   image.setAttribute('role','group');image.setAttribute('aria-label',galleryUrls.length+' фотографий товара');
-  track.addEventListener('click',event=>{if(event.target?.tagName==='IMG'){const viewer=modal.querySelector('.work-image-viewer'),viewerImg=viewer.querySelector('img');viewerImg.src=galleryUrls[activePhoto]||galleryUrls[0];viewerImg.alt=product[1];viewer.classList.add('open');}});
+  track.addEventListener('click',event=>{const clickedSlide=event.target?.closest('.work-detail-gallery-slide');if(clickedSlide&&event.target?.tagName==='IMG'){const clickedIndex=Array.prototype.indexOf.call(track.children,clickedSlide);const viewer=modal.querySelector('.work-image-viewer'),viewerImg=viewer.querySelector('img');viewerImg.src=galleryUrls[clickedIndex]||galleryUrls[0];viewerImg.alt=product[1]+' — фото '+(clickedIndex+1);viewer.classList.add('open');}});
  }else image.textContent=product[3]||'🎁';
  const title=document.createElement('h2');title.textContent=product[1];
  const description=document.createElement('p');description.className='work-detail-description';description.textContent=product[6]||'Описание этой работы скоро появится.';
@@ -6025,13 +6032,59 @@ async function loadAdminOrphanImages(){
 }
 
 let adminProductImages=[];
+let adminImageDragState=null;
+function setupAdminProductImageReordering(box){
+ if(!box||box.dataset.reorderReady==='1')return;
+ box.dataset.reorderReady='1';
+ let pressTimer=null,pointerId=null,startX=0,startY=0,dragging=false;
+ const clearPress=()=>{if(pressTimer)clearTimeout(pressTimer);pressTimer=null;box.querySelectorAll('.is-pressing').forEach(el=>el.classList.remove('is-pressing'));};
+ box.addEventListener('pointerdown',event=>{
+  const card=event.target.closest('.admin-product-image-thumb');
+  if(!card||event.target.closest('button')||event.button>0)return;
+  clearPress();pointerId=event.pointerId;startX=event.clientX;startY=event.clientY;dragging=false;
+  card.classList.add('is-pressing');
+  pressTimer=setTimeout(()=>{
+   const current=box.querySelector('.admin-product-image-thumb[data-image-index="'+card.dataset.imageIndex+'"]');
+   if(!current)return;
+   dragging=true;current.classList.remove('is-pressing');current.classList.add('is-dragging');
+   try{box.setPointerCapture(pointerId)}catch{}
+  },420);
+ });
+ box.addEventListener('pointermove',event=>{
+  if(pointerId!==event.pointerId)return;
+  if(!dragging){
+   if(Math.hypot(event.clientX-startX,event.clientY-startY)>9)clearPress();
+   return;
+  }
+  event.preventDefault();
+  const dragged=box.querySelector('.is-dragging');if(!dragged)return;
+  const under=document.elementFromPoint(event.clientX,event.clientY)?.closest('.admin-product-image-thumb');
+  if(!under||under===dragged)return;
+  const from=Number(dragged.dataset.imageIndex),to=Number(under.dataset.imageIndex);
+  if(!Number.isInteger(from)||!Number.isInteger(to)||from===to)return;
+  const moved=adminProductImages.splice(from,1)[0];adminProductImages.splice(to,0,moved);
+  renderAdminProductImagePreviews();
+  const next=box.querySelector('.admin-product-image-thumb[data-image-index="'+to+'"]');
+  if(next)next.classList.add('is-dragging');
+ });
+ const finish=event=>{
+  if(pointerId!==null&&event.pointerId!==pointerId)return;
+  clearPress();
+  box.querySelectorAll('.is-dragging').forEach(el=>el.classList.remove('is-dragging'));
+  if(dragging)renderAdminProductImagePreviews();
+  try{if(pointerId!==null&&box.hasPointerCapture(pointerId))box.releasePointerCapture(pointerId)}catch{}
+  pointerId=null;dragging=false;
+ };
+ box.addEventListener('pointerup',finish);box.addEventListener('pointercancel',finish);box.addEventListener('lostpointercapture',finish);
+ box.addEventListener('contextmenu',event=>{if(event.target.closest('.admin-product-image-thumb'))event.preventDefault()});
+}
 function renderAdminProductImagePreviews(){
  const box=document.getElementById('adminProductImagePreviewBox'),hidden=document.getElementById('adminProductImageUrl');
- if(!box)return;if(hidden)hidden.value=adminProductImages.find(item=>item.url)?.url||'';box.replaceChildren();
+ if(!box)return;if(hidden)hidden.value=adminProductImages.find(item=>item.url)?.url||'';setupAdminProductImageReordering(box);box.replaceChildren();
  if(!adminProductImages.length){const empty=document.createElement('small');empty.className='muted';empty.textContent='Фотографии не выбраны';box.append(empty);return;}
  adminProductImages.forEach((item,index)=>{
-  const card=document.createElement('div');card.className='admin-product-image-thumb';
-  const img=document.createElement('img');img.src=item.url||item.previewUrl;img.alt='Фотография товара '+(index+1);
+  const card=document.createElement('div');card.className='admin-product-image-thumb';card.dataset.imageIndex=String(index);
+  const img=document.createElement('img');img.src=item.url||item.previewUrl;img.alt='Фотография товара '+(index+1);img.draggable=false;
   const meta=document.createElement('div');meta.className='admin-product-image-thumb-meta';
   const label=document.createElement('small');label.textContent='Фото '+(index+1)+(item.file?' · новое':' · сохранено');
   const remove=document.createElement('button');remove.type='button';remove.className='secondary';remove.textContent='Убрать';remove.onclick=()=>removeAdminProductImage(index);
