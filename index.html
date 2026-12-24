@@ -2496,7 +2496,7 @@ html[data-modern-glass="true"] .announcement-carousel-dots span.active{
 .admin-product-image-thumb{min-width:0;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--panel);display:grid;gap:7px}
 /* Фото товара: одна горизонтальная лента с перетаскиванием по долгому нажатию. */
 .admin-product-images-preview{display:flex;flex-wrap:nowrap;align-items:stretch;gap:9px;overflow-x:auto;overflow-y:hidden;padding:4px 2px 10px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;touch-action:pan-x;overscroll-behavior-x:contain}
-.admin-product-image-thumb{flex:0 0 112px;width:112px;scroll-snap-align:start;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}
+.admin-product-image-thumb{flex:0 0 112px;width:112px;scroll-snap-align:start;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;cursor:grab}
 .admin-product-image-thumb img{pointer-events:none}
 .admin-product-image-thumb.is-pressing{border-color:var(--gold);box-shadow:0 0 0 2px color-mix(in srgb,var(--gold) 28%,transparent)}
 .admin-product-image-thumb.is-dragging{opacity:.72;border-color:var(--gold);box-shadow:0 8px 24px #0003;cursor:grabbing;transform:scale(.97)}
@@ -2784,7 +2784,7 @@ html[data-modern-glass="true"] .announcement-carousel-dots span.active{
     <input type="hidden" id="adminProductId">
     <label>Название<input id="adminProductTitle" maxlength="120" placeholder="Название работы"></label>
     <label>Описание<textarea id="adminProductDescription" rows="3" maxlength="2000" placeholder="Расскажите о работе"></textarea></label>
-    <input type="hidden" id="adminProductImageUrl"><label>Фотографии работы<input id="adminProductImage" type="file" accept="image/*" multiple onchange="previewAdminProductImage(this)"><small class="muted">Можно выбрать сразу несколько фотографий. Удерживайте фото и перетащите его, чтобы изменить порядок. Кнопка «Убрать» удаляет снимок.</small></label><div id="adminProductImagePreviewBox" class="admin-product-images-preview"></div>
+    <input type="hidden" id="adminProductImageUrl"><label>Фотографии работы<input id="adminProductImage" type="file" accept="image/*" multiple onchange="previewAdminProductImage(this)"><small class="muted">Можно выбрать сразу несколько фотографий. Зажмите фото примерно на полсекунды, затем перетащите его. Для прокрутки ленты используйте свободные промежутки между фото. Кнопка «Убрать» удаляет снимок. Кнопка «Убрать» удаляет снимок.</small></label><div id="adminProductImagePreviewBox" class="admin-product-images-preview"></div>
     <input type="hidden" id="adminProductCategory">
     <div class="admin-product-category-picker">
      <span class="admin-product-category-title">Категория товара</span>
@@ -6036,44 +6036,43 @@ let adminImageDragState=null;
 function setupAdminProductImageReordering(box){
  if(!box||box.dataset.reorderReady==='1')return;
  box.dataset.reorderReady='1';
- let pressTimer=null,pointerId=null,startX=0,startY=0,dragging=false;
+ let pressTimer=null,pointerId=null,startX=0,startY=0,dragging=false,changed=false;
  const clearPress=()=>{if(pressTimer)clearTimeout(pressTimer);pressTimer=null;box.querySelectorAll('.is-pressing').forEach(el=>el.classList.remove('is-pressing'));};
+ const refreshIndexes=()=>box.querySelectorAll('.admin-product-image-thumb').forEach((el,index)=>{el.dataset.imageIndex=String(index);});
  box.addEventListener('pointerdown',event=>{
   const card=event.target.closest('.admin-product-image-thumb');
-  if(!card||event.target.closest('button')||event.button>0)return;
-  clearPress();pointerId=event.pointerId;startX=event.clientX;startY=event.clientY;dragging=false;
+  if(!card||event.target.closest('button')||event.button>0||pointerId!==null)return;
+  clearPress();pointerId=event.pointerId;startX=event.clientX;startY=event.clientY;dragging=false;changed=false;
   card.classList.add('is-pressing');
   pressTimer=setTimeout(()=>{
-   const current=box.querySelector('.admin-product-image-thumb[data-image-index="'+card.dataset.imageIndex+'"]');
-   if(!current)return;
-   dragging=true;current.classList.remove('is-pressing');current.classList.add('is-dragging');
+   if(pointerId!==event.pointerId||!card.isConnected)return;
+   dragging=true;card.classList.remove('is-pressing');card.classList.add('is-dragging');
    try{box.setPointerCapture(pointerId)}catch{}
-  },420);
+  },450);
  });
  box.addEventListener('pointermove',event=>{
   if(pointerId!==event.pointerId)return;
   if(!dragging){
-   if(Math.hypot(event.clientX-startX,event.clientY-startY)>9)clearPress();
+   if(Math.hypot(event.clientX-startX,event.clientY-startY)>8)clearPress();
    return;
   }
   event.preventDefault();
   const dragged=box.querySelector('.is-dragging');if(!dragged)return;
   const under=document.elementFromPoint(event.clientX,event.clientY)?.closest('.admin-product-image-thumb');
-  if(!under||under===dragged)return;
+  if(!under||under===dragged||!box.contains(under))return;
   const from=Number(dragged.dataset.imageIndex),to=Number(under.dataset.imageIndex);
   if(!Number.isInteger(from)||!Number.isInteger(to)||from===to)return;
   const moved=adminProductImages.splice(from,1)[0];adminProductImages.splice(to,0,moved);
-  renderAdminProductImagePreviews();
-  const next=box.querySelector('.admin-product-image-thumb[data-image-index="'+to+'"]');
-  if(next)next.classList.add('is-dragging');
+  box.insertBefore(dragged,to<from?under:under.nextSibling);
+  refreshIndexes();changed=true;
  });
  const finish=event=>{
-  if(pointerId!==null&&event.pointerId!==pointerId)return;
-  clearPress();
-  box.querySelectorAll('.is-dragging').forEach(el=>el.classList.remove('is-dragging'));
-  if(dragging)renderAdminProductImagePreviews();
-  try{if(pointerId!==null&&box.hasPointerCapture(pointerId))box.releasePointerCapture(pointerId)}catch{}
-  pointerId=null;dragging=false;
+  if(pointerId===null||(event.pointerId!==undefined&&event.pointerId!==pointerId))return;
+  const activePointer=pointerId,wasDragging=dragging,needsRender=changed;
+  clearPress();box.querySelectorAll('.is-dragging').forEach(el=>el.classList.remove('is-dragging'));
+  pointerId=null;dragging=false;changed=false;
+  try{if(box.hasPointerCapture(activePointer))box.releasePointerCapture(activePointer)}catch{}
+  if(wasDragging&&needsRender)renderAdminProductImagePreviews();
  };
  box.addEventListener('pointerup',finish);box.addEventListener('pointercancel',finish);box.addEventListener('lostpointercapture',finish);
  box.addEventListener('contextmenu',event=>{if(event.target.closest('.admin-product-image-thumb'))event.preventDefault()});
@@ -6106,9 +6105,10 @@ async function loadAdminPacks(){
  try{
   const data=await apiFetch('/api/admin/packs');adminPacksCache=Array.isArray(data.packs)?data.packs:[];
   const select=document.getElementById('adminPackProduct');if(select){select.replaceChildren();const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent='Выберите поделку из каталога';placeholder.disabled=true;placeholder.selected=true;select.append(placeholder);(data.products||[]).forEach(p=>{const option=document.createElement('option');option.value=String(p.id);option.textContent=p.title+' · '+Number(p.price_stars||0)+' ⭐';select.append(option);});}
-  status.textContent='Паков: '+adminPacksCache.length+' · Активные паки отображаются в каталоге';
-  if(!adminPacksCache.length){const empty=document.createElement('p');empty.className='muted';empty.textContent='Паков пока нет. Создайте первый!';root.append(empty);return;}
-  adminPacksCache.forEach(pack=>{
+  const storePacks=adminPacksCache.filter(pack=>pack.status!=='sold');
+  status.textContent='Паков в магазине: '+storePacks.length+' · Проданные покупки находятся в ИИ-заказах';
+  if(!storePacks.length){const empty=document.createElement('p');empty.className='muted';empty.textContent='Активных паков и черновиков пока нет. Создайте первый!';root.append(empty);return;}
+  storePacks.forEach(pack=>{
    const card=document.createElement('div');card.className='panel';card.style.marginBottom='10px';
    const title=document.createElement('b');title.textContent=(SURPRISE_PACK_TYPES[pack.pack_type]?.emoji||'🎁')+' '+(pack.title||'Пак');
    const detail=document.createElement('p');detail.className='muted';detail.textContent='Редкость: '+(SURPRISE_PACK_TYPES[pack.pack_type]?.label||pack.pack_type)+' · Цена: '+pack.price_points+' баллов · Награда: '+(pack.reward_type==='product'?(pack.reward_product_title||'Поделка'):pack.reward_points+' баллов')+' · Статус: '+(pack.status==='sold'?'Продан':pack.status==='active'?'Опубликован':'Черновик');
@@ -8003,40 +8003,41 @@ html[data-modern-glass="true"] input:not([type="checkbox"]):not([type="radio"]):
 html[data-modern-glass="true"] textarea,
 html[data-modern-glass="true"] select,
 html[data-modern-glass="true"] [contenteditable="true"] {
-  background: #f5f9fc !important;
-  background-color: #f5f9fc !important;
-  color: #20394c !important;
-  border: 1.5px solid #9db6c8 !important;
+  background: rgba(222, 241, 252, .76) !important;
+  background-color: rgba(222, 241, 252, .76) !important;
+  color: #203f57 !important;
+  border: 0 !important;
   border-radius: 12px !important;
-  box-shadow: inset 0 1px 2px rgba(28,55,76,.08), 0 1px 2px rgba(28,55,76,.05) !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
+  box-shadow: inset 0 1px 3px rgba(46,111,151,.13), inset 0 0 0 1px rgba(255,255,255,.52) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(1.35) !important;
+  backdrop-filter: blur(14px) saturate(1.35) !important;
 }
 html[data-modern-glass="true"] input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus,
 html[data-modern-glass="true"] textarea:focus,
 html[data-modern-glass="true"] select:focus,
 html[data-modern-glass="true"] [contenteditable="true"]:focus {
-  background: #ffffff !important;
-  border-color: #4f91b8 !important;
-  box-shadow: 0 0 0 3px rgba(79,145,184,.18), inset 0 1px 2px rgba(28,55,76,.06) !important;
+  background: rgba(235, 248, 255, .92) !important;
+  border: 0 !important;
+  box-shadow: inset 0 0 0 1px rgba(79,145,184,.12), 0 0 0 3px rgba(79,145,184,.12) !important;
   outline: none !important;
 }
 html[data-modern-glass="true"] body.dark-theme input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
 html[data-modern-glass="true"] body.dark-theme textarea,
 html[data-modern-glass="true"] body.dark-theme select,
 html[data-modern-glass="true"] body.dark-theme [contenteditable="true"] {
-  background: #202a35 !important;
-  background-color: #202a35 !important;
-  color: #f1f5f9 !important;
-  border-color: #647d92 !important;
+  background: rgba(39, 67, 87, .78) !important;
+  background-color: rgba(39, 67, 87, .78) !important;
+  color: #f1f7fb !important;
+  border: 0 !important;
+  box-shadow: inset 0 1px 3px rgba(0,0,0,.16), inset 0 0 0 1px rgba(164,205,231,.12) !important;
 }
 html[data-modern-glass="true"] body.dark-theme input:focus,
 html[data-modern-glass="true"] body.dark-theme textarea:focus,
 html[data-modern-glass="true"] body.dark-theme select:focus,
 html[data-modern-glass="true"] body.dark-theme [contenteditable="true"]:focus {
-  background: #263545 !important;
-  border-color: #8bc6e8 !important;
-  box-shadow: 0 0 0 3px rgba(139,198,232,.2) !important;
+  background: rgba(49, 82, 105, .9) !important;
+  border: 0 !important;
+  box-shadow: 0 0 0 3px rgba(139,198,232,.18), inset 0 0 0 1px rgba(164,205,231,.15) !important;
 }
 html[data-modern-glass="true"] input::placeholder,
 html[data-modern-glass="true"] textarea::placeholder {
