@@ -7784,13 +7784,17 @@ async function loadAiOrders(){
    }
    const details=(()=>{try{return JSON.parse(o.details_json||'{}')}catch{return {}}})();
    const source=details.source||'';
-   const category=source==='group'?'group':'assistant';
+   const category=source==='paid_surprise_pack'?'store':source==='group'?'group':'assistant';
    const card=aiAdminNode('div',undefined,'admin-user-detail');
-   const sourceLabel=source==='group'?'👥 ИИ-заказ из группы':source==='miniapp_workshop'?'🤖 ИИ-помощник · творческий диалог':'🤖 ИИ-помощник';
+   const sourceLabel=source==='paid_surprise_pack'?'🛍️ Покупка через магазин · подарочный пак':source==='group'?'👥 ИИ-заказ из группы':source==='miniapp_workshop'?'🤖 ИИ-помощник · творческий диалог':'🤖 ИИ-помощник';
    card.append(aiAdminNode('h4',sourceLabel+' · '+(o.subject||'Индивидуальный заказ')));
    const consentLabel=o.status==='paid'||o.payment_status==='paid'?'Оплачен':o.status==='approved'?'Ожидает оплаты':o.status==='review'?'Изготавливается':o.status==='collecting'?'Сбор данных':o.status==='cancelled'?'Отменён':String(o.status||'—');
     const paymentLabel=o.payment_status==='paid'||o.status==='paid'?'Оплачен':o.status==='approved'?'Счёт отправлен':o.payment_status==='pending'?'Ожидает оплаты':'Без счёта';
     card.append(aiAdminNode('p','Клиент: '+(o.first_name||'Участник')+' · Telegram ID: '+o.telegram_id+' · '+formatDate(o.created_at)+' · Этап: '+consentLabel+' · Оплата: '+paymentLabel,'muted'));
+    if(source==='paid_surprise_pack'){
+     const reward=details.reward_type==='product'?(details.reward_product_title||'Поделка'):Number(details.reward_points||0)+' баллов';
+     card.append(aiAdminNode('p','Пак: '+(details.pack_title||o.subject||'Подарочный пак')+' · Стоимость: '+Number(details.price_points||0)+' баллов · Награда: '+reward,'muted'));
+    }
     if(details.delivery_method)card.append(aiAdminNode('p','Получение: '+(details.delivery_method==='pickup'?'Самовывоз · Новаторов, 8':'Доставка курьером'),'muted'));
     if(details.delivery_method==='delivery'&&details.delivery_quote)card.append(aiAdminNode('p','Адрес: '+String(details.delivery_quote.address||'')+' · '+Number(details.delivery_quote.distance_km||0)+' км · доставка '+Number(details.delivery_quote.delivery_stars||0)+' ⭐','muted'));
     if(details.promo_code)card.append(aiAdminNode('p','🎟️ Промокод: '+details.promo_code+' · скидка '+Number(details.promo_discount_percent||0)+'%'+(Number(o.order_discount_stars||0)>0?' · −'+Number(o.order_discount_stars)+' ⭐ · к оплате '+Number(o.final_total_stars||0)+' ⭐':o.payment_status==='paid'?' · применён':' · ожидает оплаты'),'muted'));
