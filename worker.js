@@ -402,17 +402,22 @@ async function ensureProductCategories(env) {
   try { await env.DB.prepare("ALTER TABLE products ADD COLUMN category_ids TEXT NOT NULL DEFAULT '[]'").run(); } catch {}
   try { await env.DB.prepare("UPDATE products SET category_ids=json_array(category) WHERE (category_ids IS NULL OR category_ids='' OR category_ids='[]') AND category IS NOT NULL AND TRIM(category)<>''").run(); } catch {}
 }
+async function ensureProductImages(env) {
+  try { await env.DB.prepare("ALTER TABLE products ADD COLUMN image_urls TEXT NOT NULL DEFAULT '[]'").run(); } catch {}
+  try { await env.DB.prepare("UPDATE products SET image_urls=json_array(image_url) WHERE (image_urls IS NULL OR image_urls='' OR image_urls='[]') AND image_url IS NOT NULL AND TRIM(image_url)<>''").run(); } catch {}
+}
 async function getProducts(env) {
   await ensureProductCategories(env);
+  await ensureProductImages(env);
   await ensureProductDisplayOrder(env);
-  const result = await env.DB.prepare("SELECT id,title,description,image_url,category,category_ids,price_stars,is_new,created_at FROM products WHERE is_active=1 ORDER BY display_order ASC, created_at DESC, CAST(id AS INTEGER) DESC")
+  const result = await env.DB.prepare("SELECT id,title,description,image_url,image_urls,category,category_ids,price_stars,is_new,created_at FROM products WHERE is_active=1 ORDER BY display_order ASC, created_at DESC, CAST(id AS INTEGER) DESC")
     .all();
   if (result.results && result.results.length) {
     return result.results.map(p => {
       const meta = PRODUCT_META.find(x => x[0] === String(p.id));
       let categoryIds=[];try{const parsed=JSON.parse(p.category_ids||'[]');if(Array.isArray(parsed))categoryIds=parsed.map(String);}catch{}
       if(!categoryIds.length&&p.category)categoryIds=[String(p.category)];
-      return { ...p, category_ids:[...new Set(categoryIds)], id: String(p.id), emoji: meta ? meta[2] : "🎁" };
+      let imageUrls=[];try{const parsed=JSON.parse(p.image_urls||"[]");if(Array.isArray(parsed))imageUrls=parsed.map(String).filter(Boolean);}catch{}if(!imageUrls.length&&p.image_url)imageUrls=[String(p.image_url)];return { ...p, image_urls:imageUrls, image_url:imageUrls[0]||p.image_url||null, category_ids:[...new Set(categoryIds)], id: String(p.id), emoji: meta ? meta[2] : "🎁" };
     });
   }
   return [];
@@ -2204,10 +2209,10 @@ if (path === "/api/admin/packs" && method === "GET") {
           return json({ok:true,id,created:false},200,origin);
         }
         if (path === "/api/admin/products" && method === "GET") {
-          await ensureProductCategories(env); await ensureProductDisplayOrder(env);
-          const rows = await env.DB.prepare("SELECT id,title,description,image_url,category,category_ids,price_stars,is_active,created_at FROM products ORDER BY display_order ASC,created_at DESC,CAST(id AS INTEGER) DESC").all();
+          await ensureProductCategories(env); await ensureProductDisplayOrder(env); await ensureProductImages(env);
+          const rows = await env.DB.prepare("SELECT id,title,description,image_url,image_urls,category,category_ids,price_stars,is_active,created_at FROM products ORDER BY display_order ASC,created_at DESC,CAST(id AS INTEGER) DESC").all();
           const categories = await env.DB.prepare("SELECT category FROM products WHERE category IS NOT NULL AND TRIM(category)<>'' UNION SELECT value AS category FROM products,json_each(CASE WHEN json_valid(category_ids) THEN category_ids ELSE '[]' END) WHERE value IS NOT NULL AND TRIM(value)<>'' ORDER BY category").all();
-          const products=(rows.results||[]).map(row=>{let ids=[];try{const parsed=JSON.parse(row.category_ids||'[]');if(Array.isArray(parsed))ids=parsed.map(String);}catch{}if(!ids.length&&row.category)ids=[String(row.category)];return {...row,category_ids:[...new Set(ids)]};});
+          const products=(rows.results||[]).map(row=>{let ids=[];try{const parsed=JSON.parse(row.category_ids||'[]');if(Array.isArray(parsed))ids=parsed.map(String);}catch{}if(!ids.length&&row.category)ids=[String(row.category)];let imageUrls=[];try{const parsed=JSON.parse(row.image_urls||'[]');if(Array.isArray(parsed))imageUrls=parsed.map(String).filter(Boolean);}catch{}if(!imageUrls.length&&row.image_url)imageUrls=[String(row.image_url)];return {...row,image_urls:imageUrls,image_url:imageUrls[0]||row.image_url||null,category_ids:[...new Set(ids)]};});
           return json({ ok: true, products, categories: (categories.results || []).map(row => row.category) }, 200, origin);
         }
         if (path === "/api/admin/product-images" && method === "GET") {
@@ -2289,6 +2294,10 @@ if (path === "/api/admin/packs" && method === "GET") {
           const form = await request.formData();
           const id = typeof form.get("product_id") === "string" ? String(form.get("product_id")).trim().slice(0,100) : "";
           const file = form.get("image");
+          await ensureProductImages(env);
+          const slotRaw=form.get("slot");
+          const slot=slotRaw===null?null:Number(slotRaw);
+          if(slot!==null&&(!Number.isInteger(slot)||slot<0||slot>99))return json({error:"Некорректный номер фотографии."},400,origin);
           if (!id || !file || typeof file.arrayBuffer !== "function") return json({error:"Выберите товар и файл изображения."},400,origin);
           if (!["image/jpeg","image/png","image/webp"].includes(file.type)) return json({error:"Поддерживаются только JPG, PNG и WEBP."},400,origin);
           if (file.size < 1 || file.size > 50*1024*1024) return json({error:"Размер изображения не должен превышать 50 МБ."},413,origin);
@@ -2297,7 +2306,7 @@ if (path === "/api/admin/packs" && method === "GET") {
           if (!product) return json({error:"Сначала сохраните товар."},404,origin);
           const cloudName = "dzdxfmsn";
           const timestamp = Math.floor(Date.now()/1000);
-          const publicId = "product-" + id;
+          const publicId = slot===null ? ("product-" + id) : ("product-" + id + "-" + String(slot+1));
           const signatureParams = {folder:"agentstvo-podarkov",overwrite:"true",public_id:publicId,timestamp:String(timestamp)};
           const signatureText = Object.keys(signatureParams).sort().map(key => key+"="+signatureParams[key]).join("&") + env.CLOUDINARY_API_SECRET;
           const signatureBytes = await crypto.subtle.digest("SHA-1",new TextEncoder().encode(signatureText));
@@ -2317,16 +2326,28 @@ if (path === "/api/admin/packs" && method === "GET") {
             return json({error:"Ошибка Cloudinary: "+reason},502,origin);
           }
           const imageUrl = String(cloudResult.secure_url).replace("/image/upload/","/image/upload/f_auto,q_auto/");
-          await env.DB.prepare("UPDATE products SET image_url=? WHERE id=?").bind(imageUrl,id).run();
+          let imageUrls=[];
+          if(slot===null){imageUrls=[imageUrl];}
+          else{
+            const current=await env.DB.prepare("SELECT image_urls,image_url FROM products WHERE id=?").bind(id).first();
+            try{const parsed=JSON.parse(current?.image_urls||"[]");if(Array.isArray(parsed))imageUrls=parsed.map(String).filter(Boolean);}catch{}
+            if(!imageUrls.length&&current?.image_url)imageUrls=[String(current.image_url)];
+            imageUrls[slot]=imageUrl;imageUrls=imageUrls.filter(Boolean);
+          }
+          await env.DB.prepare("UPDATE products SET image_url=?,image_urls=? WHERE id=?").bind(imageUrls[0]||imageUrl,JSON.stringify(imageUrls),id).run();
           try { await env.DB.prepare("DELETE FROM product_images WHERE product_id=?").bind(id).run(); } catch {}
-          return json({ok:true,image_url:imageUrl,size_bytes:Number(cloudResult.bytes||file.size),storage:"cloudinary"},200,origin);
+          return json({ok:true,image_url:imageUrl,image_urls:imageUrls,size_bytes:Number(cloudResult.bytes||file.size),storage:"cloudinary"},200,origin);
         }
         if (path === "/api/admin/product-save" && method === "POST") {
           const body = await readJson(request);
           const id = typeof body.id === "string" ? body.id.trim().slice(0,100) : "";
           const title = typeof body.title === "string" ? body.title.trim().slice(0,120) : "";
           const description = typeof body.description === "string" ? body.description.trim().slice(0,2000) : "";
-          const imageUrl = typeof body.image_url === "string" ? body.image_url.trim().slice(0,1000) : "";
+          await ensureProductImages(env);
+          const submittedImageUrls=Array.isArray(body.image_urls)?[...new Set(body.image_urls.map(value=>String(value||"").trim().slice(0,1000)).filter(Boolean))].slice(0,100):[];
+          const legacyImageUrl=typeof body.image_url==="string"?body.image_url.trim().slice(0,1000):"";
+          const imageUrls=submittedImageUrls.length?submittedImageUrls:(legacyImageUrl?[legacyImageUrl]:[]);
+          const imageUrl=imageUrls[0]||"";
           const submittedCategories = Array.isArray(body.categories) ? [...new Set(body.categories.map(value=>String(value||"").trim().slice(0,60)).filter(Boolean))].slice(0,30) : [];
           const rawCategory = typeof body.category === "string" ? body.category.trim().slice(0,60) : "";
           const category = /^art$/i.test(rawCategory) ? "art" : (rawCategory || submittedCategories[0] || "");
@@ -2337,22 +2358,19 @@ if (path === "/api/admin/packs" && method === "GET") {
           if (title.length < 2) return json({ error: "Название должно содержать минимум 2 символа." }, 400, origin);
           if (!Number.isSafeInteger(price) || price < 0 || price > 1000000) return json({ error: "Укажите корректную цену в Stars." }, 400, origin);
           if (!categories.length) return json({ error: "Выберите хотя бы одну категорию товара." }, 400, origin);
-          if (imageUrl) {
-            try { const parsed = new URL(imageUrl); if (parsed.protocol !== "https:") throw new Error("protocol"); }
-            catch { return json({ error: "Ссылка на изображение должна начинаться с https://." }, 400, origin); }
-          }
+          for(const candidate of imageUrls){try{const parsed=new URL(candidate);if(parsed.protocol!=="https:")throw new Error("protocol");}catch{return json({error:"Ссылки на фотографии должны начинаться с https://."},400,origin);}}
           if (id) {
             const existing = await env.DB.prepare("SELECT id FROM products WHERE id=?").bind(id).first();
             if (!existing) return json({ error: "Товар не найден." }, 404, origin);
             await ensureProductCategories(env);
-            await env.DB.prepare("UPDATE products SET title=?,description=?,image_url=?,category=?,category_ids=?,price_stars=?,is_active=? WHERE id=?")
-              .bind(title, description || null, imageUrl || null, category, categoryIdsJson, price, isActive, id).run();
+            await env.DB.prepare("UPDATE products SET title=?,description=?,image_url=?,image_urls=?,category=?,category_ids=?,price_stars=?,is_active=? WHERE id=?")
+              .bind(title, description || null, imageUrl || null, JSON.stringify(imageUrls), category, categoryIdsJson, price, isActive, id).run();
             if (!imageUrl) await env.DB.prepare("DELETE FROM product_images WHERE product_id=?").bind(id).run();
           } else {
             const newId = makeId();
             await ensureProductCategories(env);
-            await env.DB.prepare("INSERT INTO products (id,title,description,image_url,category,category_ids,price_stars,is_active,is_new) VALUES (?,?,?,?,?,?,?,?,1)")
-              .bind(newId, title, description || null, imageUrl || null, category, categoryIdsJson, price, isActive).run();
+            await env.DB.prepare("INSERT INTO products (id,title,description,image_url,image_urls,category,category_ids,price_stars,is_active,is_new) VALUES (?,?,?,?,?,?,?,?,?,1)")
+              .bind(newId, title, description || null, imageUrl || null, JSON.stringify(imageUrls), category, categoryIdsJson, price, isActive).run();
             return json({ ok: true, id: newId, created: true }, 201, origin);
           }
           return json({ ok: true, id, created: false }, 200, origin);
