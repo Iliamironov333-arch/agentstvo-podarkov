@@ -3624,6 +3624,10 @@ async function loadUiMotionSettings(){
   if(uiMotionSettings.enabled===false)return;
   const node=event.target?.nodeType===1?event.target:null;
   if(!node)return;
+  // Лента фотографий товара использует собственное долгое нажатие и drag-and-drop.
+  // Исключаем её из глобального эффекта сжатия, чтобы трансформация родительской панели
+  // не перехватывала жест и не мешала перемещению снимков. Остальные анимации не меняются.
+  if(node.closest('#adminProductImagePreviewBox, .admin-product-images-preview, .admin-product-image-thumb'))return;
   // Карта доставки — интерактивная область, а не виджет-кнопка.
   // Не запускаем пружинное нажатие на тайлах, маркере и элементах управления Leaflet.
   if(node.closest('#deliveryMap, .leaflet-container, .leaflet-control, .leaflet-pane, .leaflet-marker-icon, .leaflet-popup'))return;
