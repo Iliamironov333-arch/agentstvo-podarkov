@@ -2491,6 +2491,21 @@ html[data-modern-glass="true"] .announcement-carousel-dots span{
 html[data-modern-glass="true"] .announcement-carousel-dots span.active{
   background:#174f73!important;opacity:1!important;
 }
+/* Multi-photo product gallery */
+.admin-product-images-preview{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:9px}
+.admin-product-image-thumb{min-width:0;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--panel);display:grid;gap:7px}
+.admin-product-image-thumb img{display:block;width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:8px;background:var(--panel2)}
+.admin-product-image-thumb-meta{display:grid;gap:6px;min-width:0}
+.admin-product-image-thumb-meta small{font-size:11px;color:var(--muted)}
+.admin-product-image-thumb-meta button{width:100%;padding:6px 8px;font-size:12px}
+.work-detail-image{display:block;position:relative}
+.work-detail-gallery-track{display:flex;width:100%;height:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scroll-behavior:smooth;overscroll-behavior-x:contain;touch-action:pan-x;scrollbar-width:none}
+.work-detail-gallery-track::-webkit-scrollbar{display:none}
+.work-detail-gallery-slide{flex:0 0 100%;width:100%;height:100%;scroll-snap-align:start;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.work-detail-gallery-slide img{width:100%;height:100%;object-fit:cover;user-select:none;-webkit-user-drag:none}
+.work-detail-gallery-indicators{position:absolute;left:14px;right:14px;bottom:12px;z-index:2;display:flex;gap:5px;align-items:center}
+.work-detail-gallery-line{appearance:none;display:block;flex:1 1 0;min-width:0;height:3px;padding:0;border:0;border-radius:99px;background:rgba(255,255,255,.48);box-shadow:0 1px 5px rgba(0,0,0,.24);cursor:pointer}
+.work-detail-gallery-line.active{background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.12),0 1px 6px rgba(0,0,0,.28)}
 </style>
 </head>
 <body>
@@ -2762,7 +2777,7 @@ html[data-modern-glass="true"] .announcement-carousel-dots span.active{
     <input type="hidden" id="adminProductId">
     <label>Название<input id="adminProductTitle" maxlength="120" placeholder="Название работы"></label>
     <label>Описание<textarea id="adminProductDescription" rows="3" maxlength="2000" placeholder="Расскажите о работе"></textarea></label>
-    <input type="hidden" id="adminProductImageUrl"><label>Фотография работы<input id="adminProductImage" type="file" accept="image/*" onchange="previewAdminProductImage(this)"><small class="muted">Выберите фото прямо с устройства. Изображение автоматически сожмётся перед загрузкой. Новое фото заменит текущее.</small></label><div id="adminProductImagePreviewBox" class="admin-product-image-preview hidden"><img id="adminProductImagePreview" alt="Предпросмотр фотографии"><div><small id="adminProductImageStatus" class="muted">Фотография не выбрана</small><button class="secondary" type="button" onclick="clearAdminProductImage()">Убрать фотографию</button></div></div>
+    <input type="hidden" id="adminProductImageUrl"><label>Фотографии работы<input id="adminProductImage" type="file" accept="image/*" multiple onchange="previewAdminProductImage(this)"><small class="muted">Можно выбрать сразу несколько фотографий. На редактировании текущие фото сохраняются; новые добавятся в конец. Удалите ненужные снимки кнопкой под ними.</small></label><div id="adminProductImagePreviewBox" class="admin-product-images-preview"></div>
     <input type="hidden" id="adminProductCategory">
     <div class="admin-product-category-picker">
      <span class="admin-product-category-title">Категория товара</span>
@@ -3275,7 +3290,7 @@ async function loadProducts() {
  try {
   const data = await apiFetch('/api/products');
   if (!Array.isArray(data.products)) throw new Error('Сервер вернул некорректный каталог.');
-  products = data.products.map(p => [String(p.id),String(p.title),Number(p.price_stars),p.emoji || '🎁',p.category || 'art',p.image_url || null,p.description || '',Number(p.is_new)===1,p.created_at||null,Array.isArray(p.category_ids)?p.category_ids:(p.category?[p.category]:[])]);
+  products = data.products.map(p => {const imageUrls=Array.isArray(p.image_urls)&&p.image_urls.length?p.image_urls.filter(Boolean):(p.image_url?[p.image_url]:[]);return [String(p.id),String(p.title),Number(p.price_stars),p.emoji || '🎁',p.category || 'art',imageUrls[0]||p.image_url||null,p.description || '',Number(p.is_new)===1,p.created_at||null,Array.isArray(p.category_ids)?p.category_ids:(p.category?[p.category]:[]),imageUrls];});
   // IDs in D1 are TEXT (often UUIDs). Never coerce them to Number: UUIDs become NaN and collide as one cart key.
   const validProductIds=new Set(products.map(product=>String(product[0])));
   const cleanCart={};
@@ -4113,7 +4128,21 @@ function openProductDetail(product){
  }
  const content=modal.querySelector('.work-detail-content');content.replaceChildren();
  const image=document.createElement('div');image.className='work-detail-image';
- if(product[5]){const img=document.createElement('img');img.src=product[5];img.alt=product[1];img.loading='eager';img.decoding='async';image.append(img);image.setAttribute('role','button');image.setAttribute('tabindex','0');image.setAttribute('aria-label','Открыть изображение полностью');const openViewer=()=>{const viewer=modal.querySelector('.work-image-viewer');const viewerImg=viewer.querySelector('img');viewerImg.src=product[5];viewerImg.alt=product[1];viewer.classList.add('open')};image.addEventListener('click',openViewer);image.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openViewer()}});}else image.textContent=product[3]||'🎁';
+ const galleryUrls=Array.isArray(product[10])&&product[10].length?product[10].filter(Boolean):(product[5]?[product[5]]:[]);
+ if(galleryUrls.length){
+  const track=document.createElement('div');track.className='work-detail-gallery-track';
+  const indicators=document.createElement('div');indicators.className='work-detail-gallery-indicators';indicators.setAttribute('aria-label','Фотографии товара');
+  let activePhoto=0;const bars=[];
+  galleryUrls.forEach((url,index)=>{
+   const slide=document.createElement('div');slide.className='work-detail-gallery-slide';
+   const img=document.createElement('img');img.src=url;img.alt=product[1]+' — фото '+(index+1);img.loading=index===0?'eager':'lazy';img.decoding='async';slide.append(img);track.append(slide);
+   const bar=document.createElement('button');bar.type='button';bar.className='work-detail-gallery-line'+(index===0?' active':'');bar.setAttribute('aria-label','Показать фото '+(index+1));bar.onclick=()=>track.scrollTo({left:slide.offsetLeft,behavior:'smooth'});bars.push(bar);indicators.append(bar);
+  });
+  const updateActive=()=>{const width=Math.max(1,track.clientWidth),next=Math.max(0,Math.min(galleryUrls.length-1,Math.round(track.scrollLeft/width)));if(next===activePhoto)return;activePhoto=next;bars.forEach((bar,index)=>bar.classList.toggle('active',index===activePhoto));};
+  track.addEventListener('scroll',updateActive,{passive:true});image.append(track);if(galleryUrls.length>1)image.append(indicators);
+  image.setAttribute('role','group');image.setAttribute('aria-label',galleryUrls.length+' фотографий товара');
+  track.addEventListener('click',event=>{if(event.target?.tagName==='IMG'){const viewer=modal.querySelector('.work-image-viewer'),viewerImg=viewer.querySelector('img');viewerImg.src=galleryUrls[activePhoto]||galleryUrls[0];viewerImg.alt=product[1];viewer.classList.add('open');}});
+ }else image.textContent=product[3]||'🎁';
  const title=document.createElement('h2');title.textContent=product[1];
  const description=document.createElement('p');description.className='work-detail-description';description.textContent=product[6]||'Описание этой работы скоро появится.';
  content.append(image,title);
@@ -5995,32 +6024,27 @@ async function loadAdminOrphanImages(){
  }catch(error){status.textContent=error.message||'Не удалось проверить хранилище.';}
 }
 
-let adminProductPreviewObjectUrl=null;
-function setAdminProductImagePreview(url,statusText){
- const box=document.getElementById('adminProductImagePreviewBox'),img=document.getElementById('adminProductImagePreview'),status=document.getElementById('adminProductImageStatus');
- if(!box||!img)return;
- if(url){img.src=url;box.classList.remove('hidden');if(status)status.textContent=statusText||'Текущая фотография';}
- else{img.removeAttribute('src');box.classList.add('hidden');if(status)status.textContent=statusText||'Фотография не выбрана';}
+let adminProductImages=[];
+function renderAdminProductImagePreviews(){
+ const box=document.getElementById('adminProductImagePreviewBox'),hidden=document.getElementById('adminProductImageUrl');
+ if(!box)return;if(hidden)hidden.value=adminProductImages.find(item=>item.url)?.url||'';box.replaceChildren();
+ if(!adminProductImages.length){const empty=document.createElement('small');empty.className='muted';empty.textContent='Фотографии не выбраны';box.append(empty);return;}
+ adminProductImages.forEach((item,index)=>{
+  const card=document.createElement('div');card.className='admin-product-image-thumb';
+  const img=document.createElement('img');img.src=item.url||item.previewUrl;img.alt='Фотография товара '+(index+1);
+  const meta=document.createElement('div');meta.className='admin-product-image-thumb-meta';
+  const label=document.createElement('small');label.textContent='Фото '+(index+1)+(item.file?' · новое':' · сохранено');
+  const remove=document.createElement('button');remove.type='button';remove.className='secondary';remove.textContent='Убрать';remove.onclick=()=>removeAdminProductImage(index);
+  meta.append(label,remove);card.append(img,meta);box.append(card);
+ });
 }
 function previewAdminProductImage(input){
- const file=input?.files?.[0];if(!file)return;
- if(file.type&&!file.type.startsWith('image/')){input.value='';toast('Выберите файл изображения.');return;}
- if(adminProductPreviewObjectUrl)URL.revokeObjectURL(adminProductPreviewObjectUrl);
- adminProductPreviewObjectUrl=URL.createObjectURL(file);
- setAdminProductImagePreview(adminProductPreviewObjectUrl,file.name+' · выбрано');
+ for(const file of Array.from(input?.files||[])){if(file.type&&!file.type.startsWith('image/')){toast('Пропущен файл, который не является изображением.');continue;}adminProductImages.push({file,previewUrl:URL.createObjectURL(file),url:''});}
+ if(input)input.value='';renderAdminProductImagePreviews();
 }
-function clearAdminProductImage(){
- const input=document.getElementById('adminProductImage');if(input)input.value='';
- const url=document.getElementById('adminProductImageUrl');if(url)url.value='';
- if(adminProductPreviewObjectUrl){URL.revokeObjectURL(adminProductPreviewObjectUrl);adminProductPreviewObjectUrl=null;}
- setAdminProductImagePreview('','Фотография будет удалена при сохранении');
-}
-function resetAdminProductImage(url=''){
- const input=document.getElementById('adminProductImage');if(input)input.value='';
- const field=document.getElementById('adminProductImageUrl');if(field)field.value=url||'';
- if(adminProductPreviewObjectUrl){URL.revokeObjectURL(adminProductPreviewObjectUrl);adminProductPreviewObjectUrl=null;}
- setAdminProductImagePreview(url,url?'Текущая фотография':'Фотография не выбрана');
-}
+function removeAdminProductImage(index){const item=adminProductImages[index];if(item?.previewUrl)URL.revokeObjectURL(item.previewUrl);adminProductImages.splice(index,1);renderAdminProductImagePreviews();}
+function clearAdminProductImage(){adminProductImages.forEach(item=>{if(item.previewUrl)URL.revokeObjectURL(item.previewUrl);});adminProductImages=[];renderAdminProductImagePreviews();}
+function resetAdminProductImage(urls=[]){clearAdminProductImage();const list=Array.isArray(urls)?urls:(urls?[urls]:[]);adminProductImages=list.filter(Boolean).map(url=>({url:String(url),file:null,previewUrl:''}));renderAdminProductImagePreviews();}
 const SURPRISE_PACK_TYPES={common:{label:"Обычный",emoji:"🎁"},rare:{label:"Редкий",emoji:"💎"},epic:{label:"Эпический",emoji:"🔮"},legendary:{label:"Легендарный",emoji:"👑"},secret:{label:"Секретный",emoji:"✨"}};
 let adminPacksCache=[];
 async function loadAdminPacks(){
@@ -6310,7 +6334,7 @@ function newAdminProduct(){
  document.getElementById('adminProductId').value='';
  document.getElementById('adminProductTitle').value='';
  document.getElementById('adminProductDescription').value='';
- resetAdminProductImage('');
+ resetAdminProductImage([]);
  document.getElementById('adminProductCategory').value='[]';
  renderAdminProductCategoryChoices([]);
  document.getElementById('adminProductNewCategory').value='';
@@ -6324,7 +6348,7 @@ function editAdminProduct(product){
  document.getElementById('adminProductId').value=String(product.id);
  document.getElementById('adminProductTitle').value=product.title||'';
  document.getElementById('adminProductDescription').value=product.description||'';
- resetAdminProductImage(product.image_url||'');
+ resetAdminProductImage(Array.isArray(product.image_urls)&&product.image_urls.length?product.image_urls:(product.image_url?[product.image_url]:[]));
  const selectedCategories=Array.isArray(product.category_ids)?product.category_ids:readAdminProductCategories(product.category_ids||'');
  if(!selectedCategories.length&&product.category)selectedCategories.push(/^art$/i.test(String(product.category))?'art':String(product.category));
  document.getElementById('adminProductCategory').value=JSON.stringify(selectedCategories);
@@ -6352,31 +6376,18 @@ async function prepareAdminProductImage(file){
 }
 async function saveAdminProduct(){
  const button=document.getElementById('adminProductSaveBtn');if(button)button.disabled=true;
- const file=document.getElementById('adminProductImage')?.files?.[0]||null;
- const payload={
-  id:document.getElementById('adminProductId').value.trim(),
-  title:document.getElementById('adminProductTitle').value.trim(),
-  description:document.getElementById('adminProductDescription').value.trim(),
-  image_url:document.getElementById('adminProductImageUrl').value.trim(),
-  categories:readAdminProductCategories(document.getElementById('adminProductCategory').value),
-  price_stars:Number(document.getElementById('adminProductPrice').value),
-  is_active:document.getElementById('adminProductActive').value==='1',
-
- };
+ const payload={id:document.getElementById('adminProductId').value.trim(),title:document.getElementById('adminProductTitle').value.trim(),description:document.getElementById('adminProductDescription').value.trim(),image_url:adminProductImages.find(item=>item.url)?.url||'',image_urls:adminProductImages.filter(item=>item.url).map(item=>item.url),categories:readAdminProductCategories(document.getElementById('adminProductCategory').value),price_stars:Number(document.getElementById('adminProductPrice').value),is_active:document.getElementById('adminProductActive').value==='1'};
  try{
   const saved=await apiFetch('/api/admin/product-save',{method:'POST',body:JSON.stringify(payload)});
-  const productId=payload.id||String(saved.id||'');
-  if(!productId)throw new Error('Товар сохранён, но сервер не вернул его ID.');
+  const productId=payload.id||String(saved.id||'');if(!productId)throw new Error('Товар сохранён, но сервер не вернул его ID.');
   document.getElementById('adminProductId').value=productId;
-  if(file){
-   const compressed=await prepareAdminProductImage(file);
-   const form=new FormData();form.append('product_id',productId);form.append('image',compressed,'product-image.webp');
-   const uploaded=await apiFetch('/api/admin/product-image-upload',{method:'POST',body:form});
-   document.getElementById('adminProductImageUrl').value=uploaded.image_url||'';
-   resetAdminProductImage(uploaded.image_url||'');
+  for(let index=0;index<adminProductImages.length;index++){
+   const item=adminProductImages[index];if(!item.file)continue;
+   const compressed=await prepareAdminProductImage(item.file),form=new FormData();form.append('product_id',productId);form.append('slot',String(index));form.append('image',compressed,'product-image-'+(index+1)+'.webp');
+   const uploaded=await apiFetch('/api/admin/product-image-upload',{method:'POST',body:form});item.url=uploaded.image_url||'';item.file=null;
+   if(item.previewUrl){URL.revokeObjectURL(item.previewUrl);item.previewUrl='';}renderAdminProductImagePreviews();
   }
-  toast(payload.is_active?'Товар опубликован':'Черновик сохранён');
-  closeAdminProductEditor();await loadAdminProducts();
+  resetAdminProductImage(adminProductImages.map(item=>item.url).filter(Boolean));toast(payload.is_active?'Товар опубликован':'Черновик сохранён');closeAdminProductEditor();await loadAdminProducts();
  }catch(error){toast(error.message||'Не удалось сохранить товар.');await loadAdminProducts();}
  finally{if(button)button.disabled=false;}
 }
