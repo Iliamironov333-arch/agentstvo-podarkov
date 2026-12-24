@@ -3706,7 +3706,7 @@ if (path === "/api/admin/packs" && method === "GET") {
           if(storedImage?.image_data){
             const mimeType=String(storedImage.mime_type||"image/jpeg").toLowerCase();
             const imageBase64=String(storedImage.image_data).replace(/^data:image\/[a-z0-9.+-]+;base64,/i,"").replace(/\s/g,"");
-            if(/^image\/(jpeg|jpg|png|webp|gif)$/.test(mimeType)&&imageBase64)imageInputs.push(...imageInputs);
+            if(/^image\/(jpeg|jpg|png|webp|gif)$/.test(mimeType)&&imageBase64)imageInputs.push({type:"input_image",image_url:"data:"+mimeType+";base64,"+imageBase64});
           }
         }
         if(!imageInputs.length)return json({error:"У этой работы пока нет доступной фотографии для обзора."},422,origin);
