@@ -3671,70 +3671,46 @@ if (path === "/api/admin/packs" && method === "GET") {
         const body = await readJson(request);
         const productId = String(body.product_id || "").trim().slice(0,128);
         if (!productId) return json({ error: "Не указана работа для обзора." }, 400, origin);
+        await ensureProductImages(env);
         const product = await env.DB.prepare(
-          "SELECT id,title,description,image_url FROM products WHERE id=? AND is_active=1 LIMIT 1"
+          "SELECT id,title,description,image_url,image_urls FROM products WHERE id=? AND is_active=1 LIMIT 1"
         ).bind(productId).first();
         if (!product) return json({ error: "Работа не найдена или больше не опубликована." }, 404, origin);
-        let imageBase64 = "";
-        let mimeType = "";
-        // The live catalog stores product photos in Cloudinary via products.image_url.
-        // product_images is an optional legacy upload table and is empty for catalog items.
-        if (await tableExists(env, "product_images")) {
-          const storedImage = await env.DB.prepare("SELECT mime_type,image_data FROM product_images WHERE product_id=?")
-            .bind(productId).first();
-          if (storedImage?.image_data) {
-            mimeType = String(storedImage.mime_type || "image/jpeg").toLowerCase();
-            imageBase64 = String(storedImage.image_data)
-              .replace(/^data:image\/[a-z0-9.+-]+;base64,/i, "")
-              .replace(/\s/g, "");
+        let imageUrls=[];
+        try{const parsed=JSON.parse(product.image_urls||"[]");if(Array.isArray(parsed))imageUrls=parsed.map(String).filter(Boolean);}catch{}
+        if(!imageUrls.length&&product.image_url)imageUrls=[String(product.image_url)];
+        const imageInputs=[];
+        for(const rawUrl of imageUrls){
+          let imageUrl;try{imageUrl=new URL(rawUrl);}catch{}
+          if(!imageUrl||imageUrl.protocol!=="https:"||imageUrl.hostname!=="res.cloudinary.com")return json({error:"Одна из ссылок на фотографии работы недействительна."},422,origin);
+          try{
+            const imageResponse=await fetch(imageUrl.toString(),{headers:{Accept:"image/webp,image/jpeg,image/png,image/gif;q=0.8"},redirect:"follow"});
+            if(!imageResponse.ok)return json({error:"Не удалось загрузить одну из фотографий работы из хранилища. Попробуйте позже."},502,origin);
+            const finalUrl=new URL(imageResponse.url||imageUrl.toString());
+            if(finalUrl.protocol!=="https:"||finalUrl.hostname!=="res.cloudinary.com")return json({error:"Хранилище вернуло недопустимый адрес фотографии."},502,origin);
+            const mimeType=String(imageResponse.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
+            if(!/^image\/(jpeg|jpg|png|webp|gif)$/.test(mimeType))return json({error:"Формат одной из фотографий не поддерживается для обзора."},415,origin);
+            const imageBuffer=await imageResponse.arrayBuffer();
+            if(!imageBuffer.byteLength||imageBuffer.byteLength>8*1024*1024)return json({error:"Одна из фотографий слишком большая для анализа."},413,origin);
+            const bytes=new Uint8Array(imageBuffer);let binary="";
+            for(let offset=0;offset<bytes.length;offset+=0x8000)binary+=String.fromCharCode(...bytes.subarray(offset,Math.min(bytes.length,offset+0x8000)));
+            imageInputs.push({type:"input_image",image_url:"data:"+mimeType+";base64,"+btoa(binary)});
+          }catch(imageError){
+            console.error("Product gallery image download error:",String(imageError).slice(0,300));
+            return json({error:"Не удалось получить все фотографии работы для анализа."},502,origin);
           }
         }
-        if (!imageBase64 && product.image_url) {
-          let imageUrl;
-          try { imageUrl = new URL(String(product.image_url)); } catch {}
-          if (!imageUrl || imageUrl.protocol !== "https:" || imageUrl.hostname !== "res.cloudinary.com") {
-            return json({ error: "Ссылка на фотографию работы недействительна." }, 422, origin);
-          }
-          try {
-            const imageResponse = await fetch(imageUrl.toString(), {
-              headers: { Accept: "image/webp,image/jpeg,image/png,image/gif;q=0.8" },
-              redirect: "follow"
-            });
-            if (!imageResponse.ok) {
-              console.error("Product image fetch failed:", imageResponse.status, imageUrl.pathname.slice(0,180));
-              return json({ error: "Не удалось загрузить фотографию работы из хранилища. Попробуйте позже." }, 502, origin);
-            }
-            const finalUrl = new URL(imageResponse.url || imageUrl.toString());
-            if (finalUrl.protocol !== "https:" || finalUrl.hostname !== "res.cloudinary.com") {
-              return json({ error: "Хранилище вернуло недопустимый адрес фотографии." }, 502, origin);
-            }
-            mimeType = String(imageResponse.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
-            if (!/^image\/(jpeg|jpg|png|webp|gif)$/.test(mimeType)) {
-              console.error("Unsupported product image content type:", mimeType);
-              return json({ error: "Формат фотографии не поддерживается для обзора." }, 415, origin);
-            }
-            const imageBuffer = await imageResponse.arrayBuffer();
-            if (!imageBuffer.byteLength || imageBuffer.byteLength > 8 * 1024 * 1024) {
-              return json({ error: "Фотография слишком большая для анализа." }, 413, origin);
-            }
-            const bytes = new Uint8Array(imageBuffer);
-            let binary = "";
-            for (let offset = 0; offset < bytes.length; offset += 0x8000) {
-              binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
-            }
-            imageBase64 = btoa(binary);
-          } catch (imageError) {
-            console.error("Product image download error:", String(imageError).slice(0,300));
-            return json({ error: "Не удалось получить фотографию работы для анализа." }, 502, origin);
+        // Legacy fallback for old records that stored their image in product_images.
+        if(!imageInputs.length&&await tableExists(env,"product_images")){
+          const storedImage=await env.DB.prepare("SELECT mime_type,image_data FROM product_images WHERE product_id=?").bind(productId).first();
+          if(storedImage?.image_data){
+            const mimeType=String(storedImage.mime_type||"image/jpeg").toLowerCase();
+            const imageBase64=String(storedImage.image_data).replace(/^data:image\/[a-z0-9.+-]+;base64,/i,"").replace(/\s/g,"");
+            if(/^image\/(jpeg|jpg|png|webp|gif)$/.test(mimeType)&&imageBase64)imageInputs.push(...imageInputs);
           }
         }
-        if (!imageBase64) return json({ error: "У этой работы пока нет доступной фотографии для обзора." }, 422, origin);
-        if (!/^image\/(jpeg|jpg|png|webp|gif)$/.test(mimeType)) {
-          return json({ error: "Формат фотографии не поддерживается для обзора." }, 415, origin);
-        }
-        if (imageBase64.length > 11 * 1024 * 1024) {
-          return json({ error: "Фотография слишком большая для анализа." }, 413, origin);
-        }
+        if(!imageInputs.length)return json({error:"У этой работы пока нет доступной фотографии для обзора."},422,origin);
+        if(imageInputs.reduce((total,item)=>total+item.image_url.length,0)>45*1024*1024)return json({error:"Общий размер фотографий слишком большой для анализа."},413,origin);
         const vip = await env.DB.prepare(
           "SELECT plan_type FROM vip_subscriptions WHERE telegram_id=? AND status='active' AND (expires_at IS NULL OR expires_at>CURRENT_TIMESTAMP) ORDER BY id DESC LIMIT 1"
         ).bind(telegramId).first();
@@ -3758,6 +3734,7 @@ if (path === "/api/admin/packs" && method === "GET") {
         const instructions = [
           "Ты — " + assistant + ", визуальный обозреватель авторских работ Агентства подарков.",
           "Напиши красивый, живой и привлекательный для покупателя обзор на русском языке: 2–4 коротких предложения.",
+          "Все приложенные фотографии показывают ОДИН И ТОТ ЖЕ товар с разных ракурсов или деталей. Изучи их совместно и составь одно целостное описание товара. Не делай отдельное описание для каждой фотографии и не перечисляй снимки по отдельности.",
           "Каждый новый запрос обзора должен звучать заметно иначе, чем предыдущие обзоры этой же работы. В этот раз используй фокус: "+focus[1],
           "Избегай универсальных фраз вроде «красивая и оригинальная работа», «привлекает внимание», «создаёт уют» и повторяющихся вступлений. Начни сразу с конкретной особенности, видимой на этой фотографии.",
           overviewHistory.length ? "Вот предыдущие обзоры этой работы — не повторяй их формулировки, структуру и главную мысль: "+JSON.stringify(overviewHistory.map(item=>item.overview).slice(0,6)) : "",
@@ -3781,7 +3758,7 @@ if (path === "/api/admin/packs" && method === "GET") {
               instructions,
               input: [{ role: "user", content: [
                 { type: "input_text", text: context },
-                { type: "input_image", image_url: "data:" + mimeType + ";base64," + imageBase64 }
+                ...imageInputs
               ] }],
               max_output_tokens: isVip ? 420 : 260,
               temperature: 0.92,
