@@ -2491,6 +2491,98 @@ html[data-modern-glass="true"] .announcement-carousel-dots span{
 html[data-modern-glass="true"] .announcement-carousel-dots span.active{
   background:#174f73!important;opacity:1!important;
 }
+
+/* AGENCY_GLASS_SURFACE_SEPARATION_V2
+   Distinct tactile layers: blue-tinted glass widgets, softer blue controls,
+   and recessed translucent fields. No hard outlines or solid panels. */
+html[data-modern-glass="true"] .panel,
+html[data-modern-glass="true"] #cartView > .panel,
+html[data-modern-glass="true"] #cartItems {
+  background:linear-gradient(145deg,rgba(226,243,255,.48),rgba(183,215,238,.25))!important;
+  background-color:rgba(207,231,247,.30)!important;
+  -webkit-backdrop-filter:blur(30px) saturate(1.65)!important;
+  backdrop-filter:blur(30px) saturate(1.65)!important;
+  border-color:rgba(255,255,255,.20)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.42),0 12px 34px rgba(37,83,115,.10)!important;
+}
+html[data-modern-glass="true"] nav button,
+html[data-modern-glass="true"] button.secondary,
+html[data-modern-glass="true"] button.headchip,
+html[data-modern-glass="true"] .theme-toggle,
+html[data-modern-glass="true"] .row-actions button,
+html[data-modern-glass="true"] #cartView button:not(.add) {
+  background:linear-gradient(145deg,rgba(173,216,241,.48),rgba(112,170,207,.24))!important;
+  color:#245775!important;
+  border:1px solid rgba(255,255,255,.20)!important;
+  -webkit-backdrop-filter:blur(22px) saturate(1.55)!important;
+  backdrop-filter:blur(22px) saturate(1.55)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.48),0 5px 16px rgba(34,83,116,.10)!important;
+  transition:background .2s ease,box-shadow .2s ease,transform .2s ease!important;
+}
+html[data-modern-glass="true"] nav button.active,
+html[data-modern-glass="true"] button.primary {
+  background:linear-gradient(135deg,rgba(190,229,250,.94),rgba(116,185,222,.78))!important;
+  color:#174968!important;
+  border:1px solid rgba(255,255,255,.26)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.62),0 7px 20px rgba(35,105,145,.16)!important;
+}
+html[data-modern-glass="true"] input:not([type=checkbox]):not([type=radio]):not([type=file]):not(.catalog-search-wrap input),
+html[data-modern-glass="true"] textarea,
+html[data-modern-glass="true"] select,
+html[data-modern-glass="true"] [contenteditable="true"] {
+  background:linear-gradient(145deg,rgba(211,232,247,.34),rgba(169,203,226,.20))!important;
+  background-color:rgba(193,220,239,.24)!important;
+  color:#18384b!important;
+  border:1px solid rgba(255,255,255,.18)!important;
+  border-radius:14px!important;
+  -webkit-backdrop-filter:blur(18px) saturate(1.35)!important;
+  backdrop-filter:blur(18px) saturate(1.35)!important;
+  box-shadow:inset 0 2px 5px rgba(41,82,111,.08),inset 0 1px 0 rgba(255,255,255,.34),0 2px 8px rgba(35,75,105,.04)!important;
+  transition:background .2s ease,box-shadow .2s ease!important;
+}
+html[data-modern-glass="true"] input:not([type=checkbox]):not([type=radio]):not([type=file]):focus,
+html[data-modern-glass="true"] textarea:focus,
+html[data-modern-glass="true"] select:focus,
+html[data-modern-glass="true"] [contenteditable="true"]:focus {
+  background:linear-gradient(145deg,rgba(226,241,252,.52),rgba(185,216,237,.32))!important;
+  border-color:rgba(135,190,222,.32)!important;
+  box-shadow:inset 0 2px 5px rgba(41,82,111,.06),0 0 0 4px rgba(100,170,211,.12),0 5px 18px rgba(35,90,125,.08)!important;
+  outline:none!important;
+}
+html[data-modern-glass="true"] input::placeholder,
+html[data-modern-glass="true"] textarea::placeholder{color:#68869b!important;opacity:1!important}
+html[data-modern-glass="true"] .catalog-search-wrap input {
+  background:transparent!important;border:0!important;box-shadow:none!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+html[data-modern-glass="true"] body.dark-theme .panel,
+html[data-modern-glass="true"] body.dark-theme #cartView > .panel,
+html[data-modern-glass="true"] body.dark-theme #cartItems {
+  background:linear-gradient(145deg,rgba(94,139,170,.30),rgba(47,77,102,.24))!important;
+  background-color:rgba(45,69,89,.30)!important;
+  color:#eaf5fc!important;
+  border-color:rgba(190,220,240,.12)!important;
+}
+html[data-modern-glass="true"] body.dark-theme nav button,
+html[data-modern-glass="true"] body.dark-theme button.secondary,
+html[data-modern-glass="true"] body.dark-theme button.headchip,
+html[data-modern-glass="true"] body.dark-theme .theme-toggle,
+html[data-modern-glass="true"] body.dark-theme .row-actions button,
+html[data-modern-glass="true"] body.dark-theme #cartView button:not(.add) {
+  background:linear-gradient(145deg,rgba(94,157,195,.34),rgba(49,102,137,.24))!important;
+  color:#d9efff!important;border-color:rgba(190,220,240,.13)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.15),0 5px 16px rgba(0,0,0,.12)!important;
+}
+html[data-modern-glass="true"] body.dark-theme input:not([type=checkbox]):not([type=radio]):not([type=file]),
+html[data-modern-glass="true"] body.dark-theme textarea,
+html[data-modern-glass="true"] body.dark-theme select,
+html[data-modern-glass="true"] body.dark-theme [contenteditable="true"] {
+  background:linear-gradient(145deg,rgba(74,112,140,.30),rgba(35,62,83,.26))!important;
+  color:#f0f7fc!important;border-color:rgba(190,220,240,.12)!important;
+  box-shadow:inset 0 2px 5px rgba(0,0,0,.12),inset 0 1px 0 rgba(255,255,255,.12)!important;
+}
+html[data-modern-glass="true"] body.dark-theme input::placeholder,
+html[data-modern-glass="true"] body.dark-theme textarea::placeholder{color:#a9c2d3!important}
 </style>
 </head>
 <body>
@@ -7933,74 +8025,3 @@ function toggleHomeVipPause(){
 
 </body>
 </html>
-
-
- 
-/* AGENCY_DISTINCT_INPUT_SURFACES_V1
-   Glass remains on cards and panels. Form controls are separate, crisp surfaces:
-   no backdrop blur, stronger edge contrast and a restrained inset highlight. */
-html[data-modern-glass="true"] input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not(.catalog-search-wrap input),
-html[data-modern-glass="true"] textarea,
-html[data-modern-glass="true"] select,
-html[data-modern-glass="true"] [contenteditable="true"] {
-  background: #f5f9fc !important;
-  background-color: #f5f9fc !important;
-  color: #20394c !important;
-  border: 1.5px solid #9db6c8 !important;
-  border-radius: 12px !important;
-  box-shadow: inset 0 1px 2px rgba(28,55,76,.08), 0 1px 2px rgba(28,55,76,.05) !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-}
-html[data-modern-glass="true"] input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus,
-html[data-modern-glass="true"] textarea:focus,
-html[data-modern-glass="true"] select:focus,
-html[data-modern-glass="true"] [contenteditable="true"]:focus {
-  background: #ffffff !important;
-  border-color: #4f91b8 !important;
-  box-shadow: 0 0 0 3px rgba(79,145,184,.18), inset 0 1px 2px rgba(28,55,76,.06) !important;
-  outline: none !important;
-}
-html[data-modern-glass="true"] body.dark-theme input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
-html[data-modern-glass="true"] body.dark-theme textarea,
-html[data-modern-glass="true"] body.dark-theme select,
-html[data-modern-glass="true"] body.dark-theme [contenteditable="true"] {
-  background: #202a35 !important;
-  background-color: #202a35 !important;
-  color: #f1f5f9 !important;
-  border-color: #647d92 !important;
-}
-html[data-modern-glass="true"] body.dark-theme input:focus,
-html[data-modern-glass="true"] body.dark-theme textarea:focus,
-html[data-modern-glass="true"] body.dark-theme select:focus,
-html[data-modern-glass="true"] body.dark-theme [contenteditable="true"]:focus {
-  background: #263545 !important;
-  border-color: #8bc6e8 !important;
-  box-shadow: 0 0 0 3px rgba(139,198,232,.2) !important;
-}
-html[data-modern-glass="true"] input::placeholder,
-html[data-modern-glass="true"] textarea::placeholder {
-  color: #71879a !important;
-  opacity: 1 !important;
-}
-html[data-modern-glass="true"] body.dark-theme input::placeholder,
-html[data-modern-glass="true"] body.dark-theme textarea::placeholder {
-  color: #a9bac8 !important;
-}
-html[data-modern-glass="true"] .catalog-search-wrap input {
-  background: transparent !important;
-  border: 0 !important;
-  box-shadow: none !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-}
-/* Keep glass on the outer panel, never on a field nested inside it. */
-html[data-modern-glass="true"] .panel input,
-html[data-modern-glass="true"] .panel textarea,
-html[data-modern-glass="true"] .panel select,
-html[data-modern-glass="true"] .admin-category-section input,
-html[data-modern-glass="true"] .admin-category-section textarea,
-html[data-modern-glass="true"] .admin-category-section select {
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-}
