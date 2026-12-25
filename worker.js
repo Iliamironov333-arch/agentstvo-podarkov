@@ -2909,7 +2909,7 @@ if (path === "/api/admin/packs" && method === "GET") {
             const revisionDetails={summary,owner_note:note,proposed_changes:changeData,approved_by:telegramId};
             let sourceBundle=null;
             if(productOrder){
-              sourceBundle=await env.DB.prepare("SELECT title,bundle_json FROM gift_bundles WHERE order_id=? AND telegram_id=?").bind(orderId,String(target.telegram_id)).first().catch(()=>null);
+              sourceBundle=await env.DB.prepare("SELECT title,bundle_json,owner_confirmed_at FROM gift_bundles WHERE order_id=? AND telegram_id=?").bind(orderId,String(target.telegram_id)).first().catch(()=>null);
               await env.DB.batch([
                 env.DB.prepare("INSERT INTO orders(id,telegram_id,product_id,product_title,quantity,price_stars,discount_percent,total_stars,payment_status,fulfillment_status,paid_at,promo_code,discount_stars,balance_applied_stars) SELECT ?,telegram_id,product_id,product_title || ' · обновлённая версия',quantity,price_stars,discount_percent,total_stars,payment_status,fulfillment_status,paid_at,promo_code,discount_stars,balance_applied_stars FROM orders WHERE id=?").bind(newOrderId,orderId),
                 env.DB.prepare("INSERT INTO order_items(order_id,product_id,product_title,quantity,image_url,delivery_status) SELECT ?,product_id,product_title,quantity,image_url,delivery_status FROM order_items WHERE order_id=?").bind(newOrderId,orderId),
@@ -2922,7 +2922,7 @@ if (path === "/api/admin/packs" && method === "GET") {
             if(productOrder&&sourceBundle){
               let revisedBundle={};try{revisedBundle=JSON.parse(sourceBundle.bundle_json||"{}");}catch{revisedBundle={};}
               const allowed=["work_title","work_description","postcard_text","postcard_wishes","box_request"];
-              for(const key of allowed)if(typeof changeData[key]==="string"&&changeData[key].trim())revisedBundle[key]=changeData[key].trim().slice(0,key==="work_description"?1200:key==="work_title"?120:key==="box_request"?350:700);
+              for(const key of allowed)if(!(sourceBundle?.owner_confirmed_at&&["work_title","work_description"].includes(key))&&typeof changeData[key]==="string"&&changeData[key].trim())revisedBundle[key]=changeData[key].trim().slice(0,key==="work_description"?1200:key==="work_title"?120:key==="box_request"?350:700);
               if(typeof changeData.design_notes==="string"&&changeData.design_notes.trim())revisedBundle.design_change_notes=changeData.design_notes.trim().slice(0,1000);
               if(Array.isArray(changeData.colors)&&changeData.colors.length)revisedBundle.colors=[...new Set(changeData.colors.map(x=>String(x).trim().slice(0,40)).filter(Boolean))].slice(0,17);
               if(Array.isArray(changeData.palette_groups)&&changeData.palette_groups.length)revisedBundle.palette_groups=[...new Set(changeData.palette_groups.map(x=>String(x).trim().slice(0,40)).filter(Boolean))].slice(0,6);
