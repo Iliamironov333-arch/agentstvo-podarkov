@@ -4167,7 +4167,7 @@ if (path === "/api/admin/packs" && method === "GET") {
         let recommended=["blue","lightblue","white"];
         if(env.AI){
           try{
-            const prompt="Ты — колорист художественной мастерской. По описанию авторской работы и выбранной общей гамме предложи 3–6 подходящих цветов из разрешённого списка. Учитывай сюжет, настроение, сочетаемость и читаемость. Не добавляй цвета вне списка. Верни только JSON: {\"colors\":[\"blue\",\"white\"]}.\nОписание: "+description+"\nОбщая гамма: "+groups.join(", ")+"\nРазрешённые цвета: "+allowed.join(", ");
+            const prompt="Ты — колорист художественной мастерской. По описанию авторской работы и выбранной общей гамме предложи 3–6 подходящих цветов из разрешённого списка. Учитывай сюжет, настроение, сочетаемость и читаемость. Не добавляй цвета вне списка. Верни только JSON: {\"colors\":[\"blue\",\"white\"]}.\nОписание: "+description+"\nОбщая гамма: "+groups.join(", ")+"\nОписание прикреплённых фото: "+photoDescriptions.join(" | ")+"\nРазрешённые цвета: "+allowed.join(", ");
             const response=await workersAiFetch(env,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:AGENCY_TEXT_MODEL,input:prompt,max_output_tokens:160})});
             const data=await response.json().catch(()=>({}));let output=typeof data.output_text==="string"?data.output_text:"";
             if(!output&&Array.isArray(data.output))output=data.output.flatMap(x=>Array.isArray(x.content)?x.content:[]).filter(x=>x.type==="output_text").map(x=>x.text||"").join("\n");
@@ -4210,7 +4210,6 @@ if (path === "/api/admin/packs" && method === "GET") {
         bundle.source="miniapp_workshop";bundle.summary=notificationBody;bundle.estimated_stars=estimate.price_stars;bundle.ai_enabled=false;bundle.delivery_choice_pending=true;bundle.proposal_pending_customer=false;bundle.conversation=[{role:"user",content:notificationBody.slice(0,1400)},{role:"assistant",content:"Спасибо! Ваша заявка из конструктора получена. Предварительная оценка — "+estimate.price_stars+" ⭐. Владелец проверит пожелания и окончательную стоимость.\n\n"+aiDeliveryChoicePrompt()}];bundle.owner_messages=[];
         await env.DB.prepare("INSERT INTO ai_order_drafts(id,chat_id,telegram_id,username,first_name,subject,details_json,estimated_stars,status) VALUES(?,?,?,?,?,?,?,?, 'collecting')").bind(id,String(telegramId),String(telegramId),user.username||null,user.first_name||null,title,JSON.stringify(bundle).slice(0,16000),estimate.price_stars).run();
         try{await notifyOwner(env,notificationBody);}catch(error){console.error("Constructor owner notification failed:",String(error).slice(0,250));}
-        if(await tableExists(env,"admin_notifications"))try{await env.DB.prepare("INSERT INTO admin_notifications(type,title,body,reference_id) VALUES(?,?,?,?)").bind("gift_builder_order","🎨 Новая заявка из конструктора",notificationBody.slice(0,3500),id).run();}catch(error){console.error("Constructor admin notification failed:",String(error).slice(0,200));}
         return json({ok:true,order_id:id,draft_id:id,status:"collecting",estimated_stars:estimate.price_stars},200,origin);
       }
       if (path === "/api/gift-builder/draft" && method === "POST") {
