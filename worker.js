@@ -4076,7 +4076,11 @@ if (path === "/api/admin/packs" && method === "GET") {
           const linkedDraft=await env.DB.prepare("SELECT subject,details_json,status,estimated_stars,approved_stars FROM ai_order_drafts WHERE order_id=? AND telegram_id=? ORDER BY created_at DESC LIMIT 1").bind(orderId,telegramId).first().catch(()=>null);
           if(linkedDraft){try{aiDraftContext={...linkedDraft,details:JSON.parse(linkedDraft.details_json||"{}")};}catch{aiDraftContext={...linkedDraft,details:{}};}}
         }
-        try{answer=await createOrderChatAnswer(env,history,{order_type:product?"product":"custom",order_id:orderId,title:product?.product_title||custom?.subject,total_stars:order.total_stars,payment_status:product?.payment_status||null,fulfillment_status:product?.fulfillment_status||null,custom_answers:custom?.answers_json||null,ai_order:aiDraftContext,change_window_expired:changeWindowExpired,invoice_sent:!!custom});}
+        const [deliveryContext,itemRows]=await Promise.all([
+          env.DB.prepare("SELECT address,delivery_details,delivery_note,distance_km,delivery_stars,priority_delivery,priority_stars FROM order_delivery WHERE order_id=?").bind(orderId).first().catch(()=>null),
+          env.DB.prepare("SELECT product_title,quantity FROM order_items WHERE order_id=? ORDER BY id").bind(orderId).all().catch(()=>({results:[]}))
+        ]);
+        try{answer=await createOrderChatAnswer(env,history,{order_type:product?"product":"custom",order_id:orderId,title:product?.product_title||custom?.subject,total_stars:order.total_stars,payment_status:product?.payment_status||null,fulfillment_status:product?.fulfillment_status||null,custom_answers:custom?.answers_json||null,ai_order:aiDraftContext,delivery:deliveryContext,items:itemRows.results||[],change_window_expired:changeWindowExpired,invoice_sent:!!custom});}
         catch(error){
           try{await notifyOwner(env,"💬 СООБЩЕНИЕ В ЧАТЕ ЗАКАЗА\nЗаказ: "+orderId+"\nПокупатель: "+telegramId+"\nСообщение: "+message+"\n\nИИ временно не смог ответить.");}catch(notificationError){console.error("Order chat owner notification failed:",String(notificationError).slice(0,200));}
           return json({error:error.message||"ИИ-консультант временно недоступен."},503,origin);
