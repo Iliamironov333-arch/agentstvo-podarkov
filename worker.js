@@ -4018,8 +4018,8 @@ if (path === "/api/admin/packs" && method === "GET") {
         const chatCreatedAt=String(paidOrder?(product?.paid_at||paidMeta?.paid_at||current.created_at):current.created_at||"").trim().replace(" ","T");
         const chatCreatedAtIso=/([zZ]|[+-]\\d{2}:?\\d{2})$/.test(chatCreatedAt)?chatCreatedAt:chatCreatedAt+"Z";
         const chatAgeMs=Date.now()-Date.parse(chatCreatedAtIso);
-        const terminalOrder=product?["cancelled","refunded","superseded"].includes(String(product.payment_status||""))||["cancelled","superseded"].includes(String(product.fulfillment_status||"")):["cancelled","canceled","superseded","completed","done"].includes(String(custom?.status||""));
-        const chatAvailable=Number.isFinite(chatAgeMs)&&chatAgeMs>=0&&!terminalOrder&&!bundleLock?.owner_confirmed_at;
+        const terminalOrder=product?["cancelled","refunded","superseded"].includes(String(product.payment_status||""))||["cancelled","superseded"].includes(String(product.fulfillment_status||"")):["cancelled","canceled","superseded"].includes(String(custom?.status||""));
+        const chatAvailable=Number.isFinite(chatAgeMs)&&chatAgeMs>=0&&!terminalOrder;
         const changeWindowExpired=!Number.isFinite(chatAgeMs)||chatAgeMs>72*60*60*1000;
         return json({ok:true,order:current,order_type:product?"product":"custom",chat_available:chatAvailable,change_window_expired:changeWindowExpired,messages:rows.results||[],changes:changes.results||[]},200,origin);
       }
@@ -4039,12 +4039,11 @@ if (path === "/api/admin/packs" && method === "GET") {
         const chatCreatedAt=String(paidOrder?(product?.paid_at||paidMeta?.paid_at||order.created_at):order.created_at||"").trim().replace(" ","T");
         const chatCreatedAtIso=/([zZ]|[+-]\\d{2}:?\\d{2})$/.test(chatCreatedAt)?chatCreatedAt:chatCreatedAt+"Z";
         const chatAgeMs=Date.now()-Date.parse(chatCreatedAtIso);
-        const terminalOrder=product?["cancelled","refunded","superseded"].includes(String(product.payment_status||""))||["cancelled","superseded"].includes(String(product.fulfillment_status||"")):["cancelled","canceled","superseded","completed","done"].includes(String(custom?.status||""));
-        if(!Number.isFinite(chatAgeMs)||chatAgeMs<0||terminalOrder)return json({error:"Чат заказа закрыт: заказ завершён или дата оформления некорректна."},410,origin);
+        const terminalOrder=product?["cancelled","refunded","superseded"].includes(String(product.payment_status||""))||["cancelled","superseded"].includes(String(product.fulfillment_status||"")):["cancelled","canceled","superseded"].includes(String(custom?.status||""));
+        if(!Number.isFinite(chatAgeMs)||chatAgeMs<0||terminalOrder)return json({error:"Чат заказа закрыт: заказ отменён или дата оформления некорректна."},410,origin);
         const changeWindowExpired=chatAgeMs>72*60*60*1000;
         const linkedBundle=product?await env.DB.prepare("SELECT id,bundle_json,owner_confirmed_at FROM gift_bundles WHERE order_id=? AND telegram_id=? AND status='ordered'").bind(orderId,telegramId).first():null;
-        if(linkedBundle?.owner_confirmed_at)return json({error:"Владелец уже подтвердил заказ и выставил счёт. Изменения через ИИ больше недоступны."},409,origin);
-        if(linkedBundle){
+        if(linkedBundle&&!linkedBundle.owner_confirmed_at&&!changeWindowExpired){
           let bundle={};try{bundle=JSON.parse(linkedBundle.bundle_json||"{}");}catch{return json({error:"Не удалось прочитать детали набора."},409,origin);}
           await env.DB.prepare("INSERT INTO order_chat_messages(order_id,telegram_id,sender_type,content) VALUES(?,?,'buyer',?)").bind(orderId,telegramId,message).run();
           const rows=await env.DB.prepare("SELECT sender_type,content FROM order_chat_messages WHERE order_id=? AND telegram_id=? ORDER BY id DESC LIMIT 24").bind(orderId,telegramId).all();
@@ -4076,12 +4075,14 @@ if (path === "/api/admin/packs" && method === "GET") {
         if(custom){
           const linkedDraft=await env.DB.prepare("SELECT subject,details_json,status,estimated_stars,approved_stars FROM ai_order_drafts WHERE order_id=? AND telegram_id=? ORDER BY created_at DESC LIMIT 1").bind(orderId,telegramId).first().catch(()=>null);
           if(linkedDraft){try{aiDraftContext={...linkedDraft,details:JSON.parse(linkedDraft.details_json||"{}")};}catch{aiDraftContext={...linkedDraft,details:{}};}}
+        }else if(product&&linkedBundle){
+          try{aiDraftContext={source:"gift_builder",details:JSON.parse(linkedBundle.bundle_json||"{}")};}catch{aiDraftContext={source:"gift_builder",details:{}};}
         }
         const [deliveryContext,itemRows]=await Promise.all([
           env.DB.prepare("SELECT address,delivery_details,delivery_note,distance_km,delivery_stars,priority_delivery,priority_stars FROM order_delivery WHERE order_id=?").bind(orderId).first().catch(()=>null),
           env.DB.prepare("SELECT product_title,quantity FROM order_items WHERE order_id=? ORDER BY id").bind(orderId).all().catch(()=>({results:[]}))
         ]);
-        try{answer=await createOrderChatAnswer(env,history,{order_type:product?"product":"custom",order_id:orderId,title:product?.product_title||custom?.subject,total_stars:order.total_stars,payment_status:product?.payment_status||null,fulfillment_status:product?.fulfillment_status||null,custom_answers:custom?.answers_json||null,ai_order:aiDraftContext,delivery:deliveryContext,items:itemRows.results||[],change_window_expired:changeWindowExpired,invoice_sent:!!custom});}
+        try{answer=await createOrderChatAnswer(env,history,{order_type:product?"product":"custom",order_id:orderId,title:product?.product_title||custom?.subject,total_stars:order.total_stars,payment_status:product?.payment_status||null,fulfillment_status:product?.fulfillment_status||null,custom_answers:custom?.answers_json||null,ai_order:aiDraftContext,delivery:deliveryContext,items:itemRows.results||[],change_window_expired:changeWindowExpired,invoice_sent:!!custom||!!linkedBundle?.owner_confirmed_at});}
         catch(error){
           try{await notifyOwner(env,"💬 СООБЩЕНИЕ В ЧАТЕ ЗАКАЗА\nЗаказ: "+orderId+"\nПокупатель: "+telegramId+"\nСообщение: "+message+"\n\nИИ временно не смог ответить.");}catch(notificationError){console.error("Order chat owner notification failed:",String(notificationError).slice(0,200));}
           return json({error:error.message||"ИИ-консультант временно недоступен."},503,origin);
