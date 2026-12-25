@@ -6786,7 +6786,7 @@ function renderSupportMessages(messages, actions = []) {
  root.replaceChildren();
  if (!messages.length) {
   const empty = document.createElement('p'); empty.className = 'muted';
-  empty.textContent = 'Привет! Я Agent Агентства подарков.';
+  empty.textContent = 'Привет! Я Agent Агентства подарков. Выберите, с чего начнём:';
   root.appendChild(empty);
   const starters=document.createElement('div');starters.className='agent-starter-prompts';
   [['💡','Что ты умеешь?'],['🎨','Хочу заказать работу по описанию'],['🎟️','Активируй мой сертификат']].forEach(([icon,message])=>{
