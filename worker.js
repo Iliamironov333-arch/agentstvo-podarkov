@@ -4137,10 +4137,31 @@ if (path === "/api/admin/packs" && method === "GET") {
           const discount=Math.min(eligibleSubtotal-1,Math.floor(eligibleSubtotal*Number(promo.discount_percent)/100));
           return json({ok:true,code:promo.code,discount_percent:Number(promo.discount_percent),subtotal,eligible_subtotal:eligibleSubtotal,discount_stars:discount,total_stars:subtotal-discount},200,origin);
         }
+      if (path === "/api/gift-builder/reference-upload" && method === "POST") {
+        const form=await request.formData(),file=form.get("image");
+        if(!file||typeof file.arrayBuffer!=="function")return json({error:"Выберите фотографию."},400,origin);
+        if(!["image/jpeg","image/png","image/webp"].includes(file.type))return json({error:"Поддерживаются JPG, PNG и WEBP."},400,origin);
+        if(file.size<1||file.size>5*1024*1024)return json({error:"Размер фотографии для анализа не должен превышать 5 МБ."},413,origin);
+        if(!env.CLOUDINARY_API_KEY||!env.CLOUDINARY_API_SECRET)return json({error:"Cloudinary не настроен."},503,origin);
+        const cloudName="dzdxfmsn",timestamp=Math.floor(Date.now()/1000),folder="agentstvo-podarkov/constructor/references",publicId="reference-"+crypto.randomUUID();
+        const signatureParams={folder,public_id:publicId,timestamp:String(timestamp)};
+        const signatureText=Object.keys(signatureParams).sort().map(key=>key+"="+signatureParams[key]).join("&")+env.CLOUDINARY_API_SECRET;
+        const signatureBytes=await crypto.subtle.digest("SHA-1",new TextEncoder().encode(signatureText));
+        const signature=Array.from(new Uint8Array(signatureBytes)).map(byte=>byte.toString(16).padStart(2,"0")).join("");
+        const uploadForm=new FormData();uploadForm.append("file",new Blob([await file.arrayBuffer()],{type:file.type}),file.name||"artwork-reference");
+        uploadForm.append("api_key",env.CLOUDINARY_API_KEY);uploadForm.append("timestamp",String(timestamp));uploadForm.append("public_id",publicId);uploadForm.append("folder",folder);uploadForm.append("signature",signature);
+        const response=await fetch("https://api.cloudinary.com/v1_1/"+cloudName+"/image/upload",{method:"POST",body:uploadForm});
+        const result=await response.json().catch(()=>({}));
+        if(!response.ok||!result.secure_url)return json({error:"Не удалось загрузить фотографию в Cloudinary."},502,origin);
+        return json({ok:true,image_url:String(result.secure_url).replace("/image/upload/","/image/upload/f_auto,q_auto/")},200,origin);
+      }
       if (path === "/api/gift-builder/recommend-colors" && method === "POST") {
         const body=await readJson(request);
         const description=typeof body.description==="string"?body.description.trim().slice(0,1200):"";
         const groups=Array.isArray(body.palette_groups)?body.palette_groups.map(String).slice(0,6):[];
+        const photoUrls=Array.isArray(body.reference_photo_urls)?body.reference_photo_urls.map(String).filter(url=>url.startsWith("https://res.cloudinary.com/dzdxfmsn/image/upload/")).slice(0,5):[];
+        const photoDescriptions=[];
+        for(const imageUrl of photoUrls){try{photoDescriptions.push(await describeSupportChatImage(env,imageUrl,"Референс к заказу авторской художественной работы"));}catch(error){console.warn("Constructor reference image analysis skipped:",String(error).slice(0,180));}}
         if(description.length<3)return json({error:"Сначала опишите работу."},400,origin);
         const allowed=["red","orange","yellow","green","lightblue","blue","violet","brown","turquoise","pink","white","black","gray","beige","gold","silver","choice"];
         let recommended=["blue","lightblue","white"];
@@ -4156,7 +4177,7 @@ if (path === "/api/admin/packs" && method === "GET") {
         return json({ok:true,colors:recommended,source:env.AI?"ai_or_fallback":"fallback"},200,origin);
       }
       if (path === "/api/gift-builder/submit" && method === "POST") {
-        if(!(await tableExists(env,"gift_bundles")))return json({error:"Конструктор временно недоступен."},503,origin);
+        if(!(await tableExists(env,"ai_order_drafts")))return json({error:"Раздел ИИ-заказов временно недоступен."},503,origin);
         const body=await readJson(request);
         const description=typeof body.work_description==="string"?body.work_description.trim().slice(0,1200):"";
         const paletteGroups=Array.isArray(body.palette_groups)?[...new Set(body.palette_groups.map(String).filter(x=>["bright","pastel","warm","cold","metallic","choice"].includes(x)))].slice(0,6):[];
@@ -4180,10 +4201,11 @@ if (path === "/api/admin/packs" && method === "GET") {
         if(!desiredDate||Number.isNaN(dueDate.getTime())||dueDate<minDate)return json({error:"Дата готовности должна быть не раньше чем через 5 дней."},400,origin);
         const rawInscription=body.inscription&&typeof body.inscription==="object"?body.inscription:{};
         const inscription={name:String(rawInscription.name||"").trim().slice(0,80),greeting:String(rawInscription.greeting||"").trim().slice(0,300),wish:String(rawInscription.wish||"").trim().slice(0,300),phrase:String(rawInscription.phrase||"").trim().slice(0,120)};
-        const bundle={constructor_version:2,work_description:description,palette_groups:paletteGroups,colors,format,detail,mood,inscription,packaging,paper:packaging==="premium"?paper:"",ribbon:packaging==="premium"?ribbon:"",custom_ribbon:packaging==="premium"&&ribbon==="custom"?customRibbon:"",desired_date:desiredDate,items:[],postcard:false,created_from:"artwork_constructor",ai_enabled:false};
+        const referencePhotoUrls=Array.isArray(body.reference_photo_urls)?body.reference_photo_urls.map(String).filter(url=>url.startsWith("https://res.cloudinary.com/dzdxfmsn/image/upload/")).slice(0,5):[];
+        const bundle={constructor_version:2,work_description:description,palette_groups:paletteGroups,colors,format,detail,mood,inscription,packaging,paper:packaging==="premium"?paper:"",ribbon:packaging==="premium"?ribbon:"",custom_ribbon:packaging==="premium"&&ribbon==="custom"?customRibbon:"",desired_date:desiredDate,reference_photo_urls:referencePhotoUrls,items:[],postcard:false,created_from:"artwork_constructor",ai_enabled:false};
         const id=makeId(),title="Авторская работа: "+description.slice(0,90);
         const estimate=await estimateCustomOrderPrice(env,{subject:description,format,palette:paletteGroups.join(", "),palette_details:colors.join(", "),complexity:detail,deadline:"standard",wishes:Object.values(inscription).filter(Boolean).join(" · ")},350);
-        const lines=["🎨 НОВАЯ ЗАЯВКА ИЗ КОНСТРУКТОРА РАБОТ","Номер: "+id,"Клиент: "+(user.first_name||"Покупатель")+(user.username?" (@"+user.username+")":""),"Telegram ID: "+telegramId,"","Что создать: "+description,"Общая гамма: "+paletteGroups.join(", "),"Цвета: "+colors.join(", "),"Формат: "+format,"Детализация: "+detail,"Настроение: "+mood,"Надпись: "+Object.values(inscription).filter(Boolean).join(" · "),"Упаковка: "+(packaging==="premium"?"Премиум":"Базовая"),packaging==="premium"?"Бумага: "+paper:"",packaging==="premium"?"Ленточка: "+ribbon+(customRibbon?" — "+customRibbon:""):"","Желаемая дата: "+desiredDate,"","Предварительная оценка ИИ: "+estimate.price_stars+" ⭐. "+estimate.note,"Заявка сохранена в админ-панели → ИИ-заказы → ИИ-конструктор."].filter(Boolean);
+        const lines=["🎨 НОВАЯ ЗАЯВКА ИЗ КОНСТРУКТОРА РАБОТ","Номер: "+id,"Клиент: "+(user.first_name||"Покупатель")+(user.username?" (@"+user.username+")":""),"Telegram ID: "+telegramId,"","Что создать: "+description,"Общая гамма: "+paletteGroups.join(", "),"Цвета: "+colors.join(", "),"Формат: "+format,"Детализация: "+detail,"Настроение: "+mood,"Надпись: "+Object.values(inscription).filter(Boolean).join(" · "),"Упаковка: "+(packaging==="premium"?"Премиум":"Базовая"),packaging==="premium"?"Бумага: "+paper:"",packaging==="premium"?"Ленточка: "+ribbon+(customRibbon?" — "+customRibbon:""):"","Желаемая дата: "+desiredDate,"Фото: "+(referencePhotoUrls.length?referencePhotoUrls.join(" | "):"Фото пока нету"),"","Предварительная оценка ИИ: "+estimate.price_stars+" ⭐. "+estimate.note,"Заявка сохранена в админ-панели → ИИ-заказы → ИИ-конструктор."].filter(Boolean);
         const notificationBody=lines.join("\n");
         bundle.source="miniapp_constructor";bundle.summary=notificationBody;bundle.estimated_stars=estimate.price_stars;bundle.ai_enabled=false;bundle.conversation=[];bundle.owner_messages=[];
         await env.DB.prepare("INSERT INTO ai_order_drafts(id,chat_id,telegram_id,username,first_name,subject,details_json,estimated_stars,status) VALUES(?,?,?,?,?,?,?,?, 'review')").bind(id,String(telegramId),String(telegramId),user.username||null,user.first_name||null,title,JSON.stringify(bundle).slice(0,16000),estimate.price_stars).run();
