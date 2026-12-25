@@ -2704,7 +2704,7 @@ if (path === "/api/admin/packs" && method === "GET") {
           const since=paid?(order.paid_at||order.created_at):order.created_at;
           const age=Date.now()-Date.parse(String(since||"").replace(" ","T")+"Z");
           const terminal=orderType==="product"?["cancelled","refunded","superseded"].includes(String(order.payment_status||""))||["cancelled","superseded"].includes(String(order.fulfillment_status||"")):["cancelled","canceled","superseded","completed","done"].includes(String(order.status||""));
-          if(!Number.isFinite(age)||age<0||age>72*60*60*1000||terminal)return json({error:"Чат заказа закрыт по сроку хранения. Уведомление не отправлено."},410,origin);
+          if(!Number.isFinite(age)||age<0||terminal)return json({error:"Чат заказа закрыт: заказ завершён. Уведомление не отправлено."},410,origin);
           const hasBuyerChat=await env.DB.prepare("SELECT 1 AS ok FROM order_chat_messages WHERE order_id=? AND telegram_id=? AND sender_type='buyer' LIMIT 1").bind(orderId,String(order.telegram_id)).first();
           if(!hasBuyerChat)return json({error:"В заказе нет начатой переписки. Уведомление не отправлено."},409,origin);
           const meta = await getAdminOrderMeta(env, orderType, order);
@@ -2866,7 +2866,7 @@ if (path === "/api/admin/packs" && method === "GET") {
           const age=Date.now()-Date.parse(String(since||"").replace(" ","T")+"Z");
           const terminal=product?["cancelled","refunded","superseded"].includes(String(product.payment_status||""))||["cancelled","superseded"].includes(String(product.fulfillment_status||"")):["cancelled","canceled","superseded","completed","done"].includes(String(custom?.status||""));
           const hasBuyerChat=(rows.results||[]).some(row=>row.sender_type==="buyer");
-          const closed=!hasBuyerChat||!Number.isFinite(age)||age<0||age>72*60*60*1000||terminal;
+          const closed=!hasBuyerChat||!Number.isFinite(age)||age<0||terminal;
           const cancellations=await env.DB.prepare("SELECT id,reason,status,created_at FROM order_cancellation_requests WHERE order_id=? ORDER BY created_at DESC LIMIT 20").bind(orderId).all();
           return json({ok:true,messages:rows.results||[],changes:changes.results||[],cancellations:cancellations.results||[],closed},200,origin);
         }
@@ -2883,7 +2883,7 @@ if (path === "/api/admin/packs" && method === "GET") {
             if(!message)return json({error:"Введите сообщение покупателю."},400,origin);
             const baseTime=(product?.payment_status==="paid"||custom?.payment_status==="paid")?(product?.paid_at||custom?.paid_at||product?.created_at||custom?.created_at):(product?.created_at||custom?.created_at);
             const age=Date.now()-Date.parse(String(baseTime||"").replace(" ","T")+"Z");
-            if(!Number.isFinite(age)||age<0||age>72*60*60*1000)return json({error:"Чат заказа закрыт: прошло более трёх дней после оплаты или оформления."},410,origin);
+            if(!Number.isFinite(age)||age<0)return json({error:"Не удалось проверить дату заказа. Ответ не отправлен."},409,origin);
             const hasBuyerChat=await env.DB.prepare("SELECT 1 AS ok FROM order_chat_messages WHERE order_id=? AND telegram_id=? AND sender_type='buyer' LIMIT 1").bind(orderId,String(target.telegram_id)).first();
             if(!hasBuyerChat)return json({error:"В этом заказе ещё нет переписки с покупателем. Ответ не отправлен."},409,origin);
             await env.DB.prepare("INSERT INTO order_chat_messages(order_id,telegram_id,sender_type,content) VALUES(?,?,?,?)").bind(orderId,String(target.telegram_id),senderType,message).run();
