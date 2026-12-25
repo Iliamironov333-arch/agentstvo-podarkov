@@ -2524,6 +2524,8 @@ html[data-modern-glass="true"] .announcement-carousel-dots span.active{
 .builder-success-overlay{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:#08182799;backdrop-filter:blur(10px);animation:builderFade .25s ease both}.builder-success-card{width:min(88vw,390px);padding:28px 22px;border-radius:24px;text-align:center;background:linear-gradient(145deg,#f3fbff,#d9efff);color:#18334a;box-shadow:0 24px 80px #06192d55;animation:builderPop .55s cubic-bezier(.18,1.35,.35,1) both}.builder-success-check{width:68px;height:68px;border-radius:50%;display:grid;place-items:center;margin:0 auto 14px;background:linear-gradient(135deg,#8fd4ae,#d5f4e1);font-size:34px;animation:builderCheck .7s .15s cubic-bezier(.18,1.5,.35,1) both}
 @keyframes builderQuestionIn{from{opacity:0;transform:translateY(12px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}@keyframes builderShimmer{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}@keyframes builderFade{from{opacity:0}to{opacity:1}}@keyframes builderPop{from{opacity:0;transform:translateY(18px) scale(.92)}to{opacity:1;transform:translateY(0) scale(1)}}@keyframes builderCheck{from{transform:scale(.3) rotate(-35deg)}to{transform:scale(1) rotate(0)}}
 @media(max-width:390px){.builder-card-grid{gap:8px}.builder-card{padding:7px}.builder-card b{font-size:12px}}
+
+.cart-checkout-step{animation:builderQuestionIn .36s cubic-bezier(.22,1,.36,1) both}.cart-checkout-step .builder-card-grid{margin-top:12px}
 </style>
 </head>
 <body>
@@ -3030,7 +3032,27 @@ html[data-modern-glass="true"] .announcement-carousel-dots span.active{
  <div class="builder-step-nav"><button class="secondary hidden" id="giftBuilderBack" type="button" onclick="giftBuilderPrevStep()">← Назад</button><button class="secondary hidden" id="giftBuilderForward" type="button" onclick="giftBuilderForwardStep()">Вперёд →</button></div>
 </section>
 <section id="cartView" class="hidden">
- <div class="sectionhead"><h2>🛒 Корзина</h2><span id="cartCount">0 товаров</span></div>
+ <div class="sectionhead"><h2>🛒 Корзина</h2><span id="cartCount">0 товаров</span></div> 
+ <div class="panel cart-checkout-step" id="cartCheckoutStep1">
+  <h3>🎁 Упаковка и сроки</h3><p class="muted">Выберите оформление заказа и желаемую дату готовности.</p>
+  <div class="builder-card-grid" id="cartPackagingOptions">
+   <button type="button" class="builder-card selected" data-cart-packaging="basic" onclick="cartChoosePackaging('basic')"><div class="builder-photo-placeholder">Фото упаковки</div><b>Базовая упаковка</b></button>
+   <button type="button" class="builder-card" data-cart-packaging="premium" onclick="cartChoosePackaging('premium')"><div class="builder-photo-placeholder">Фото упаковки</div><b>Премиум упаковка</b></button>
+  </div>
+  <div id="cartPremiumPackaging" class="builder-premium-panel hidden"><h4>Бумага</h4><div class="builder-card-grid">
+   <button type="button" class="builder-card" data-cart-paper="dots" onclick="cartChoosePaper('dots')"><div class="builder-photo-placeholder">Фото бумаги</div><b>В горошек</b></button>
+   <button type="button" class="builder-card" data-cart-paper="gold" onclick="cartChoosePaper('gold')"><div class="builder-photo-placeholder">Фото бумаги</div><b>Золотая</b></button>
+   <button type="button" class="builder-card" data-cart-paper="random" onclick="cartChoosePaper('random')"><div class="builder-photo-placeholder">Фото бумаги</div><b>Случайная</b></button>
+  </div><h4 style="margin-top:16px">Ленточка</h4><div class="builder-choice-list">
+   <button type="button" class="builder-choice" data-cart-ribbon="natural" onclick="cartChooseRibbon('natural')">Натуральная</button><button type="button" class="builder-choice" data-cart-ribbon="green" onclick="cartChooseRibbon('green')">Зелёная</button><button type="button" class="builder-choice" data-cart-ribbon="red" onclick="cartChooseRibbon('red')">Красная</button><button type="button" class="builder-choice" data-cart-ribbon="blue" onclick="cartChooseRibbon('blue')">Синяя</button><button type="button" class="builder-choice" data-cart-ribbon="custom" onclick="cartChooseRibbon('custom')">＋ Свой вариант</button>
+  </div><div id="cartCustomRibbonWrap" class="builder-glass-fields hidden"><label>Свой вариант ленточки<input id="cartCustomRibbon" maxlength="120" placeholder="Опишите цвет или материал"></label></div></div>
+  <label class="builder-date-label" style="margin-top:16px">Желаемая дата готовности<input id="cartDesiredDate" type="date"></label>
+  <p class="muted">Дата не может быть раньше чем через 5 дней.</p>
+  <button class="primary" type="button" style="width:100%" onclick="cartCheckoutContinue()">Продолжить →</button>
+ </div>
+ <div class="cart-checkout-step hidden" id="cartCheckoutStep2">
+  <div class="sectionhead"><h3>Оформление заказа · шаг 2 из 2</h3><button class="secondary" type="button" onclick="cartCheckoutBack()">← Назад</button></div>
+
  <div class="panel" id="cartItems"></div>
  <div class="panel">
   <h3>🚚 Способ получения</h3>
@@ -3078,7 +3100,8 @@ html[data-modern-glass="true"] .announcement-carousel-dots span.active{
   <p class="notice" id="deliveryNotice">Сначала используем звёзды с внутреннего баланса. Если их не хватит, Telegram-счёт будет только на остаток.</p>
   <p class="notice">Если неоплаченный заказ отменится, списанные с баланса звёзды вернутся.</p>
  </div>
-</section>
+
+ </div></section>
 <section id="ordersView" class="hidden">
  <div class="sectionhead"><h2>📦 Мои заказы</h2><span>сохранённые</span></div>
  <div class="panel" id="ordersList"><p class="muted">Откройте мини-магазин через Telegram, чтобы загрузить заказы.</p></div>
@@ -3845,7 +3868,7 @@ function showView(id) {
  document.querySelectorAll('.bottom button').forEach(b => b.classList.toggle('active',b.dataset.view === id));
  document.getElementById('filters').style.display = id === 'catalogView' ? 'flex' : 'none';
  if (['ordersView','profileView','balanceView','cartView'].includes(id)) {
-  if (id === 'cartView') { loadVip(); updateDeliveryMethodUI(); }
+  if (id === 'cartView') { loadVip(); updateDeliveryMethodUI(); cartCheckoutSetMinDate(); cartCheckoutPrefs={packaging:'basic',paper:'',ribbon:'',custom_ribbon:''}; document.getElementById('cartCheckoutStep1')?.classList.remove('hidden');document.getElementById('cartCheckoutStep2')?.classList.add('hidden'); }
   loadMe();
  }
  if (id === 'supportView') { if(activeOrderChatId)refreshOrderChat(); else if(craftModeActive)loadCraftConversation(); else loadSupportHistory(); }
@@ -7250,6 +7273,21 @@ async function applyPromoCode(){
  status.textContent='Промокод применён: скидка '+activePromo.discount_percent+'% · экономия '+money(activePromo.discount_stars)+'. Итог повторно проверяется сервером при оформлении.';drawCart();
  }catch(e){activePromo=null;status.textContent=e.message||'Промокод не применён.';drawCart();}finally{button.disabled=false;}
 }
+let cartCheckoutPrefs={packaging:'basic',paper:'',ribbon:'',custom_ribbon:''};
+function cartCheckoutSetMinDate(){const input=document.getElementById('cartDesiredDate');if(!input)return;const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+5);const min=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');input.min=min;if(!input.value||input.value<min)input.value=min;}
+function cartChoosePackaging(value){cartCheckoutPrefs.packaging=value;document.querySelectorAll('[data-cart-packaging]').forEach(b=>b.classList.toggle('selected',b.dataset.cartPackaging===value));document.getElementById('cartPremiumPackaging')?.classList.toggle('hidden',value!=='premium');}
+function cartChoosePaper(value){cartCheckoutPrefs.paper=value;document.querySelectorAll('[data-cart-paper]').forEach(b=>b.classList.toggle('selected',b.dataset.cartPaper===value));}
+function cartChooseRibbon(value){cartCheckoutPrefs.ribbon=value;document.querySelectorAll('[data-cart-ribbon]').forEach(b=>b.classList.toggle('selected',b.dataset.cartRibbon===value));document.getElementById('cartCustomRibbonWrap')?.classList.toggle('hidden',value!=='custom');}
+function cartCheckoutGetPreferences(){return {...cartCheckoutPrefs,custom_ribbon:cartCheckoutPrefs.ribbon==='custom'?(document.getElementById('cartCustomRibbon')?.value.trim()||''):'',desired_date:document.getElementById('cartDesiredDate')?.value||''};}
+function cartCheckoutContinue(){
+ const prefs=cartCheckoutGetPreferences(),date=document.getElementById('cartDesiredDate');
+ if(!prefs.desired_date||prefs.desired_date<(date?.min||''))return toast('Выберите дату не раньше чем через 5 дней.');
+ if(prefs.packaging==='premium'&&!prefs.paper)return toast('Выберите бумагу для премиум-упаковки.');
+ if(prefs.packaging==='premium'&&!prefs.ribbon)return toast('Выберите ленточку для премиум-упаковки.');
+ if(prefs.packaging==='premium'&&prefs.ribbon==='custom'&&!prefs.custom_ribbon)return toast('Опишите свой вариант ленточки.');
+ document.getElementById('cartCheckoutStep1')?.classList.add('hidden');document.getElementById('cartCheckoutStep2')?.classList.remove('hidden');window.scrollTo({top:0,behavior:'smooth'});
+}
+function cartCheckoutBack(){document.getElementById('cartCheckoutStep2')?.classList.add('hidden');document.getElementById('cartCheckoutStep1')?.classList.remove('hidden');window.scrollTo({top:0,behavior:'smooth'});}
 async function checkout() {
  const entries=products.filter(p=>Number(cart[p[0]]||0)>0);
  const purchasedItems=entries.map(p=>({title:p[1],image:p[5]||'',qty:Number(cart[String(p[0])]||0)}));
@@ -7276,7 +7314,8 @@ async function checkout() {
    delivery_details:deliveryMethod==='pickup'?'':(document.getElementById('deliveryDetails')?.value.trim()||''),
    delivery_note:document.getElementById('deliveryNote')?.value.trim()||'',
    priority_delivery:deliveryMethod==='courier'&&!!document.getElementById('priorityDelivery')?.checked,
-   priority_order:false
+   priority_order:false,
+   checkout_packaging:cartCheckoutGetPreferences()
   })});
   const wasGiftBundle=!!window.pendingGiftBundleId;
   if(wasGiftBundle){
