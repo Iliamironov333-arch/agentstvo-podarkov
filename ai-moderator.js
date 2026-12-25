@@ -962,8 +962,8 @@ async function aiApproveOrder(env, callback) {
     env.DB.prepare("INSERT INTO custom_orders(id,telegram_id,username,first_name,subject,answers_json,total_stars,status) SELECT ?,?,?,?,?,?, ?,'pending' WHERE changes()=1")
       .bind(orderId,String(draft.telegram_id),draft.username,draft.first_name,title,draft.details_json,amount),
     ...(promo?[env.DB.prepare("INSERT INTO promo_redemptions(order_id,code,telegram_id,discount_stars,status) SELECT ?,?,?,?,'reserved' WHERE changes()=1").bind(orderId,promoCode,String(draft.telegram_id),promoDiscountStars)]:[]),
-    env.DB.prepare("INSERT INTO order_delivery(order_id,telegram_id,address,delivery_details,delivery_note,distance_km,delivery_stars,priority_delivery,priority_stars) SELECT ?,?,?,?,?,?,?,0,0 WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND telegram_id=?)")
-      .bind(orderId,String(draft.telegram_id),deliveryAddress,JSON.stringify({method:deliveryMethod,source:"ai_order",rate_per_km:23}),null,deliveryDistance,deliveryStars,orderId,String(draft.telegram_id))
+    env.DB.prepare("INSERT INTO order_delivery(order_id,telegram_id,address,delivery_details,delivery_note,distance_km,delivery_stars,priority_delivery,priority_stars) SELECT ?,?,?,?,?,?,?,?,0 WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND telegram_id=?)")
+      .bind(orderId,String(draft.telegram_id),deliveryAddress,JSON.stringify({method:deliveryMethod,source:"ai_order",rate_per_km:23,entrance: String(draftDetails.delivery_details||"").slice(0,180)}),String(draftDetails.delivery_note||"").slice(0,500)||null,deliveryDistance,deliveryStars,draftDetails.priority_delivery===true?1:0,orderId,String(draft.telegram_id))
   ]);
   const deliveryInsert=created[promo?4:3];
   if(!created[0]?.meta?.changes || created[0].meta.changes!==1 || !created[1]?.meta?.changes || created[1].meta.changes!==1 || !created[2]?.meta?.changes || created[2].meta.changes!==1 || (promo&&(!created[3]?.meta?.changes||created[3].meta.changes!==1)) || !deliveryInsert?.meta?.changes || deliveryInsert.meta.changes!==1){
