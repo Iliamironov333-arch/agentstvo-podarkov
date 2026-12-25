@@ -4835,8 +4835,8 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
         if(!["collecting","review","approved","paid","cancelled"].includes(draft.status))return json({error:"Диалог больше недоступен."},410,origin);
         const expiryBase=draft.status==="paid"?(draft.paid_at||draft.updated_at):draft.status==="cancelled"?(details.terminal_at||draft.updated_at):(draft.last_activity_at||draft.updated_at);
         const expired=!!(await env.DB.prepare("SELECT 1 AS expired WHERE datetime(?)<=datetime('now','-3 days')").bind(expiryBase).first());
-        if(expired)return json({error:"Чат заказа закрыт: прошло более трёх дней без активности или после завершения заказа."},410,origin);
-        return json({ok:true,messages:Array.isArray(details.owner_messages)?details.owner_messages:[],conversation:Array.isArray(details.conversation)?details.conversation:[],status:draft.status,closed:false,subject:draft.subject,estimated_stars:draft.estimated_stars,approved_stars:draft.approved_stars,ai_enabled:details.ai_enabled!==false},200,origin);
+        // История заказа и переписка остаются доступны после трёх дней.
+        return json({ok:true,messages:Array.isArray(details.owner_messages)?details.owner_messages:[],conversation:Array.isArray(details.conversation)?details.conversation:[],status:draft.status,closed:false,change_window_expired:expired,subject:draft.subject,estimated_stars:draft.estimated_stars,approved_stars:draft.approved_stars,ai_enabled:details.ai_enabled!==false},200,origin);
       }
       if (path === "/api/craft/messages" && method === "POST") {
         const b=await readJson(request),draftId=String(b.draft_id||"").slice(0,80),message=typeof b.message==="string"?b.message.trim().slice(0,1500):"";
@@ -4846,9 +4846,15 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
         let details={};try{details=JSON.parse(draft.details_json||"{}");}catch{}
         if(details.chat_deleted===true)return json({error:"Этот диалог удалён. Продолжить его нельзя."},410,origin);
         const expiryBase=draft.status==="paid"?(draft.paid_at||draft.updated_at):draft.status==="cancelled"?(details.terminal_at||draft.updated_at):(draft.last_activity_at||draft.updated_at);
-        if(await env.DB.prepare("SELECT 1 AS expired WHERE datetime(?)<=datetime('now','-3 days')").bind(expiryBase).first())return json({error:"Чат заказа закрыт: прошло более трёх дней без активности или после завершения заказа."},410,origin);
-        if(!["collecting","review","approved"].includes(draft.status))return json({error:"Заказ завершён. Новые сообщения больше не принимаются."},410,origin);
+        const changeWindowExpired=!!(await env.DB.prepare("SELECT 1 AS expired WHERE datetime(?)<=datetime('now','-3 days')").bind(expiryBase).first());
+        if(!["collecting","review","approved","paid"].includes(draft.status))return json({error:"Заказ завершён. Новые сообщения больше не принимаются."},410,origin);
         details.conversation=Array.isArray(details.conversation)?details.conversation:[];
+        if(changeWindowExpired){
+          const lockedReply="Спасибо за сообщение. Переписка по существующему заказу остаётся доступной, однако прошло более трёх дней: изменить название, описание или пожелания, а также оформить новую работу в этом чате уже нельзя. Я могу помочь разобраться с текущими сведениями о заказе.";
+          details.conversation.push({role:"user",content:message},{role:"assistant",content:lockedReply});details.conversation=details.conversation.slice(-24);
+          await env.DB.prepare("UPDATE ai_order_drafts SET details_json=?,updated_at=CURRENT_TIMESTAMP,last_activity_at=CURRENT_TIMESTAMP WHERE id=? AND telegram_id=?").bind(JSON.stringify(details),draftId,String(telegramId)).run();
+          return json({ok:true,reply:lockedReply,conversation:details.conversation,status:draft.status,change_window_expired:true,estimated_stars:draft.estimated_stars||0},200,origin);
+        }
         if(draft.status==="collecting"){
            const promoResult=await aiApplyPromoToDraft(env,draftId,telegramId,message,details,draft.estimated_stars||0);
            if(promoResult){
