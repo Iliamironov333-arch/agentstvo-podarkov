@@ -4858,7 +4858,8 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
           .bind(telegramId,conversationId).first();
         const awaitingCertificateCode = /пришлите\s+(?:мне\s+)?код\s+подарочного\s+сертификата|отправьте\s+(?:мне\s+)?код\s+подарочного\s+сертификата|введите\s+код\s+подарочного\s+сертификата/i.test(String(previousAssistantMessage?.content||""));
         const certificateMatch = message.match(/(?:сертификат|подарочный\s+код|активируй(?:те)?\s+(?:мой\s+)?сертификат|активировать\s+(?:мой\s+)?сертификат|код\s+сертификата)\s*[:№-]?\s*([A-Z0-9_-]{8,32})/i)
-          || ((awaitingCertificateCode || /^[A-Z0-9_-]{8,32}$/i.test(message)) ? [message,message.trim()] : null);
+          || (awaitingCertificateCode ? message.match(/(?:^|[^A-Z0-9_-])([A-Z0-9_-]{8,32})(?:$|[^A-Z0-9_-])/i) : null)
+          || (/^[A-Z0-9_-]{8,32}$/i.test(message) ? [message,message.trim()] : null);
         if(certificateMatch || certificateIntent){
           if(!(await tableExists(env,"gift_certificates")))return json({error:"Активация сертификатов ещё не включена: требуется миграция базы данных."},503,origin);
           await env.DB.prepare("INSERT INTO support_chat_messages(telegram_id,conversation_id,assistant_type,role,content,sender_type) VALUES(?,?,?,'user',?,'buyer')")
