@@ -8451,5 +8451,38 @@ html[data-modern-glass="true"] .admin-category-section select {
  const timer=setInterval(tick,1000);
 })();
 </script>
+
+<style id="constructor-photo-full-size-fix">
+/* Фото в конструкторе и корзине заполняют рамку до пунктирной границы,
+   сохраняя исходные пропорции целиком — без обрезки и фиксированной высоты. */
+.builder-photo-placeholder[data-constructor-image-key]:has(img),
+#cartView .builder-photo-placeholder[data-constructor-image-key]:has(img){
+  display:block!important;
+  width:100%!important;
+  min-height:0!important;
+  height:auto!important;
+  aspect-ratio:auto!important;
+  padding:0!important;
+  line-height:0!important;
+  overflow:hidden!important;
+  box-sizing:border-box!important;
+  border:1px dashed #8bbfe0!important;
+  background:transparent!important;
+}
+.builder-photo-placeholder[data-constructor-image-key]:has(img)>img,
+#cartView .builder-photo-placeholder[data-constructor-image-key]:has(img)>img{
+  position:static!important;
+  inset:auto!important;
+  display:block!important;
+  width:100%!important;
+  max-width:100%!important;
+  height:auto!important;
+  max-height:none!important;
+  object-fit:contain!important;
+  object-position:center!important;
+  margin:0!important;
+  border-radius:8px!important;
+}
+</style>
 </body>
 </html>
