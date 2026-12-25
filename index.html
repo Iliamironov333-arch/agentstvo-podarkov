@@ -4341,6 +4341,7 @@ async function submitGiftBuilderOrder(){
  try{
   if(window.giftBuilderUploadPromise){const uploadOk=await window.giftBuilderUploadPromise;if(uploadOk===false){toast('Сначала завершите загрузку фотографий или удалите неудачное вложение.');if(status)status.textContent='Завершите загрузку фотографий перед отправкой.';return;}}
   const result=await apiFetch('/api/gift-builder/submit',{method:'POST',body:JSON.stringify(data)});
+   craftDraftId=result.draft_id||result.order_id;try{localStorage.setItem('agentstvo-craft-draft-id',craftDraftId);}catch{}craftMessages=[];craftConversationReady=false;
   giftBuilderSuccess(result.order_id);
   if(status)status.textContent='✓ Заявка оформлена. Номер: '+result.order_id;
   showView('menuView');
@@ -7376,7 +7377,7 @@ async function loadCraftConversation(){
   if(Array.isArray(d.conversation)&&d.conversation.length){
    craftMessages=d.conversation;craftOwnerMessages=Array.isArray(d.messages)?d.messages:[];
    craftQuestionCount=Math.min(16,craftMessages.filter(m=>m.role==='user').length);
-   craftConversationReady=['review','approved','paid'].includes(d.status);craftAiEnabled=d.ai_enabled!==false;
+   craftConversationReady=['review','approved','paid'].includes(d.status)||d.change_window_expired===true;craftAiEnabled=d.ai_enabled!==false;
    if(craftModeActive){
     const status=document.getElementById('supportResult');
     if(status)status.textContent=craftConversationReady?(d.status==='paid'?'Заказ оплачен. Можно продолжить переписку с владельцем здесь.':'Подбор отправлен владельцу. Вы можете продолжить диалог с ним здесь.'):(craftAiEnabled?'Незавершённый заказ восстановлен. Продолжайте диалог.':'Автоответы ИИ выключены. Вы можете писать — владелец ответит вручную.');
@@ -7396,7 +7397,7 @@ async function restoreCraftConversation(){
   craftDraftId=saved;craftMessages=Array.isArray(d.conversation)?d.conversation:[];craftOwnerMessages=Array.isArray(d.messages)?d.messages:[];
   if(!craftMessages.length){resetCraftConversation();return;}
   craftQuestionCount=Math.min(16,craftMessages.filter(m=>m.role==='user').length);
-  craftConversationReady=['review','approved','paid'].includes(d.status);craftAiEnabled=d.ai_enabled!==false;
+  craftConversationReady=['review','approved','paid'].includes(d.status)||d.change_window_expired===true;craftAiEnabled=d.ai_enabled!==false;
   const status=document.getElementById('supportResult'),input=document.getElementById('supportMessage'),button=document.getElementById('supportSendBtn');
   if(craftConversationReady){if(status)status.textContent='Предложение сохранено. Статус: '+d.status+'. Можно продолжить переписку по этому заказу.';if(input)input.placeholder='Напишите сообщение по этому заказу…';if(button)button.textContent='Отправить сообщение';}
   else{if(status)status.textContent=craftAiEnabled?'Незавершённый заказ восстановлен. Продолжайте диалог. 💬':'Автоответы ИИ выключены. Вы можете писать — владелец ответит вручную. 💬';}
