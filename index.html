@@ -4041,98 +4041,89 @@ if(productsCartRoot&&productsCartRoot.dataset.cartAddHandler!=='1'){
 document.addEventListener('change',event=>{if(event.target?.closest?.('#giftBuilderView'))renderGiftBuilder();});
 let giftBuilderStep=1;
 function openGiftBuilder(){
- giftBuilderSelection={};Object.entries(cart||{}).forEach(([id,qty])=>{if(Number(qty)>0)giftBuilderSelection[String(id)]=Math.min(10,Number(qty));});
- giftBuilderLayoutOrder=Object.keys(giftBuilderSelection);giftBuilderDraftId=null;giftBuilderChatMessages=[];giftBuilderStep=1;
- ['giftBuilderSeasonal','giftBuilderPriority'].forEach(id=>{const el=document.getElementById(id);if(el)el.checked=false;});
- ['giftBuilderPostcardText','giftBuilderPostcardWishes','giftBuilderBox','giftBuilderChatInput'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
- ['giftBuilderTone','giftBuilderDetail','giftBuilderFiller','giftBuilderStickerQty'].forEach(id=>{const el=document.getElementById(id);if(el)el.selectedIndex=id==='giftBuilderDetail'?1:0;});
- const detail=document.getElementById('giftBuilderDetail');if(detail){const premium=detail.querySelector('option[value="premium"]');if(premium){premium.disabled=!vipActive;premium.textContent=vipActive?'Премиальное оформление — VIP 👑':'🔒 Премиальное оформление — Только с VIP';}}
- const priority=document.getElementById('giftBuilderPriority');if(priority){priority.disabled=!vipActive;priority.checked=false;const label=priority.closest('label')?.querySelector('span');if(label)label.textContent=vipActive?'⚡ Приоритетный заказ — VIP 👑':'🔒 Приоритетный заказ — Только с VIP';}
- const hint=document.getElementById('giftBuilderPriorityHint');if(hint)hint.textContent=vipActive?'VIP активен: можно выбрать приоритетную обработку заказа.':'🔒 Приоритетная обработка заказа доступна только участникам с действующей VIP-подпиской.';
- const log=document.getElementById('giftBuilderChatLog');if(log)log.replaceChildren();giftBuilderUpdateStep();renderGiftBuilder();showView('giftBuilderView');
+ giftBuilderStep=1;window.giftBuilderQuestion=0;window.giftBuilderCanForward=false;
+ window.giftBuilderSelections={palette:[],colors:[],format:'',detail:'',mood:'',packaging:'',paper:'',ribbon:''};
+ ['giftBuilderDescription','giftBuilderInscriptionName','giftBuilderInscriptionGreeting','giftBuilderInscriptionWish','giftBuilderInscriptionPhrase','giftBuilderCustomRibbon'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+ giftBuilderRenderOptions();giftBuilderShowQuestion(0);giftBuilderSetMinDate();giftBuilderUpdateStep();showView('giftBuilderView');
+}
+function giftBuilderRenderOptions(){
+ const groups=[['bright','Яркие'],['pastel','Пастельные'],['warm','Тёплые'],['cold','Холодные'],['metallic','Золотые и серебряные'],['choice','На усмотрение']];
+ const colors=[['red','Красный'],['orange','Оранжевый'],['yellow','Жёлтый'],['green','Зелёный'],['lightblue','Голубой'],['blue','Синий'],['violet','Фиолетовый'],['brown','Коричневый'],['turquoise','Бирюзовый'],['pink','Розовый'],['white','Белый'],['black','Чёрный'],['gray','Серый'],['beige','Бежевый'],['gold','Золотой'],['silver','Серебряный'],['choice','На усмотрение']];
+ const make=(rootId,items,type)=>{const root=document.getElementById(rootId);if(!root)return;root.replaceChildren();items.forEach(([id,label])=>{const button=document.createElement('button');button.type='button';button.className='builder-card';button.dataset.value=id;const photo=document.createElement('div');photo.className='builder-photo-placeholder';photo.textContent='Фото будет добавлено из Cloudinary';const title=document.createElement('b');title.textContent=label;button.append(photo,title);button.addEventListener('click',()=>giftBuilderToggleCard(type,id,button));root.append(button);});};
+ make('giftBuilderPaletteGroups',groups,'palette');make('giftBuilderAllColors',colors,'colors');
+ const formats=document.getElementById('giftBuilderFormats');if(formats){formats.replaceChildren();['А2','А3','А4','А5'].forEach(label=>{const button=document.createElement('button');button.type='button';button.className='builder-card';button.dataset.value=label;const photo=document.createElement('div');photo.className='builder-photo-placeholder';photo.textContent='Формат листа';const title=document.createElement('b');title.textContent=label;button.append(photo,title);button.addEventListener('click',()=>giftBuilderSingleCard('format',label,formats));formats.append(button);});}
+ const details=[['simple','Просто, без лишних деталей'],['medium','С умеренным количеством деталей'],['detailed','Очень детализированно']];
+ const moods=[['joyful','Радостное'],['gentle','Нежное'],['romantic','Романтичное'],['festive','Праздничное'],['calm','Спокойное'],['mysterious','Загадочное']];
+ [['giftBuilderDetailOptions',details,'detail'],['giftBuilderMoodOptions',moods,'mood']].forEach(([id,items,type])=>{const root=document.getElementById(id);if(!root)return;root.replaceChildren();items.forEach(([value,label])=>{const button=document.createElement('button');button.type='button';button.className='builder-choice';button.dataset.value=value;button.textContent=label;button.addEventListener('click',()=>giftBuilderSingleCard(type,value,root));root.append(button);});});
+}
+function giftBuilderToggleCard(type,value,button){
+ const state=window.giftBuilderSelections;if(!state[type])state[type]=[];
+ if(state[type].includes(value))state[type]=state[type].filter(x=>x!==value);else state[type].push(value);
+ button.classList.toggle('selected',state[type].includes(value));
+}
+function giftBuilderSingleCard(type,value,root){window.giftBuilderSelections[type]=value;root.querySelectorAll('button').forEach(button=>button.classList.toggle('selected',button.dataset.value===value));}
+function giftBuilderShowQuestion(index){
+ window.giftBuilderQuestion=index;
+ const root=document.querySelector('.gift-step[data-gift-step="'+giftBuilderStep+'"]');if(!root)return;
+ root.querySelectorAll('.builder-question').forEach(el=>el.classList.toggle('hidden',Number(el.dataset.builderQuestion)!==index));
 }
 function giftBuilderUpdateStep(){
- const titles={1:'Выбор картины',2:'Открытка',3:'Детали набора',4:'ИИ-помощник'},percent=giftBuilderStep*25;
+ const titles={1:'Описание и цвета',2:'Стиль работы',3:'Надпись и упаковка'},percent=giftBuilderStep===1?0:giftBuilderStep===2?34:67;
  document.querySelectorAll('.gift-step').forEach(el=>el.classList.toggle('hidden',Number(el.dataset.giftStep)!==giftBuilderStep));
- const label=document.getElementById('giftBuilderStepLabel'),progress=document.getElementById('giftBuilderProgress'),pt=document.getElementById('giftBuilderProgressText'),pp=document.getElementById('giftBuilderProgressPercent'),back=document.getElementById('giftBuilderBack'),next=document.getElementById('giftBuilderContinue'),finish=document.getElementById('giftBuilderAdd');
- if(label)label.textContent='Шаг '+giftBuilderStep+' из 4';if(progress)progress.style.width=percent+'%';if(pt)pt.textContent=titles[giftBuilderStep];if(pp)pp.textContent=percent+'%';if(back)back.disabled=giftBuilderStep===1;if(next)next.classList.toggle('hidden',giftBuilderStep===4);if(finish)finish.classList.toggle('hidden',giftBuilderStep!==4);
+ const label=document.getElementById('giftBuilderStepLabel'),progress=document.getElementById('giftBuilderProgress'),pt=document.getElementById('giftBuilderProgressText'),pp=document.getElementById('giftBuilderProgressPercent');
+ if(label)label.textContent='Шаг '+giftBuilderStep+' из 3';if(progress)progress.style.width=percent+'%';if(pt)pt.textContent=titles[giftBuilderStep];if(pp)pp.textContent=percent+'%';
+ document.getElementById('giftBuilderBack')?.classList.toggle('hidden',giftBuilderStep===1);
+ document.getElementById('giftBuilderForward')?.classList.toggle('hidden',!window.giftBuilderCanForward);
 }
-function giftBuilderNextStep(){
- if(giftBuilderStep===1&&!giftBuilderSelectedItems().length)return toast('Сначала выберите хотя бы одну картину.');
- if(giftBuilderStep===2&&document.getElementById('giftBuilderPostcardText')?.value.trim().length<2)return toast('Напишите пожелание для открытки.');
- if(giftBuilderStep<4){giftBuilderStep++;giftBuilderUpdateStep();window.scrollTo({top:0,behavior:'smooth'});}
-}
-function giftBuilderPrevStep(){if(giftBuilderStep>1){giftBuilderStep--;giftBuilderUpdateStep();window.scrollTo({top:0,behavior:'smooth'});}}
-function giftBuilderSelectedItems(){return Object.entries(giftBuilderSelection).filter(([,qty])=>Number(qty)>0).map(([id,qty])=>({id,qty:Number(qty)}));}
-function giftBuilderExtras(){
- return {postcard:true,postcard_text:document.getElementById('giftBuilderPostcardText')?.value.trim()||'',postcard_tone:document.getElementById('giftBuilderTone')?.value||'warm',postcard_detail:document.getElementById('giftBuilderDetail')?.value||'medium',postcard_wishes:document.getElementById('giftBuilderPostcardWishes')?.value.trim()||'',box_request:document.getElementById('giftBuilderBox')?.value.trim()||'',filler_level:document.getElementById('giftBuilderFiller')?.value||'medium',seasonal_extras:document.getElementById('giftBuilderSeasonal')?.checked?['secret_seasonal']:[],sticker_qty:Number(document.getElementById('giftBuilderStickerQty')?.value||0),priority_order:false,layout:giftBuilderLayoutOrder.slice()};
-}
-function renderGiftBuilder(){
- const root=document.getElementById('giftBuilderProducts');if(!root)return;root.replaceChildren();
- (products||[]).forEach(p=>{
-  const id=String(p[0]),qty=Number(giftBuilderSelection[id]||0),card=document.createElement('div');card.className='product';card.style.padding='10px';
-  const image=document.createElement('div');image.className='art';if(p[5]){const img=document.createElement('img');img.src=p[5];img.alt=p[1];img.loading='lazy';image.append(img);}else image.textContent=p[3]||'🎁';
-  const title=document.createElement('b');title.textContent=p[1];
-  const price=document.createElement('div');price.className='price';price.textContent=money(p[2]);
-  card.style.cursor=p[2]==null?'not-allowed':'pointer';card.style.border=qty>0?'2px solid var(--gold)':'1px solid var(--line)';card.style.transition='transform .18s ease,border-color .18s ease,box-shadow .18s ease';card.style.transform=qty>0?'translateY(-2px)':'none';card.setAttribute('role','button');card.setAttribute('aria-pressed',String(qty>0));card.tabIndex=p[2]==null?-1:0;
-  const selected=document.createElement('div');selected.textContent=qty>0?'✓ Выбрано':'Нажмите, чтобы выбрать';selected.style.cssText='font-size:13px;color:var(--muted);margin-top:8px';
-  card.addEventListener('click',e=>{if(e.target.closest('input'))return;if(p[2]==null)return;if(qty>0)delete giftBuilderSelection[id];else giftBuilderSelection[id]=1;giftBuilderLayoutOrder=giftBuilderLayoutOrder.filter(x=>x!==id);if(giftBuilderSelection[id])giftBuilderLayoutOrder.push(id);renderGiftBuilder();});
-  const count=document.createElement('input');count.type='number';count.min='1';count.max='10';count.value=String(qty||1);count.disabled=!qty;count.setAttribute('aria-label','Количество: '+p[1]);count.style.cssText='width:75px;margin-top:8px';count.addEventListener('click',e=>e.stopPropagation());count.addEventListener('change',e=>{e.stopPropagation();const n=Math.max(1,Math.min(10,Math.floor(Number(count.value)||1)));giftBuilderSelection[id]=n;renderGiftBuilder();});
-  card.append(image,title,price,selected,count);root.append(card);
- });
- const layout=document.getElementById('giftBuilderLayout');if(layout){layout.replaceChildren();giftBuilderLayoutOrder=giftBuilderLayoutOrder.filter(id=>!!giftBuilderSelection[id]);Object.keys(giftBuilderSelection).forEach(id=>{if(!giftBuilderLayoutOrder.includes(id))giftBuilderLayoutOrder.push(id);});
-  giftBuilderLayoutOrder.forEach((id,index)=>{
-   const p=products.find(x=>String(x[0])===id);if(!p)return;
-   const row=document.createElement('div');row.className='admin-detail-line';row.draggable=true;row.dataset.productId=id;row.style.cssText='display:flex;align-items:center;gap:10px;cursor:grab';
-   const label=document.createElement('span');label.textContent=(index+1)+'. '+p[1]+' × '+giftBuilderSelection[id];label.style.flex='1';
-   const up=document.createElement('button');up.type='button';up.className='secondary';up.textContent='↑';up.disabled=index===0;up.onclick=()=>moveGiftBuilderItem(id,-1);
-   const down=document.createElement('button');down.type='button';down.className='secondary';down.textContent='↓';down.disabled=index===giftBuilderLayoutOrder.length-1;down.onclick=()=>moveGiftBuilderItem(id,1);
-   row.append(label,up,down);
-   row.addEventListener('dragstart',e=>{e.dataTransfer?.setData('text/plain',id);});
-   row.addEventListener('dragover',e=>e.preventDefault());
-   row.addEventListener('drop',e=>{e.preventDefault();const from=e.dataTransfer?.getData('text/plain');if(!from||from===id)return;const a=giftBuilderLayoutOrder.indexOf(from),b=giftBuilderLayoutOrder.indexOf(id);if(a<0||b<0)return;giftBuilderLayoutOrder.splice(a,1);giftBuilderLayoutOrder.splice(b,0,from);renderGiftBuilder();});
-   layout.append(row);
-  });
+function giftBuilderSubNext(){
+ if(giftBuilderStep===1){
+  const q=window.giftBuilderQuestion||0,state=window.giftBuilderSelections;
+  if(q===0&&document.getElementById('giftBuilderDescription')?.value.trim().length<3)return toast('Опишите, что нужно изобразить или создать.');
+  if(q===1&&!state.palette.length)return toast('Выберите общую цветовую гамму или «На усмотрение».');
+  if(q===2&&!state.colors.length)return toast('Выберите хотя бы один цвет или «На усмотрение».');
+  giftBuilderShowQuestion(q+1);return;
  }
- const extras=giftBuilderExtras(),productTotal=giftBuilderSelectedItems().reduce((sum,item)=>sum+Number(products.find(p=>String(p[0])===item.id)?.[2]||0)*item.qty,0);
- const extraTotal=(extras.postcard_text?35:0)+(extras.filler_level==='none'?0:40)+(extras.seasonal_extras.includes('secret_seasonal')?70:0)+(Number(extras.sticker_qty||0)>0?20:0);
- const selected=giftBuilderSelectedItems();
- const productLabel=document.getElementById('giftBuilderProductsTotal'),extrasLabel=document.getElementById('giftBuilderExtrasTotal'),totalLabel=document.getElementById('giftBuilderTotal'),add=document.getElementById('giftBuilderAdd');
- if(productLabel)productLabel.textContent=money(productTotal);if(extrasLabel)extrasLabel.textContent=money(extraTotal);if(totalLabel)totalLabel.textContent=money(productTotal+extraTotal);if(add)add.disabled=!selected.length||!catalogLoaded;
+ if(giftBuilderStep===2){
+  if(window.giftBuilderQuestion===0&&!window.giftBuilderSelections.detail)return toast('Выберите уровень детализации.');
+  giftBuilderShowQuestion(1);
+ }
 }
-function moveGiftBuilderItem(id,direction){const from=giftBuilderLayoutOrder.indexOf(id),to=from+direction;if(from<0||to<0||to>=giftBuilderLayoutOrder.length)return;const next=giftBuilderLayoutOrder.slice();[next[from],next[to]]=[next[to],next[from]];giftBuilderLayoutOrder=next;renderGiftBuilder();}
-async function saveGiftBuilderDraft(){
- const items=giftBuilderSelectedItems();if(!items.length)throw new Error('Сначала выберите товары для подарка.');
- const extras=giftBuilderExtras();if(extras.postcard_text.length<2)throw new Error('Напишите пожелание для открытки.');if(extras.postcard_detail==='premium'&&!vipActive)throw new Error('Премиальное оформление открытки доступно только с VIP.');if(extras.priority_order&&!vipActive)throw new Error('Приоритетный заказ доступен только с VIP.');
- const d=await apiFetch('/api/gift-builder/draft',{method:'POST',body:JSON.stringify({draft_id:giftBuilderDraftId,items,...extras})});
- giftBuilderDraftId=d.draft_id;return d;
+function giftBuilderFinishStep(){
+ if(giftBuilderStep===1){if(!window.giftBuilderSelections.format)return toast('Выберите формат работы.');giftBuilderStep=2;window.giftBuilderQuestion=0;window.giftBuilderCanForward=false;giftBuilderShowQuestion(0);giftBuilderUpdateStep();window.scrollTo({top:0,behavior:'smooth'});return;}
+ if(giftBuilderStep===2){if(!window.giftBuilderSelections.mood)return toast('Выберите настроение работы.');giftBuilderStep=3;window.giftBuilderQuestion=0;window.giftBuilderCanForward=false;giftBuilderUpdateStep();window.scrollTo({top:0,behavior:'smooth'});}
 }
-function renderGiftBuilderChat(){
- const log=document.getElementById('giftBuilderChatLog');if(!log)return;log.replaceChildren();
- giftBuilderChatMessages.forEach(m=>{const row=document.createElement('div');row.className='admin-detail-line';const who=document.createElement('b');who.textContent=m.role==='user'?'Вы':'ИИ-консультант';const text=document.createElement('div');text.textContent=m.content;text.style.whiteSpace='pre-wrap';row.append(who,text);log.append(row);});
- log.scrollTop=log.scrollHeight;
+function giftBuilderPrevStep(){if(giftBuilderStep>1){giftBuilderStep--;window.giftBuilderCanForward=true;window.giftBuilderQuestion=0;giftBuilderShowQuestion(0);giftBuilderUpdateStep();window.scrollTo({top:0,behavior:'smooth'});}}
+function giftBuilderForwardStep(){if(window.giftBuilderCanForward&&giftBuilderStep<3){giftBuilderStep++;window.giftBuilderCanForward=false;window.giftBuilderQuestion=0;giftBuilderShowQuestion(0);giftBuilderUpdateStep();window.scrollTo({top:0,behavior:'smooth'});}}
+function giftBuilderChoosePackaging(value){
+ window.giftBuilderSelections.packaging=value;document.querySelectorAll('[data-packaging]').forEach(button=>button.classList.toggle('selected',button.dataset.packaging===value));
+ const panel=document.getElementById('giftBuilderPremiumOptions');if(panel){panel.classList.toggle('hidden',value!=='premium');if(value==='premium')panel.scrollIntoView({behavior:'smooth',block:'nearest'});}
 }
-async function askGiftBuilderAi(){
- const input=document.getElementById('giftBuilderChatInput'),button=document.getElementById('giftBuilderAsk'),message=input?.value.trim()||'';if(!message)return;
- button.disabled=true;
- try{await saveGiftBuilderDraft();giftBuilderChatMessages.push({role:'user',content:message});renderGiftBuilderChat();const d=await apiFetch('/api/gift-builder/consult',{method:'POST',body:JSON.stringify({draft_id:giftBuilderDraftId,message})});giftBuilderChatMessages.push({role:'assistant',content:d.reply});if(d.bundle){giftBuilderSelection={};(d.bundle.items||[]).forEach(item=>{giftBuilderSelection[String(item.id)]=Number(item.qty)||1;});giftBuilderLayoutOrder=Array.isArray(d.bundle.layout)?d.bundle.layout.slice():Object.keys(giftBuilderSelection);const set=(id,value)=>{const el=document.getElementById(id);if(el)el.value=value??'';};set('giftBuilderPostcardText',d.bundle.postcard_text);set('giftBuilderTone',d.bundle.postcard_tone);set('giftBuilderDetail',d.bundle.postcard_detail);set('giftBuilderPostcardWishes',d.bundle.postcard_wishes);set('giftBuilderBox',d.bundle.box_request);set('giftBuilderFiller',d.bundle.filler_level);set('giftBuilderStickerQty',String(d.bundle.sticker_qty||0));const seasonal=document.getElementById('giftBuilderSeasonal');if(seasonal)seasonal.checked=(d.bundle.seasonal_extras||[]).includes('secret_seasonal');const priority=document.getElementById('giftBuilderPriority');if(priority)priority.checked=!!d.bundle.priority_order;renderGiftBuilder();}input.value='';renderGiftBuilderChat();}
- catch(e){toast(e.message||'Не удалось отправить сообщение ИИ.');}
- finally{button.disabled=false;}
+function giftBuilderChoosePaper(value){window.giftBuilderSelections.paper=value;document.querySelectorAll('[data-paper]').forEach(button=>button.classList.toggle('selected',button.dataset.paper===value));}
+function giftBuilderChooseRibbon(value){window.giftBuilderSelections.ribbon=value;document.querySelectorAll('[data-ribbon]').forEach(button=>button.classList.toggle('selected',button.dataset.ribbon===value));document.getElementById('giftBuilderCustomRibbonWrap')?.classList.toggle('hidden',value!=='custom');}
+function giftBuilderSetMinDate(){
+ const input=document.getElementById('giftBuilderDueDate');if(!input)return;const date=new Date();date.setHours(0,0,0,0);date.setDate(date.getDate()+5);
+ const min=[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');input.min=min;if(!input.value||input.value<min)input.value=min;
 }
-async function addGiftBuilderToCart(){
- const items=giftBuilderSelectedItems();if(!items.length)return toast('Выберите хотя бы один товар.');
- for(const item of items){const combined=Number(cart[item.id]||0)+item.qty;if(combined>10)return toast('В корзине максимум 10 штук одного товара.');}
- const add=document.getElementById('giftBuilderAdd');if(add)add.disabled=true;
- try{
-  const savedDraft=await saveGiftBuilderDraft();
-  items.forEach(item=>{cart[item.id]=Number(cart[item.id]||0)+item.qty;});
-  window.pendingGiftBundlePriority=!!giftBuilderExtras().priority_order;
-  window.pendingGiftBundleId=giftBuilderDraftId;
-  window.pendingGiftBundleExtraStars=Math.max(0,Number(savedDraft.extras_total||0));
-  try{localStorage.setItem('gift-pending-bundle-id',giftBuilderDraftId);localStorage.setItem('gift-pending-bundle-extras',String(window.pendingGiftBundleExtraStars));localStorage.setItem('gift-pending-bundle-priority',window.pendingGiftBundlePriority?'1':'0');}catch{}
-  persistCart();drawProducts();drawCart();showView('cartView');toast('Подарочный набор добавлен в корзину. Оформление сохранено!');
- }catch(e){toast(e.message||'Не удалось сохранить набор.');}
- finally{if(add)add.disabled=false;}
+function giftBuilderExtras(){
+ const state=window.giftBuilderSelections||{};
+ return {constructor_version:2,work_description:document.getElementById('giftBuilderDescription')?.value.trim()||'',palette_groups:state.palette||[],colors:state.colors||[],format:state.format||'',detail:state.detail||'',mood:state.mood||'',inscription:{name:document.getElementById('giftBuilderInscriptionName')?.value.trim()||'',greeting:document.getElementById('giftBuilderInscriptionGreeting')?.value.trim()||'',wish:document.getElementById('giftBuilderInscriptionWish')?.value.trim()||'',phrase:document.getElementById('giftBuilderInscriptionPhrase')?.value.trim()||''},packaging:state.packaging||'basic',paper:state.packaging==='premium'?state.paper||'':'',ribbon:state.packaging==='premium'?state.ribbon||'':'',custom_ribbon:state.packaging==='premium'&&state.ribbon==='custom'?document.getElementById('giftBuilderCustomRibbon')?.value.trim()||'':'',desired_date:document.getElementById('giftBuilderDueDate')?.value||''};
+}
+function giftBuilderSuccess(orderId){
+ const overlay=document.createElement('div');overlay.className='builder-success-overlay';const card=document.createElement('div');card.className='builder-success-card';
+ const check=document.createElement('div');check.className='builder-success-check';check.textContent='✓';const heading=document.createElement('h2');heading.textContent='Заказ отправлен!';const message=document.createElement('p');message.textContent='Спасибо! Заявка поступила в Агентство подарков. Владелец проверит пожелания и свяжется с вами для уточнения стоимости.';const number=document.createElement('p');number.style.fontSize='12px';number.style.opacity='.7';number.textContent='Номер заявки: '+orderId;const close=document.createElement('button');close.className='primary';close.textContent='Отлично';close.onclick=()=>overlay.remove();card.append(check,heading,message,number,close);overlay.append(card);document.body.append(overlay);setTimeout(()=>overlay.remove(),9000);
+}
+async function submitGiftBuilderOrder(){
+ const data=giftBuilderExtras(),status=document.getElementById('giftBuilderSubmitStatus'),button=document.getElementById('giftBuilderSubmit');
+ if(data.work_description.length<3)return toast('Опишите, что нужно создать.');
+ if(!data.format||!data.detail||!data.mood)return toast('Проверьте формат, детализацию и настроение.');
+ const due=document.getElementById('giftBuilderDueDate');if(!data.desired_date||data.desired_date<(due?.min||''))return toast('Выберите дату не раньше чем через 5 дней.');
+ if(data.packaging==='premium'&&!data.paper)return toast('Выберите бумагу для премиум-упаковки.');
+ if(data.packaging==='premium'&&!data.ribbon)return toast('Выберите ленточку для премиум-упаковки.');
+ if(data.packaging==='premium'&&data.ribbon==='custom'&&!data.custom_ribbon)return toast('Опишите свой вариант ленточки.');
+ if(button){button.disabled=true;button.textContent='Отправляем заказ…';}if(status)status.textContent='Сохраняем пожелания и отправляем заявку владельцу…';
+ try{const result=await apiFetch('/api/gift-builder/submit',{method:'POST',body:JSON.stringify(data)});giftBuilderSuccess(result.order_id);if(status)status.textContent='Заявка отправлена. Номер: '+result.order_id;showView('menuView');}
+ catch(error){if(status)status.textContent=error.message||'Не удалось отправить заказ.';toast(error.message||'Не удалось отправить заказ.');}
+ finally{if(button){button.disabled=false;button.textContent='🎨 Заказать работу';}}
 }
 function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
 let workDetailOverviewController=null;
