@@ -1878,9 +1878,10 @@ async function handleAiAdminRoute(path,method,request,env,telegramId,rootOwner,p
       if(!draft)return aiJson({error:"Заказ не найден или уже подтверждён."},404);
       const price=Number(body.approved_stars);
       if(!Number.isSafeInteger(price)||price<280||price>800)return aiJson({error:"Итоговая цена индивидуального заказа должна быть от 280 до 800 Stars."},400);
-      const subject=String(body.subject||draft.subject).trim().slice(0,120);
       let details={};try{details=JSON.parse(draft.details_json||"{}");}catch{}
-      if(body.summary!==undefined)details.summary=String(body.summary).slice(0,3000);
+      const constructorOrder=Number(details.constructor_version)===2;
+      const subject=constructorOrder?String(details.work_title||draft.subject||"").trim().slice(0,120):String(body.subject||draft.subject).trim().slice(0,120);
+      if(!constructorOrder&&body.summary!==undefined)details.summary=String(body.summary).slice(0,3000);
       await env.DB.prepare("UPDATE ai_order_drafts SET subject=?,details_json=?,approved_stars=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='review'")
         .bind(subject,JSON.stringify(details),price,id).run();
       await aiLog(env,{actor:telegramId,target:draft.telegram_id,type:"ai_order_edited",details:{draft_id:id,price}});
