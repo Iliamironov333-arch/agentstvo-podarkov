@@ -5333,7 +5333,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
           .bind(conversationId, telegramId).run();
         if(actions.length)await notifyOwner(env,"🧭 Вопрос покупателя о навигации Mini App\nTelegram ID: "+telegramId+"\nДиалог: "+conversationId+"\nСообщение: "+message+"\n\nИИ отправил покупателю подходящие кнопки перехода. Это уведомление для владельца, не заказ.");
         const ownerRequested = /(владелец|оператор|человек|администратор|жалоба|позови|позвать)/i.test(message);
-        const confirmsHandoff = /^(?:да|да,? отправ(?:ляй|ьте)|подтверждаю|согласен|согласна|конечно|передавай|отправляй|да,? передавай)[.! ]*$/i.test(message)
+        const confirmsHandoff = /^(?:да|да,?\s*(?:пожалуйста|конечно|отправ(?:ляй|ьте|ить|ь)|переда(?:вай|й|ть))?|подтверждаю|согласен|согласна|конечно|переда(?:вай|й|ть)|отправ(?:ляй|ьте|ить|ь))(?:[,. ]+(?:в\s+)?(?:поддержку|владельцу|оператору))?[.! ]*$/i.test(message)
           && /(?:передать|передам|отправить|отправлю).{0,70}(?:поддержк|владельц|оператор)|(?:поддержк|владельц|оператор).{0,70}(?:передать|передам|отправить|отправлю)/i.test(String(previousAssistantMessage?.content||""));
         if (ownerRequested || confirmsHandoff) {
           const previousQuestion=supportContextHistory.filter(item=>item.role==="user").slice(-2,-1)[0]?.content||"";
