@@ -5748,6 +5748,10 @@ function initAdminOrderCategories(){
  const root=document.getElementById('adminOrdersList');if(!root)return null;
  if(root.dataset.categoryGroupsReady==='1')return root;
  root.replaceChildren();
+ const paidAll=document.createElement('details');paidAll.className='admin-detail-line admin-orders-paid-all';paidAll.open=false;
+ const paidSummary=document.createElement('summary');paidSummary.textContent='⭐ Оплаченные · все виды заказов';paidSummary.style.cssText='cursor:pointer;font-weight:800;padding:12px 0';
+ const paidList=document.createElement('div');paidList.id='adminOrdersPaidAllList';paidList.className='admin-orders-paid-all-list';
+ paidAll.append(paidSummary,paidList);root.append(paidAll);
  const definitions=[
   ['questionnaire','📝 Через опрос'],
   ['store','🛍️ Через магазин'],
@@ -5796,6 +5800,18 @@ function resetAdminOrderCategory(key){
 function appendAdminOrderCard(key,order,card){
  const section=document.querySelector('[data-admin-order-category="'+key+'"]');if(!section)return;
  const bucket=adminOrderBucket(order);section._orderCounts[bucket]++;
+ if(bucket==='paid'){
+  const paidList=document.getElementById('adminOrdersPaidAllList');
+  const paidKey=String(order.id||order.order_id||'')+':'+String(order.record_type||order.order_type||key);
+  if(paidList&&!paidList.querySelector('[data-paid-order-key="'+paidKey.replace(/"/g,'')+'"]')){
+   const row=document.createElement('div');row.className='admin-detail-line';row.dataset.paidOrderKey=paidKey;
+   const title=document.createElement('strong');title.textContent=String(order.subject||order.title||'Оплаченный заказ');
+   const typeLabel=order.record_type==='gift_bundle'?'ИИ-конструктор':order.record_type==='ai_draft'?(String((()=>{try{return JSON.parse(order.details_json||'{}').source||''}catch{return ''}})())==='miniapp_constructor'?'Конструктор работ':'ИИ-заказ'):order.order_type==='custom'?'Через опрос':'Магазин';
+   const meta=document.createElement('p');meta.className='muted';meta.textContent=typeLabel+' · № '+(order.id||order.order_id||'—')+' · '+Number(order.total_stars||order.final_total_stars||order.approved_stars||0)+' ⭐ · '+(order.created_at||'');
+   row.append(title,meta);paidList.append(row);
+   const summary=paidList.parentElement?.querySelector('summary');if(summary)summary.textContent='⭐ Оплаченные · все виды заказов · '+paidList.children.length;
+  }
+ }
  if(key==='assistant'){
   const details=(()=>{try{return JSON.parse(order.details_json||'{}')}catch{return {}}})();
   let folderKey,folderTitle,openFolder;
@@ -5849,6 +5865,7 @@ async function loadAdminOrders() {
  const root=document.getElementById('adminOrdersList');
  if(!status||!root)return;
  initAdminOrderCategories();
+ document.getElementById('adminOrdersPaidAllList')?.replaceChildren();const paidAllSummary=document.querySelector('.admin-orders-paid-all summary');if(paidAllSummary)paidAllSummary.textContent='⭐ Оплаченные · все виды заказов';
  resetAdminOrderCategory('questionnaire');resetAdminOrderCategory('store');
  const q=document.getElementById('adminOrderSearch')?.value.trim()||'';
  const type=document.getElementById('adminOrderType')?.value||'all';
@@ -7852,9 +7869,9 @@ async function loadAiOrders(){
    }
    const details=(()=>{try{return JSON.parse(o.details_json||'{}')}catch{return {}}})();
    const source=details.source||'';
-   const category=source==='paid_surprise_pack'?'store':source==='group'?'group':'assistant';
+   const category=source==='miniapp_constructor'?'bundle':source==='paid_surprise_pack'?'store':source==='group'?'group':'assistant';
    const card=aiAdminNode('div',undefined,'admin-user-detail');
-   const sourceLabel=source==='paid_surprise_pack'?'🛍️ Покупка через магазин · подарочный пак':source==='group'?'👥 ИИ-заказ из группы':source==='miniapp_workshop'?'🤖 ИИ-помощник · творческий диалог':'🤖 ИИ-помощник';
+   const sourceLabel=source==='miniapp_constructor'?'🎨 Конструктор работ':source==='paid_surprise_pack'?'🛍️ Покупка через магазин · подарочный пак':source==='group'?'👥 ИИ-заказ из группы':source==='miniapp_workshop'?'🤖 ИИ-помощник · творческий диалог':'🤖 ИИ-помощник';
    card.append(aiAdminNode('h4',sourceLabel+' · '+(o.subject||'Индивидуальный заказ')));
    const consentLabel=o.status==='paid'||o.payment_status==='paid'?'Оплачен':o.status==='approved'?'Ожидает оплаты':o.status==='review'?'Изготавливается':o.status==='collecting'?'Сбор данных':o.status==='cancelled'?'Отменён':String(o.status||'—');
     const paymentLabel=o.payment_status==='paid'||o.status==='paid'?'Оплачен':o.status==='approved'?'Счёт отправлен':o.payment_status==='pending'?'Ожидает оплаты':'Без счёта';
