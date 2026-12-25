@@ -1237,6 +1237,18 @@ html body > div.bottom button{
 /* Управляемые рекламные слайды и опросы */
 .home-announcement-widget{border:1px solid var(--line);border-radius:22px;padding:16px;background:linear-gradient(135deg,#3b2a1c,#211a14 78%);box-shadow:0 10px 28px #00000018;overflow:hidden}
 .home-brand-copy{padding:2px 2px 8px;color:#fff}.home-brand-copy small,.home-vip-heading small,.home-create-panel small{color:#e9bd72;letter-spacing:.12em;font-size:10px;font-weight:800}.home-brand-copy h2{font-size:23px;line-height:1.16;margin:7px 0}.home-brand-copy p{font-size:13px;line-height:1.5;color:#e3d4c2;margin:0;max-width:90%}
+
+.home-sale-event{position:relative;margin:15px 0 22px;padding:17px;border-radius:22px;overflow:hidden;color:#fffaf0;background:radial-gradient(ellipse at 92% 4%,rgba(255,224,153,.28),transparent 38%),linear-gradient(135deg,#7c3d20 0%,#482319 48%,#261a18 100%);border:1px solid rgba(255,220,166,.62);box-shadow:0 12px 30px rgba(94,49,21,.18),inset 0 1px 0 rgba(255,255,255,.22)}
+.home-sale-event:after{content:"✦";position:absolute;right:17px;top:78px;font-size:76px;line-height:1;color:rgba(255,232,185,.09);pointer-events:none}
+.home-sale-top{display:flex;align-items:center;justify-content:space-between;gap:10px;position:relative;z-index:1}.home-sale-kicker{font-size:9px;font-weight:850;letter-spacing:.13em;color:#ffe0a4}.home-sale-badge{flex:none;padding:7px 11px;border-radius:999px;background:linear-gradient(135deg,#ffe7a9,#f4b64f);color:#542b12;font-size:15px;font-weight:900;box-shadow:0 3px 12px #160c0840}
+.home-sale-copy{position:relative;z-index:1;margin:13px 0 15px}.home-sale-copy h2{font-size:21px;line-height:1.16;margin:0 0 7px;letter-spacing:-.025em}.home-sale-copy p{font-size:12px;line-height:1.5;color:#f1ddc8;margin:0;max-width:95%}.home-sale-copy p strong{color:#ffe2a5}
+.home-sale-count-label{display:flex;align-items:center;gap:7px;color:#ffe4b6;font-size:11px;font-weight:750;margin:0 0 8px;position:relative;z-index:1}.home-sale-live-dot{width:7px;height:7px;border-radius:50%;background:#a7f2bd;box-shadow:0 0 0 4px rgba(167,242,189,.13),0 0 12px #a7f2bd}
+.home-sale-countdown{position:relative;z-index:1;display:grid;grid-template-columns:1fr auto 1fr auto 1fr auto 1fr;align-items:center;gap:5px;padding:11px 9px;border:1px solid rgba(255,239,213,.24);border-radius:16px;background:rgba(255,255,255,.10);box-shadow:inset 0 1px 0 rgba(255,255,255,.16);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);font-variant-numeric:tabular-nums}
+.home-sale-time{display:grid;justify-items:center;gap:4px;min-width:0}.home-sale-time strong{font-family:Onest,system-ui,sans-serif;font-size:clamp(23px,6.6vw,32px);line-height:1;font-weight:850;letter-spacing:.015em;color:#fff8e9;text-shadow:0 2px 12px #12080555}.home-sale-time span{font-size:9px;color:#f0d7b8}.home-sale-countdown>i{font-style:normal;font-size:21px;font-weight:800;color:#f5ca82;transform:translateY(-5px)}
+.home-sale-foot{position:relative;z-index:1;margin:8px 0 12px;color:#e8cdb0;font-size:9px;text-align:center}.home-sale-button{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:12px 14px;border:1px solid rgba(255,244,218,.65);border-radius:13px;background:linear-gradient(105deg,#ffe6ad,#f3b84f);color:#4b2813;font-size:12px;font-weight:850;box-shadow:0 5px 16px rgba(15,8,4,.18)}.home-sale-button span{font-size:18px;line-height:1}
+.home-sale-event.is-ended{background:linear-gradient(135deg,#54483b,#302820);border-color:#8e7c68}.home-sale-event.is-ended .home-sale-live-dot{background:#d5c1a8;box-shadow:none}
+body.light-theme .home-sale-event{box-shadow:0 12px 30px rgba(94,49,21,.13),inset 0 1px 0 rgba(255,255,255,.3)}
+@media(max-width:360px){.home-sale-event{padding:14px}.home-sale-countdown{gap:3px;padding:10px 6px}.home-sale-time strong{font-size:22px}.home-sale-time span{font-size:8px}.home-sale-countdown>i{font-size:17px}}
 .home-section{margin:22px 0}.home-section .sectionhead{margin-top:0}
 .announcement-stack{display:block;margin:10px 0 0}
 .announcement-carousel{min-height:188px}
@@ -2560,6 +2572,19 @@ html[data-modern-glass="true"] .announcement-carousel-dots span.active{
   <div class="home-brand-copy"><small>АГЕНТСТВО ПОДАРКОВ</small><h2>Подарки, которые запоминаются 🎁</h2><p>Авторские работы, идеи и особенные подарки — всё в одном месте.</p></div>
   <div id="customerAnnouncements" class="announcement-stack" aria-live="polite"></div>
  </div>
+ <section class="home-sale-event" id="homeSaleEvent" aria-label="Новогодняя акция">
+  <div class="home-sale-top"><span class="home-sale-kicker">✨ FIRST EVENT · ОСОБОЕ ПРЕДЛОЖЕНИЕ</span><span class="home-sale-badge">−85%</span></div>
+  <div class="home-sale-copy"><h2>Подарок, который запомнится 🎁</h2><p>Большая праздничная акция: <strong>скидка 85% на всё</strong>. Самое время выбрать что-то особенное.</p></div>
+  <div class="home-sale-count-label"><span class="home-sale-live-dot"></span>До завершения акции</div>
+  <div class="home-sale-countdown" role="timer" aria-live="off">
+   <div class="home-sale-time"><strong id="homeSaleDays">00</strong><span>дней</span></div><i>:</i>
+   <div class="home-sale-time"><strong id="homeSaleHours">00</strong><span>часов</span></div><i>:</i>
+   <div class="home-sale-time"><strong id="homeSaleMinutes">00</strong><span>минут</span></div><i>:</i>
+   <div class="home-sale-time"><strong id="homeSaleSeconds">00</strong><span>секунд</span></div>
+  </div>
+  <div class="home-sale-foot" id="homeSaleFoot">Таймер обновляется прямо на вашем устройстве</div>
+  <button type="button" class="home-sale-button" onclick="showView('catalogView')">Выбрать подарок со скидкой <span>→</span></button>
+ </section>
  <section class="home-section" id="homeWorksSection">
   <div class="sectionhead"><h2>✨ Новые работы</h2><span>За последние 25 дней</span></div>
   <div class="home-works-controls"><span>Листайте работы вручную или остановите прокрутку</span><button id="homeWorksPauseButton" class="secondary" type="button" onclick="toggleHomeWorksPause()" aria-pressed="false">Ⅱ Пауза</button></div><div id="homeWorksViewport" class="home-works-viewport"><div id="homeWorksTrack" class="home-works-track"><p class="muted">Загружаем новые работы…</p></div></div>
@@ -8385,5 +8410,34 @@ html[data-modern-glass="true"] .admin-category-section select {
   backdrop-filter: none !important;
 }
 </style>
+
+<script>
+/* Локальный обратный отсчёт: никаких запросов к серверу каждую секунду. */
+(function(){
+ const endAt=Date.parse('2027-01-01T00:00:00+05:00');
+ const root=document.getElementById('homeSaleEvent');
+ if(!root)return;
+ const pad=value=>String(value).padStart(2,'0');
+ function tick(){
+  const left=Math.max(0,endAt-Date.now());
+  const total=Math.floor(left/1000);
+  const days=Math.floor(total/86400);
+  const hours=Math.floor(total%86400/3600);
+  const minutes=Math.floor(total%3600/60);
+  const seconds=total%60;
+  const values={homeSaleDays:days,homeSaleHours:hours,homeSaleMinutes:minutes,homeSaleSeconds:seconds};
+  Object.entries(values).forEach(([id,value])=>{const el=document.getElementById(id);if(el)el.textContent=pad(value)});
+  if(left<=0){
+   root.classList.add('is-ended');
+   const label=root.querySelector('.home-sale-count-label');if(label)label.textContent='Акция завершена';
+   const foot=document.getElementById('homeSaleFoot');if(foot)foot.textContent='Спасибо, что были с нами! Следите за новыми предложениями.';
+   const button=root.querySelector('.home-sale-button');if(button)button.textContent='Посмотреть подарки';
+   clearInterval(timer);
+  }
+ }
+ tick();
+ const timer=setInterval(tick,1000);
+})();
+</script>
 </body>
 </html>
