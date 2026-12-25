@@ -2989,7 +2989,7 @@ html[data-modern-glass="true"] .announcement-carousel-dots span.active{
   <label class="catalog-search-wrap" for="catalogSearch"><span>⌕</span><input id="catalogSearch" type="search" autocomplete="off" placeholder="Поиск по товарам и работам…"></label>
  <p id="catalogSearchHint" class="notice" aria-live="polite" style="margin:5px 2px 10px;min-height:18px">Можно искать по названию, описанию или просто описать настроение подарка 🍂</p>
  <div class="sectionhead"><h2>Каталог</h2><span id="count">43 работы</span></div>
- <div class="panel" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><b>🎁 Собери подарок</b><p class="notice" style="margin:4px 0 0">Выберите товары, оформление и дополнительные сюрпризы.</p></div><button class="primary" type="button" onclick="openGiftBuilder()">Открыть конструктор →</button></div>
+ <div class="panel" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><b>🎨 Конструктор работ</b><p class="notice" style="margin:4px 0 0">Опишите идею, выберите цвета, формат и оформление авторской работы.</p></div><button class="primary" type="button" onclick="openGiftBuilder()">Открыть конструктор →</button></div>
  <div class="grid" id="products"></div>
  <section id="surprisePacksSection" style="margin-top:26px"><div class="sectionhead"><h2>🎁 Подарочные паки</h2><span>Один пак каждого вида</span></div><div id="surprisePacksList" class="grid"></div></section>
 </section>
@@ -2997,7 +2997,7 @@ html[data-modern-glass="true"] .announcement-carousel-dots span.active{
  <div class="sectionhead"><div><h2>🎨 Конструктор работ</h2><p class="muted" style="margin:4px 0 0">Опишите идею — мы соберём пожелания в один заказ.</p></div><span id="giftBuilderStepLabel">Шаг 1 из 3</span></div>
  <div class="panel builder-progress-shell"><div class="builder-progress-top"><b id="giftBuilderProgressText">Описание и цвета</b><span id="giftBuilderProgressPercent">0%</span></div><div class="builder-progress-track"><div id="giftBuilderProgress"></div></div></div>
  <div class="panel gift-step" data-gift-step="1">
-  <div class="builder-question" data-builder-question="0"><h3>Что вы хотите изобразить или создать?</h3><p class="muted">Опишите идею, сюжет или предметы, которые должны быть на работе.</p><textarea id="giftBuilderDescription" rows="4" maxlength="1200" placeholder="Например: уютный домик среди цветов на закате…"></textarea><button class="primary builder-subnext" type="button" onclick="giftBuilderSubNext()">Продолжить →</button></div>
+  <div class="builder-question" data-builder-question="0"><h3>Что вы хотите изобразить или создать?</h3><p class="muted">Опишите идею, сюжет или предметы, которые должны быть на работе.</p><textarea id="giftBuilderDescription" rows="4" maxlength="1200" placeholder="Например: уютный домик среди цветов на закате…"></textarea><label class="builder-date-label" style="margin-top:12px">Референсы и примеры (необязательно)<input id="giftBuilderReferencePhotos" type="file" accept="image/jpeg,image/png,image/webp" multiple><small class="muted">Можно прикрепить фотографии, которые помогут точнее подобрать палитру.</small></label><p id="giftBuilderReferenceStatus" class="muted">Фото не прикреплены.</p><button class="primary builder-subnext" type="button" onclick="giftBuilderSubNext()">Продолжить →</button></div>
   <div class="builder-question hidden" data-builder-question="1"><h3>Какую цветовую гамму вы предпочитаете?</h3><p class="muted">Выберите общее настроение палитры.</p><div id="giftBuilderPaletteGroups" class="builder-card-grid"></div><button class="primary builder-subnext" type="button" onclick="giftBuilderSubNext()">Продолжить →</button></div>
   <div class="builder-question hidden" data-builder-question="2"><h3>Какие именно цвета использовать?</h3><p class="muted">Можно выбрать несколько цветов. ИИ предложит подходящие оттенки на основе вашего описания.</p><div class="builder-ai-picks"><div class="builder-section-title">✨ ИИ рекомендует</div><div id="giftBuilderAiColors" class="builder-card-grid"></div><p id="giftBuilderAiColorsStatus" class="muted">Сначала опишите работу и выберите общую цветовую гамму.</p></div><div class="builder-section-title">Все цвета</div><div id="giftBuilderAllColors" class="builder-card-grid"></div><button class="primary builder-subnext" type="button" onclick="giftBuilderSubNext()">Продолжить →</button></div>
   <div class="builder-question hidden" data-builder-question="3"><h3>Какой формат работы вы хотите?</h3><div id="giftBuilderFormats" class="builder-card-grid"></div><button class="primary builder-subnext" type="button" onclick="giftBuilderFinishStep()">Продолжить к шагу 2 →</button></div>
@@ -4069,7 +4069,7 @@ document.addEventListener('change',event=>{if(event.target?.closest?.('#giftBuil
 let giftBuilderStep=1;
 function openGiftBuilder(){
  giftBuilderStep=1;window.giftBuilderQuestion=0;window.giftBuilderCanForward=false;
- window.giftBuilderSelections={palette:[],colors:[],format:'',detail:'',mood:'',packaging:'',paper:'',ribbon:''};
+ window.giftBuilderSelections={palette:[],colors:[],format:'',detail:'',mood:'',packaging:'',paper:'',ribbon:''};window.giftBuilderReferenceUrls=[];const referenceInput=document.getElementById('giftBuilderReferencePhotos');if(referenceInput)referenceInput.value='';const referenceStatus=document.getElementById('giftBuilderReferenceStatus');if(referenceStatus)referenceStatus.textContent='Фото не прикреплены.';
  ['giftBuilderDescription','giftBuilderInscriptionName','giftBuilderInscriptionGreeting','giftBuilderInscriptionWish','giftBuilderInscriptionPhrase','giftBuilderCustomRibbon'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
  giftBuilderRenderOptions();giftBuilderShowQuestion(0);giftBuilderSetMinDate();giftBuilderUpdateStep();showView('giftBuilderView');
 }
@@ -4102,12 +4102,25 @@ function giftBuilderUpdateStep(){
  document.getElementById('giftBuilderBack')?.classList.toggle('hidden',giftBuilderStep===1);
  document.getElementById('giftBuilderForward')?.classList.toggle('hidden',!window.giftBuilderCanForward);
 }
+async function giftBuilderUploadReferencePhotos(){
+ const input=document.getElementById('giftBuilderReferencePhotos'),status=document.getElementById('giftBuilderReferenceStatus');
+ const files=Array.from(input?.files||[]);if(!files.length)return [];
+ if(files.length>5)throw new Error('Можно прикрепить не более пяти фотографий.');
+ const urls=[];if(status)status.textContent='Загружаем фотографии…';
+ for(const file of files){
+  if(file.size>20*1024*1024)throw new Error('Размер одной фотографии не должен превышать 20 МБ.');
+  const form=new FormData();form.append('image',file,file.name);
+  const result=await apiFetch('/api/gift-builder/reference-upload',{method:'POST',body:form});urls.push(result.image_url);
+ }
+ window.giftBuilderReferenceUrls=urls;if(status)status.textContent='Прикреплено фотографий: '+urls.length+'. ИИ учтёт их при подборе цветов.';
+ return urls;
+}
 async function giftBuilderLoadColorRecommendations(){
  const root=document.getElementById('giftBuilderAiColors'),status=document.getElementById('giftBuilderAiColorsStatus');if(!root)return;
  root.replaceChildren();if(status)status.textContent='ИИ подбирает сочетания…';
  const labels={red:'Красный',orange:'Оранжевый',yellow:'Жёлтый',green:'Зелёный',lightblue:'Голубой',blue:'Синий',violet:'Фиолетовый',brown:'Коричневый',turquoise:'Бирюзовый',pink:'Розовый',white:'Белый',black:'Чёрный',gray:'Серый',beige:'Бежевый',gold:'Золотой',silver:'Серебряный'};
  try{
-  const result=await apiFetch('/api/gift-builder/recommend-colors',{method:'POST',body:JSON.stringify({description:document.getElementById('giftBuilderDescription')?.value.trim()||'',palette_groups:window.giftBuilderSelections?.palette||[]})});
+  const result=await apiFetch('/api/gift-builder/recommend-colors',{method:'POST',body:JSON.stringify({description:document.getElementById('giftBuilderDescription')?.value.trim()||'',palette_groups:window.giftBuilderSelections?.palette||[],reference_photo_urls:window.giftBuilderReferenceUrls||[]})});
   (result.colors||[]).forEach(value=>{if(!labels[value])return;const button=document.createElement('button');button.type='button';button.className='builder-card';button.dataset.value=value;const photo=document.createElement('div');photo.className='builder-photo-placeholder';photo.textContent='Фото оттенка';const title=document.createElement('b');title.textContent=labels[value];button.append(photo,title);button.addEventListener('click',()=>giftBuilderToggleCard('colors',value,button));button.classList.toggle('selected',(window.giftBuilderSelections.colors||[]).includes(value));root.append(button);});
   if(status)status.textContent=root.children.length?'Подборка по вашему описанию. Можно выбрать несколько вариантов.':'Пока нет рекомендаций — выберите цвета ниже.';
  }catch(error){if(status)status.textContent='Не удалось получить рекомендации. Выберите цвета из общего списка.';}
@@ -4116,6 +4129,7 @@ function giftBuilderSubNext(){
  if(giftBuilderStep===1){
   const q=window.giftBuilderQuestion||0,state=window.giftBuilderSelections;
   if(q===0&&document.getElementById('giftBuilderDescription')?.value.trim().length<3)return toast('Опишите, что нужно изобразить или создать.');
+  if(q===0&&document.getElementById('giftBuilderReferencePhotos')?.files?.length&&!window.giftBuilderReferenceUrls?.length){giftBuilderUploadReferencePhotos().catch(error=>toast(error.message||'Не удалось прикрепить фотографии.'));return;}
   if(q===1&&!state.palette.length)return toast('Выберите общую цветовую гамму или «На усмотрение».');
   if(q===2&&!state.colors.length)return toast('Выберите хотя бы один цвет или «На усмотрение».');
   giftBuilderShowQuestion(q+1);if(q===1)giftBuilderLoadColorRecommendations();return;
@@ -4143,7 +4157,7 @@ function giftBuilderSetMinDate(){
 }
 function giftBuilderExtras(){
  const state=window.giftBuilderSelections||{};
- return {constructor_version:2,work_description:document.getElementById('giftBuilderDescription')?.value.trim()||'',palette_groups:state.palette||[],colors:state.colors||[],format:state.format||'',detail:state.detail||'',mood:state.mood||'',inscription:{name:document.getElementById('giftBuilderInscriptionName')?.value.trim()||'',greeting:document.getElementById('giftBuilderInscriptionGreeting')?.value.trim()||'',wish:document.getElementById('giftBuilderInscriptionWish')?.value.trim()||'',phrase:document.getElementById('giftBuilderInscriptionPhrase')?.value.trim()||''},packaging:state.packaging||'basic',paper:state.packaging==='premium'?state.paper||'':'',ribbon:state.packaging==='premium'?state.ribbon||'':'',custom_ribbon:state.packaging==='premium'&&state.ribbon==='custom'?document.getElementById('giftBuilderCustomRibbon')?.value.trim()||'':'',desired_date:document.getElementById('giftBuilderDueDate')?.value||''};
+ return {constructor_version:2,work_description:document.getElementById('giftBuilderDescription')?.value.trim()||'',palette_groups:state.palette||[],colors:state.colors||[],format:state.format||'',detail:state.detail||'',mood:state.mood||'',inscription:{name:document.getElementById('giftBuilderInscriptionName')?.value.trim()||'',greeting:document.getElementById('giftBuilderInscriptionGreeting')?.value.trim()||'',wish:document.getElementById('giftBuilderInscriptionWish')?.value.trim()||'',phrase:document.getElementById('giftBuilderInscriptionPhrase')?.value.trim()||''},packaging:state.packaging||'basic',paper:state.packaging==='premium'?state.paper||'':'',ribbon:state.packaging==='premium'?state.ribbon||'':'',custom_ribbon:state.packaging==='premium'&&state.ribbon==='custom'?document.getElementById('giftBuilderCustomRibbon')?.value.trim()||'':'',desired_date:document.getElementById('giftBuilderDueDate')?.value||'',reference_photo_urls:window.giftBuilderReferenceUrls||[]};
 }
 function giftBuilderSuccess(orderId){
  const overlay=document.createElement('div');overlay.className='builder-success-overlay';const card=document.createElement('div');card.className='builder-success-card';
