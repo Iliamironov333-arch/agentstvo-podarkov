@@ -2540,8 +2540,9 @@ html[data-modern-glass="true"] .announcement-carousel-dots span.active{
 .cart-checkout-step{animation:builderQuestionIn .36s cubic-bezier(.22,1,.36,1) both}.cart-checkout-step .builder-card-grid{margin-top:12px}
 /* Cart option photos fill the complete media half of each card without distortion. */
 #cartView .builder-card{overflow:hidden;padding:0;gap:0}
-#cartView .builder-card .builder-photo-placeholder{position:relative;width:100%;height:clamp(132px,22vw,190px);aspect-ratio:auto;flex:none;display:block;overflow:hidden;padding:0;margin:0;border:0;border-radius:13px 13px 0 0;background:linear-gradient(135deg,#d8efff22,#e9f4fc10);font-size:0;color:transparent}
-#cartView .builder-card .builder-photo-placeholder img{position:absolute!important;inset:0;width:100%!important;height:100%!important;max-width:none;object-fit:cover;object-position:center;border-radius:inherit;display:block}
+#cartView .builder-card .builder-photo-placeholder{position:relative;width:100%;min-height:132px;height:auto;aspect-ratio:auto;flex:none;display:block;overflow:hidden;padding:0;margin:0;border:0;border-radius:13px 13px 0 0;background:linear-gradient(135deg,#d8efff22,#e9f4fc10);font-size:0;color:transparent}
+#cartView .builder-card .builder-photo-placeholder:has(img){min-height:0;height:auto}
+#cartView .builder-card .builder-photo-placeholder img{position:static!important;inset:auto;width:100%!important;height:auto!important;max-width:100%;object-fit:contain!important;object-position:center;border-radius:inherit;display:block}
 #cartView .builder-card>b{display:block;padding:11px 12px 12px}
 #cartView .builder-card .constructor-image-edit-hint{position:absolute;z-index:2;left:8px;right:8px;bottom:8px;width:max-content;max-width:calc(100% - 16px)}
 
@@ -4154,7 +4155,7 @@ function applyConstructorImageMap(){
    const hint=document.createElement('span');hint.className='constructor-image-edit-hint';hint.textContent='✎ Изменить фото';frame.append(hint);frame.classList.add('constructor-image-owner-editable');
   }
   const url=map[frame.dataset.constructorImageKey];if(!url)return;
-  let img=frame.querySelector('img');if(!img){img=document.createElement('img');img.alt='Фотография варианта';img.loading='lazy';img.style.cssText='width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block;';frame.prepend(img);}img.src=url;
+  let img=frame.querySelector('img');if(!img){img=document.createElement('img');img.alt='Фотография варианта';img.loading='lazy';img.style.cssText='width:100%;height:auto;max-width:100%;object-fit:contain;border-radius:inherit;display:block;';frame.prepend(img);}img.src=url;
  });
 }
 async function loadConstructorImageMap(){
