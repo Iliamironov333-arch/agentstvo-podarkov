@@ -1699,7 +1699,7 @@ async function handleAiAdminRoute(path,method,request,env,telegramId,rootOwner,p
   if(path==="/api/admin/ai-orders" && method==="GET") {
     if(!has("ai_orders_view"))return aiJson({error:"Недостаточно прав."},403);
     const [draftRows,bundleRows]=await Promise.all([
-      env.DB.prepare("SELECT d.*,o.payment_status,o.paid_at,o.total_stars AS final_total_stars,o.discount_stars AS order_discount_stars,o.promo_code AS order_promo_code,CASE WHEN (d.status='paid' AND datetime(COALESCE(o.paid_at,d.updated_at))<=datetime('now','-3 days')) OR (d.status='cancelled' AND datetime(CASE WHEN json_valid(d.details_json) THEN COALESCE(json_extract(d.details_json,'$.terminal_at'),d.updated_at) ELSE d.updated_at END)<=datetime('now','-3 days')) OR (d.status IN ('collecting','review','approved') AND datetime(COALESCE(d.last_activity_at,d.updated_at))<=datetime('now','-3 days')) THEN 1 ELSE 0 END AS chat_closed,'ai_draft' AS record_type FROM ai_order_drafts d LEFT JOIN orders o ON o.id=d.order_id WHERE d.status IN ('collecting','review','approved','paid','cancelled') ORDER BY d.created_at DESC LIMIT 100").all(),
+      env.DB.prepare("SELECT d.*,o.payment_status,o.paid_at,o.total_stars AS final_total_stars,o.discount_stars AS order_discount_stars,o.promo_code AS order_promo_code,0 AS chat_closed,'ai_draft' AS record_type FROM ai_order_drafts d LEFT JOIN orders o ON o.id=d.order_id WHERE d.status IN ('collecting','review','approved','paid','cancelled') ORDER BY d.created_at DESC LIMIT 100").all(),
       env.DB.prepare("SELECT COALESCE(o.id,b.order_id,b.id) AS id,o.id AS order_id,b.telegram_id,u.first_name,u.username,COALESCE(o.product_title,b.title,'Подарочный набор') AS subject,COALESCE(o.total_stars,0) AS approved_stars,COALESCE(o.total_stars,0) AS estimated_stars,o.payment_status,o.paid_at,COALESCE(o.created_at,b.updated_at,b.created_at) AS created_at,CASE WHEN b.status='cancelled' OR o.payment_status IN ('cancelled','refunded') THEN 'cancelled' WHEN o.payment_status='paid' THEN 'paid' ELSE 'ordered' END AS status,b.bundle_json AS details_json,'gift_bundle' AS record_type FROM gift_bundles b LEFT JOIN orders o ON o.id=b.order_id AND o.telegram_id=b.telegram_id LEFT JOIN users u ON u.telegram_id=b.telegram_id WHERE b.status IN ('ordered','cancelled') ORDER BY COALESCE(o.created_at,b.updated_at,b.created_at) DESC LIMIT 100").all()
     ]);
     const orders=[...(draftRows.results||[]),...(bundleRows.results||[])].sort((a,b)=>String(b.created_at||'').localeCompare(String(a.created_at||''))).slice(0,150);
@@ -1749,7 +1749,7 @@ async function handleAiAdminRoute(path,method,request,env,telegramId,rootOwner,p
       let details={};try{details=JSON.parse(draft.details_json||"{}");}catch{}
       if(details.chat_deleted===true)return aiJson({error:"Этот чат удалён. Отправка сообщений заблокирована."},410);
       const expiryBase=draft.status==="paid"?(draft.paid_at||draft.updated_at):draft.status==="cancelled"?(details.terminal_at||draft.updated_at):(draft.last_activity_at||draft.updated_at);
-      if(await env.DB.prepare("SELECT 1 AS expired WHERE datetime(?)<=datetime('now','-3 days')").bind(expiryBase).first())return aiJson({error:"Чат заказа закрыт: прошло более трёх дней без активности или после завершения заказа."},410);
+      // Переписка остаётся доступной после трёх дней; срок ограничивает только изменение/оформление заказа.
       if(draft.status==="cancelled"&&!details.terminal_at)details.terminal_at=draft.updated_at;
       if(!Array.isArray(details.conversation)||!details.conversation.some(m=>m&&m.role==="user"))return aiJson({error:"В этом заказе ещё нет переписки. Ответ не отправлен."},409);
       details.owner_messages=Array.isArray(details.owner_messages)?details.owner_messages:[];
@@ -1780,7 +1780,7 @@ async function handleAiAdminRoute(path,method,request,env,telegramId,rootOwner,p
       let details={};try{details=JSON.parse(draft.details_json||"{}");}catch{}
       if(details.source!=="miniapp_workshop")return aiJson({error:"Ответы через мастерскую доступны только для заказов из ИИ-мастерской."},400);
       if(details.chat_deleted===true)return aiJson({error:"Этот чат удалён. Ответ не отправлен."},410);
-      if(await env.DB.prepare("SELECT 1 AS expired WHERE datetime(COALESCE(?,?))<=datetime('now','-3 days')").bind(draft.paid_at,draft.last_activity_at||draft.updated_at).first())return aiJson({error:"Чат заказа закрыт: прошло более трёх дней после оплаты или активности."},410);
+      // Владелец может продолжать переписку и после трёх дней.
       if(!Array.isArray(details.conversation)||!details.conversation.some(m=>m&&m.role==="user"))return aiJson({error:"В этом заказе ещё нет переписки. Ответ не отправлен."},409);
       details.owner_messages=Array.isArray(details.owner_messages)?details.owner_messages:[];
       const ownerMessage={content:reply.slice(0,350),created_at:new Date().toISOString(),sender:"owner"};
@@ -1795,6 +1795,7 @@ async function handleAiAdminRoute(path,method,request,env,telegramId,rootOwner,p
       return aiJson({ok:true});
     }
     if(body.action==="update_constructor") {
+      return aiJson({error:"Редактирование заказов конструктора через админ-панель отключено."},409);
       const id=String(body.id||"").slice(0,80);
       const draft=await env.DB.prepare("SELECT d.*,o.payment_status,o.paid_at FROM ai_order_drafts d LEFT JOIN orders o ON o.id=d.order_id WHERE d.id=? AND d.status IN ('collecting','review','approved','paid')").bind(id).first();
       if(!draft)return aiJson({error:"Заявка конструктора не найдена."},404);
