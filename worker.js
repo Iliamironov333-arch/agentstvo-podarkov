@@ -2930,7 +2930,7 @@ if (path === "/api/admin/packs" && method === "GET") {
             if(customOrder){
               const answers=(()=>{try{return JSON.parse(customOrder.answers_json||"{}");}catch{return {original_answers:customOrder.answers_json||""};}})();
               for(const key of ["work_title","work_description","postcard_text","postcard_wishes","box_request"])if(!(customOrder&&["work_title","work_description"].includes(key))&&typeof changeData[key]==="string"&&changeData[key].trim())answers[key]=changeData[key].trim().slice(0,key==="work_description"?1200:key==="work_title"?120:key==="box_request"?350:700);
-              const revisedSubject=String(answers.work_title||changeData.work_title||customOrder.subject||"Индивидуальный заказ").slice(0,120);
+              const revisedSubject=String(customOrder.subject||answers.work_title||"Индивидуальный заказ").slice(0,120);
               answers.owner_approved_change=revisionDetails;
               await env.DB.prepare("INSERT INTO custom_orders(id,telegram_id,username,first_name,subject,answers_json,total_stars,status) VALUES(?,?,?,?,?,?,?,?)")
                 .bind(newOrderId,String(target.telegram_id),customOrder.username,customOrder.first_name,revisedSubject,JSON.stringify(answers),customOrder.total_stars,customOrder.status).run();
