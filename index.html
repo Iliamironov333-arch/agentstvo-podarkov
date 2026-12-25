@@ -4155,7 +4155,7 @@ function applyConstructorImageMap(){
    const hint=document.createElement('span');hint.className='constructor-image-edit-hint';hint.textContent='✎ Изменить фото';frame.append(hint);frame.classList.add('constructor-image-owner-editable');
   }
   const url=map[frame.dataset.constructorImageKey];if(!url)return;
-  let img=frame.querySelector('img');if(!img){img=document.createElement('img');img.alt='Фотография варианта';img.loading='lazy';img.style.cssText='width:100%;height:auto;max-width:100%;object-fit:contain;border-radius:inherit;display:block;';frame.prepend(img);}img.src=url;
+  let img=frame.querySelector('img');if(!img){img=document.createElement('img');img.alt='Фотография варианта';img.loading='lazy';img.style.cssText='position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;object-fit:cover;object-position:center;border-radius:inherit;display:block;';frame.prepend(img);}img.src=url;
  });
 }
 async function loadConstructorImageMap(){
@@ -8452,37 +8452,33 @@ html[data-modern-glass="true"] .admin-category-section select {
 })();
 </script>
 
-<style id="constructor-photo-full-size-fix">
-/* Фото в конструкторе и корзине заполняют рамку до пунктирной границы,
-   сохраняя исходные пропорции целиком — без обрезки и фиксированной высоты. */
-.builder-photo-placeholder[data-constructor-image-key]:has(img),
-#cartView .builder-photo-placeholder[data-constructor-image-key]:has(img){
-  display:block!important;
-  width:100%!important;
-  min-height:0!important;
-  height:auto!important;
-  aspect-ratio:auto!important;
-  padding:0!important;
-  line-height:0!important;
-  overflow:hidden!important;
-  box-sizing:border-box!important;
-  border:1px dashed #8bbfe0!important;
-  background:transparent!important;
+<style id="constructor-photo-catalog-square-fix">
+/* Единая квадратная сетка: одинаковые карточки и фотообласти по принципу каталога. */
+.builder-card-grid{align-items:stretch}
+.builder-card-grid>.builder-card,#cartView .builder-card-grid>.builder-card{
+ width:100%!important;min-width:0!important;min-height:0!important;aspect-ratio:1/1!important;height:auto!important;
+ display:flex!important;flex-direction:column!important;justify-content:flex-start!important;gap:7px!important;
+ padding:8px!important;overflow:hidden!important;box-sizing:border-box!important
 }
-.builder-photo-placeholder[data-constructor-image-key]:has(img)>img,
-#cartView .builder-photo-placeholder[data-constructor-image-key]:has(img)>img{
-  position:static!important;
-  inset:auto!important;
-  display:block!important;
-  width:100%!important;
-  max-width:100%!important;
-  height:auto!important;
-  max-height:none!important;
-  object-fit:contain!important;
-  object-position:center!important;
-  margin:0!important;
-  border-radius:8px!important;
+.builder-card-grid>.builder-card>.builder-photo-placeholder,#cartView .builder-card-grid>.builder-card>.builder-photo-placeholder{
+ position:relative!important;display:block!important;flex:1 1 auto!important;width:100%!important;min-width:0!important;
+ min-height:0!important;height:auto!important;max-height:none!important;aspect-ratio:auto!important;margin:0!important;
+ padding:0!important;overflow:hidden!important;border:1px dashed #8bbfe0!important;border-radius:10px!important;
+ line-height:0!important;background:linear-gradient(135deg,#d8efff33,#e9f4fc18)!important
 }
+.builder-card-grid>.builder-card>.builder-photo-placeholder>img,#cartView .builder-card-grid>.builder-card>.builder-photo-placeholder>img{
+ position:absolute!important;inset:0!important;display:block!important;width:100%!important;height:100%!important;
+ min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;
+ object-fit:cover!important;object-position:center!important;margin:0!important;border-radius:9px!important
+}
+.builder-card-grid>.builder-card>b,#cartView .builder-card-grid>.builder-card>b{
+ display:block!important;flex:0 0 auto!important;width:100%!important;min-height:34px!important;max-height:38px!important;
+ overflow:hidden!important;text-overflow:ellipsis!important;line-height:1.3!important;font-size:12px!important;padding:0 2px 2px!important
+}
+.builder-card-grid>.builder-card .constructor-image-edit-hint{
+ position:absolute!important;z-index:3!important;right:6px!important;bottom:6px!important;left:auto!important;max-width:calc(100% - 12px)!important
+}
+@media(min-width:600px){.builder-card-grid>.builder-card,#cartView .builder-card-grid>.builder-card{padding:9px!important}}
 </style>
 </body>
 </html>
