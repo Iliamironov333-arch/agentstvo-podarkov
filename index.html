@@ -2528,7 +2528,6 @@ html[data-modern-glass="true"] .announcement-carousel-dots span.active{
 </header>
 <nav id="filters">
  <button class="active" data-filter="all">Все работы</button>
- <button data-filter="packs">🎁 Паки</button>
  <button data-filter="autumn">🍂 Осень</button>
  <button data-filter="new">✨ Новинки</button>
  <button data-filter="winter">Зима и Новый год</button>
@@ -2973,12 +2972,11 @@ html[data-modern-glass="true"] .announcement-carousel-dots span.active{
  <button class="secondary" type="button" onclick="showView('menuView')">← Вернуться в главное меню</button>
 </section>
 <section id="catalogView" class="hidden">
+ <div class="panel gift-builder-entry" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:4px"><div><b>🎁 Конструктор подарков</b><p class="notice" style="margin:4px 0 0">Соберите индивидуальный подарок из работ агентства, добавьте открытку и оформление.</p></div><button class="primary" type="button" onclick="openGiftBuilder()">Создать подарок →</button></div>
  <label class="catalog-search-wrap" for="catalogSearch"><span>⌕</span><input id="catalogSearch" type="search" autocomplete="off" placeholder="Поиск по товарам и работам…"></label>
  <p id="catalogSearchHint" class="notice" aria-live="polite" style="margin:5px 2px 10px;min-height:18px">Можно искать по названию, описанию или просто описать настроение подарка 🍂</p>
  <div class="sectionhead"><h2>Каталог</h2><span id="count">43 работы</span></div>
- <div class="panel" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><b>🎁 Собери подарок</b><p class="notice" style="margin:4px 0 0">Выберите товары, оформление и дополнительные сюрпризы.</p></div><button class="primary" type="button" onclick="openGiftBuilder()">Открыть конструктор →</button></div>
  <div class="grid" id="products"></div>
- <section id="surprisePacksSection" style="margin-top:26px"><div class="sectionhead"><h2>🎁 Подарочные паки</h2><span>Один пак каждого вида</span></div><div id="surprisePacksList" class="grid"></div></section>
 </section>
 <section id="giftBuilderView" class="hidden">
  <div class="sectionhead"><h2>🎁 Создайте набор</h2><span id="giftBuilderStepLabel">Шаг 1 из 4</span></div>
@@ -3308,7 +3306,6 @@ async function loadProducts() {
   catalogLoaded = true;
   drawProducts();
   drawCart();
-  loadSurprisePacks();
  } catch (error) {
   catalogLoaded = false;
   console.error('Не удалось загрузить серверный каталог:', error);
@@ -3815,7 +3812,6 @@ function showView(id) {
   document.getElementById('adminGroupInvitesPanel')?.classList.toggle('hidden',adminSession?.root_owner!==true);
   if(adminSession?.root_owner===true)loadAdminGroupInvites();
   initAdminCategories(); loadAdminReputation(); loadAdminDashboard(); loadAdminUsers(); loadAdminGiftUsers(); loadAdminOrders(); loadAdminProducts(); loadAdminPacks(); loadAdminSupport(); loadAdminSystemControls(); loadAdminTechnicalCenter(); loadAdminServerDiagnostics(); loadAdminAnnouncements(); loadAdminCampaigns(); loadAiBotAdmin(); loadAiOrders(); loadAiReports(); }
- if (id === 'catalogView') loadSurprisePacks();
  if (id === 'menuView' || id === 'catalogView') loadAnnouncements();
  if (id === 'menuView') { loadHomeWorks(); loadReviews(); loadHomePromos(); loadHomeLeaderboard(); loadHomeStats(); }
  if (id === 'reviewsView') loadReviews();
@@ -3913,10 +3909,7 @@ function persistCart() {
 
 function drawProducts() {
  const root = document.getElementById('products');
- const packsSection=document.getElementById('surprisePacksSection');
- const packsOnly=activeFilter==='packs';
- root.hidden=packsOnly;
- if(packsSection)packsSection.hidden=!(activeFilter==='all'||packsOnly||catalogSearchQuery.trim());
+ root.hidden=false;
  root.innerHTML = '';
  const autumnIds = new Set(['3','15','22','23','29','33','36','41','54','72','75']);
  const now = Date.now();
@@ -3933,7 +3926,7 @@ function drawProducts() {
  const shown = [...products].filter(p => {
   const matchesQuery=!query || (Array.isArray(semanticSearchProductIds) ? semanticSearchProductIds.includes(String(p[0])) : [p[1],p[6],p[4]].some(value=>String(value||'').toLocaleLowerCase('ru-RU').includes(query)));
   if(!matchesQuery)return false;
-  if(activeFilter==='all'||activeFilter==='packs') return !packsOnly;
+  if(activeFilter==='all') return true;
   if(activeFilter==='autumn') return autumnIds.has(String(p[0]));
   if(activeFilter==='new') {
    if(!p[7] || !p[8]) return false;
@@ -3943,7 +3936,7 @@ function drawProducts() {
   return (Array.isArray(p[9])&&p[9].includes(activeFilter))||p[4]===activeFilter;
  });
  if(Array.isArray(semanticSearchProductIds)){const rank=new Map(semanticSearchProductIds.map((id,index)=>[String(id),index]));shown.sort((a,b)=>(rank.get(String(a[0]))??9999)-(rank.get(String(b[0]))??9999));}
- document.getElementById('count').textContent = packsOnly ? `${surprisePacks.length} паков` : `${shown.length} работ`;
+ document.getElementById('count').textContent = `${shown.length} работ`;
 
  shown.forEach((p,index) => {
   const qty = Number(cart[p[0]] || 0);
