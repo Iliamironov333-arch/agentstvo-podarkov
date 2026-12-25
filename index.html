@@ -5682,7 +5682,7 @@ async function openAdminOrder(orderId,orderType,targetBox) {
     addLine('Адрес доставки',delivery.address);
     let deliveryExtra={};try{deliveryExtra=JSON.parse(delivery.delivery_details||'{}');}catch{}
     addLine('Подъезд / этаж / квартира',deliveryExtra.entrance||delivery.delivery_details||'Не указаны');
-    addLine('Комментарий курьеру',delivery.delivery_note||'Нет');
+    addLine('Комментарий к получению',delivery.delivery_note||'Нет');
     addLine('Автомобильный маршрут',Number(delivery.distance_km||0).toFixed(2)+' км');
     addLine('Стоимость доставки',Number(delivery.delivery_stars||0)+' ⭐');
     addLine('Приоритетная доставка',delivery.priority_delivery?(Number(delivery.priority_stars||0)>0?'Да · ранее оплачена':'Да · включена в VIP'):'Нет');
