@@ -1805,6 +1805,11 @@ async function handleAiAdminRoute(path,method,request,env,telegramId,rootOwner,p
       details.work_title=subject;
       if(body.work_description!==undefined)details.work_description=String(body.work_description).trim().slice(0,1200);
       if(body.desired_date!==undefined){const date=String(body.desired_date||"").slice(0,10);if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||Number.isNaN(Date.parse(date+"T00:00:00Z")))return aiJson({error:"Укажите корректную желаемую дату."},400);details.desired_date=date;}
+      if(draft.order_id&&(body.delivery_method!==undefined||body.delivery_address!==undefined)){
+        const requestedMethod=body.delivery_method===undefined?String(details.delivery_method||"delivery"):(String(body.delivery_method)==="pickup"?"pickup":"delivery");
+        const requestedAddress=requestedMethod==="pickup"?"Самовывоз — пункт выдачи: Новаторов, 8":String(body.delivery_address??details.delivery_address??"").trim().slice(0,350);
+        if(requestedMethod!==String(details.delivery_method||"delivery")||requestedAddress!==String(details.delivery_quote?.address||details.delivery_address||""))return aiJson({error:"Способ получения и адрес нельзя менять после выставления счёта. Создайте запрос на изменение в чате заказа."},409);
+      }
       if(body.delivery_method!==undefined){
         const method=String(body.delivery_method)==="pickup"?"pickup":"delivery";
         if(method==="pickup"){details.delivery_method="pickup";details.delivery_address="Самовывоз — пункт выдачи: Новаторов, 8";details.delivery_quote={address:details.delivery_address,distance_km:0,delivery_stars:0,total_delivery_stars:0};}
@@ -1833,6 +1838,10 @@ async function handleAiAdminRoute(path,method,request,env,telegramId,rootOwner,p
       if(draft.order_id){
         await env.DB.prepare("UPDATE custom_orders SET subject=?,answers_json=? WHERE id=?").bind(subject,JSON.stringify(details).slice(0,20000),draft.order_id).run();
         await env.DB.prepare("UPDATE orders SET product_title=? WHERE id=? AND payment_status IN ('pending','paid')").bind(subject,draft.order_id).run();
+        const deliveryRow=await env.DB.prepare("SELECT delivery_details FROM order_delivery WHERE order_id=?").bind(draft.order_id).first();
+        let deliveryMeta={};try{deliveryMeta=JSON.parse(deliveryRow?.delivery_details||"{}");}catch{}
+        deliveryMeta.entrance=String(details.delivery_details||"").slice(0,180);
+        await env.DB.prepare("UPDATE order_delivery SET delivery_details=?,delivery_note=? WHERE order_id=?").bind(JSON.stringify(deliveryMeta),String(details.delivery_note||"").slice(0,500)||null,draft.order_id).run();
       }
       await aiLog(env,{actor:telegramId,target:draft.telegram_id,type:"constructor_order_details_edited",details:{draft_id:id,order_id:draft.order_id}});
       return aiJson({ok:true,subject,admin_notes:details.admin_notes||""});
