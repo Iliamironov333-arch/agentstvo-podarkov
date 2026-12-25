@@ -3382,6 +3382,7 @@ document.addEventListener('click', event => {
  showView(button.dataset.view);
 }, true);
 
+document.addEventListener('change',event=>{if(event.target?.id==='adminConstructorImages'){const files=Array.from(event.target.files||[]),root=document.getElementById('adminConstructorUploadPreview'),button=document.getElementById('adminConstructorUploadButton');if(root)root.textContent=files.length?'Выбрано фотографий: '+files.length+' · JPG, PNG или WEBP · до 50 МБ каждая.':'Фотографии ещё не выбраны.';if(button)button.disabled=!files.length;}});
 function initAdminCategories(){
  const root=document.getElementById('adminPanelView');if(!root||root.dataset.categoriesReady==='1')return;
  const hero=root.querySelector(':scope > .hero');if(!hero)return;
@@ -3420,6 +3421,9 @@ function initAdminCategories(){
   <div class="row-actions"><button class="secondary" id="aiRuleTestButton" type="button" onclick="runAiRuleTest()">Проверить</button></div>
   <div id="aiRuleTestResult" class="notice" style="white-space:pre-line" hidden aria-live="polite"></div>`;
  sections.server.prepend(ruleTest);
+ const constructorMedia=document.createElement('div');constructorMedia.className='panel';constructorMedia.id='adminConstructorMediaPanel';
+ constructorMedia.innerHTML='<div class="sectionhead"><h3>🎨 Фотографии конструктора · Cloudinary</h3></div><p class="muted">Загружайте изображения палитр, отдельных цветов, упаковки, бумаги и ленточек. Файлы сохраняются в отдельной папке Cloudinary «agentstvo-podarkov/constructor». После загрузки здесь появятся ссылки, которые можно будет привязать к карточкам конструктора.</p><label>Выберите фотографии<input id="adminConstructorImages" type="file" accept="image/jpeg,image/png,image/webp" multiple></label><div id="adminConstructorUploadPreview" class="notice">Фотографии ещё не выбраны.</div><button class="primary" type="button" id="adminConstructorUploadButton" onclick="uploadAdminConstructorImages()" disabled>Загрузить в Cloudinary</button><div id="adminConstructorUploadResults"></div>';
+ sections.server.appendChild(constructorMedia);
  // Фотостудия — самостоятельный раздел, не спрятанный внутри панели каталога.
  const photoStudioPanel=root.querySelector('#adminPhotoStudioPanel');
  if(photoStudioPanel)sections.photos.appendChild(photoStudioPanel);
@@ -4059,7 +4063,7 @@ function giftBuilderRenderOptions(){
 function giftBuilderToggleCard(type,value,button){
  const state=window.giftBuilderSelections;if(!state[type])state[type]=[];
  if(state[type].includes(value))state[type]=state[type].filter(x=>x!==value);else state[type].push(value);
- button.classList.toggle('selected',state[type].includes(value));
+ document.querySelectorAll('[data-value=\"'+value+'\"]').forEach(card=>{if(type==='colors'&&card.closest('#giftBuilderAllColors,#giftBuilderAiColors'))card.classList.toggle('selected',state[type].includes(value));else if(card===button)card.classList.toggle('selected',state[type].includes(value));});
 }
 function giftBuilderSingleCard(type,value,root){window.giftBuilderSelections[type]=value;root.querySelectorAll('button').forEach(button=>button.classList.toggle('selected',button.dataset.value===value));}
 function giftBuilderShowQuestion(index){
@@ -4075,13 +4079,23 @@ function giftBuilderUpdateStep(){
  document.getElementById('giftBuilderBack')?.classList.toggle('hidden',giftBuilderStep===1);
  document.getElementById('giftBuilderForward')?.classList.toggle('hidden',!window.giftBuilderCanForward);
 }
+async function giftBuilderLoadColorRecommendations(){
+ const root=document.getElementById('giftBuilderAiColors'),status=document.getElementById('giftBuilderAiColorsStatus');if(!root)return;
+ root.replaceChildren();if(status)status.textContent='ИИ подбирает сочетания…';
+ const labels={red:'Красный',orange:'Оранжевый',yellow:'Жёлтый',green:'Зелёный',lightblue:'Голубой',blue:'Синий',violet:'Фиолетовый',brown:'Коричневый',turquoise:'Бирюзовый',pink:'Розовый',white:'Белый',black:'Чёрный',gray:'Серый',beige:'Бежевый',gold:'Золотой',silver:'Серебряный'};
+ try{
+  const result=await apiFetch('/api/gift-builder/recommend-colors',{method:'POST',body:JSON.stringify({description:document.getElementById('giftBuilderDescription')?.value.trim()||'',palette_groups:window.giftBuilderSelections?.palette||[]})});
+  (result.colors||[]).forEach(value=>{if(!labels[value])return;const button=document.createElement('button');button.type='button';button.className='builder-card';button.dataset.value=value;const photo=document.createElement('div');photo.className='builder-photo-placeholder';photo.textContent='Фото оттенка';const title=document.createElement('b');title.textContent=labels[value];button.append(photo,title);button.addEventListener('click',()=>giftBuilderToggleCard('colors',value,button));button.classList.toggle('selected',(window.giftBuilderSelections.colors||[]).includes(value));root.append(button);});
+  if(status)status.textContent=root.children.length?'Подборка по вашему описанию. Можно выбрать несколько вариантов.':'Пока нет рекомендаций — выберите цвета ниже.';
+ }catch(error){if(status)status.textContent='Не удалось получить рекомендации. Выберите цвета из общего списка.';}
+}
 function giftBuilderSubNext(){
  if(giftBuilderStep===1){
   const q=window.giftBuilderQuestion||0,state=window.giftBuilderSelections;
   if(q===0&&document.getElementById('giftBuilderDescription')?.value.trim().length<3)return toast('Опишите, что нужно изобразить или создать.');
   if(q===1&&!state.palette.length)return toast('Выберите общую цветовую гамму или «На усмотрение».');
   if(q===2&&!state.colors.length)return toast('Выберите хотя бы один цвет или «На усмотрение».');
-  giftBuilderShowQuestion(q+1);return;
+  giftBuilderShowQuestion(q+1);if(q===1)giftBuilderLoadColorRecommendations();return;
  }
  if(giftBuilderStep===2){
   if(window.giftBuilderQuestion===0&&!window.giftBuilderSelections.detail)return toast('Выберите уровень детализации.');
@@ -5974,6 +5988,24 @@ async function loadAdminProducts() {
 }
 
 let adminPhotoBatch=[];
+async function uploadAdminConstructorImages(){
+ const input=document.getElementById('adminConstructorImages'),button=document.getElementById('adminConstructorUploadButton'),root=document.getElementById('adminConstructorUploadResults');
+ const files=Array.from(input?.files||[]);if(!files.length)return toast('Выберите фотографии.');
+ if(button){button.disabled=true;button.textContent='Загружаем…';}
+ try{
+  for(const file of files){
+   const row=document.createElement('div');row.className='admin-detail-line';const name=document.createElement('strong');name.textContent=file.name;const state=document.createElement('p');state.className='muted';state.textContent='Загрузка в Cloudinary…';row.append(name,state);root.append(row);
+   try{
+    const form=new FormData();form.append('image',file,file.name);
+    const result=await apiFetch('/api/admin/constructor-image-upload',{method:'POST',body:form});
+    state.textContent='Загружено · '+result.public_id;
+    const url=document.createElement('input');url.readOnly=true;url.value=result.image_url;url.style.cssText='width:100%;margin-top:7px';row.append(url);
+    const copy=document.createElement('button');copy.type='button';copy.className='secondary';copy.textContent='Копировать ссылку';copy.onclick=async()=>{try{await navigator.clipboard.writeText(result.image_url);toast('Ссылка скопирована.');}catch{url.select();toast('Выделите ссылку и скопируйте её.');}};row.append(copy);
+   }catch(error){state.textContent='Ошибка: '+(error.message||'не удалось загрузить');}
+  }
+  toast('Обработка загрузки завершена.');
+ }finally{if(button){button.disabled=false;button.textContent='Загрузить в Cloudinary';}}
+}
 function selectAdminPhotoBatch(input){
  adminPhotoBatch.forEach(item=>{if(item.previewUrl)URL.revokeObjectURL(item.previewUrl);});
  adminPhotoBatch=[];
