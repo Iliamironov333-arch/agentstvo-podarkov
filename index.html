@@ -2528,6 +2528,7 @@ html[data-modern-glass="true"] .announcement-carousel-dots span.active{
 .cart-checkout-step{animation:builderQuestionIn .36s cubic-bezier(.22,1,.36,1) both}.cart-checkout-step .builder-card-grid{margin-top:12px}
 
 .builder-reference-preview{display:flex;flex-wrap:wrap;gap:9px;margin:10px 0 2px}.builder-reference-thumb{position:relative;width:76px;height:76px;border-radius:13px;overflow:hidden;border:1px solid rgba(115,177,215,.48);box-shadow:0 5px 16px rgba(55,130,180,.10)}.builder-reference-thumb img{width:100%;height:100%;object-fit:cover;display:block}.builder-reference-thumb button{position:absolute;top:3px;right:3px;width:23px;height:23px;padding:0;border:1px solid rgba(255,255,255,.7);border-radius:50%;background:rgba(30,57,76,.72);color:#fff;font-size:18px;line-height:20px}
+.sale-old-price{text-decoration:line-through;opacity:.62;margin-right:7px;font-size:.88em;font-weight:500}.sale-new-price{color:#c43c58;font-weight:800}.constructor-image-owner-editable{position:relative;cursor:pointer;overflow:hidden}.constructor-image-edit-hint{position:absolute;right:7px;bottom:7px;padding:5px 8px;border-radius:10px;background:rgba(20,35,55,.78);color:#fff;font-size:11px;z-index:3;pointer-events:none;backdrop-filter:blur(8px)}.constructor-image-owner-editable.uploading{opacity:.6;pointer-events:none}
 </style>
 </head>
 <body>
@@ -3018,13 +3019,13 @@ html[data-modern-glass="true"] .announcement-carousel-dots span.active{
   </div>
   <div class="builder-divider"></div><h3>Упаковка</h3><p class="muted">Выберите оформление готовой работы.</p>
   <div id="giftBuilderPackaging" class="builder-card-grid">
-   <button type="button" class="builder-card" data-packaging="basic" onclick="giftBuilderChoosePackaging('basic')"><div class="builder-photo-placeholder">Фото упаковки</div><b>Базовая упаковка</b></button>
-   <button type="button" class="builder-card" data-packaging="premium" onclick="giftBuilderChoosePackaging('premium')"><div class="builder-photo-placeholder">Фото упаковки</div><b>Премиум упаковка</b></button>
+   <button type="button" class="builder-card" data-packaging="basic" onclick="giftBuilderChoosePackaging('basic')"><div class="builder-photo-placeholder" data-constructor-image-key="packaging:basic">Фото упаковки</div><b>Базовая упаковка</b></button>
+   <button type="button" class="builder-card" data-packaging="premium" onclick="giftBuilderChoosePackaging('premium')"><div class="builder-photo-placeholder" data-constructor-image-key="packaging:premium">Фото упаковки</div><b>Премиум упаковка</b></button>
   </div>
   <div id="giftBuilderPremiumOptions" class="builder-premium-panel hidden"><h4>Бумага</h4><div id="giftBuilderPaperOptions" class="builder-card-grid">
-   <button type="button" class="builder-card" data-paper="dots" onclick="giftBuilderChoosePaper('dots')"><div class="builder-photo-placeholder">Фото бумаги</div><b>В горошек</b></button>
-   <button type="button" class="builder-card" data-paper="gold" onclick="giftBuilderChoosePaper('gold')"><div class="builder-photo-placeholder">Фото бумаги</div><b>Золотая</b></button>
-   <button type="button" class="builder-card" data-paper="random" onclick="giftBuilderChoosePaper('random')"><div class="builder-photo-placeholder">Фото бумаги</div><b>Случайная</b></button>
+   <button type="button" class="builder-card" data-paper="dots" onclick="giftBuilderChoosePaper('dots')"><div class="builder-photo-placeholder" data-constructor-image-key="paper:dots">Фото бумаги</div><b>В горошек</b></button>
+   <button type="button" class="builder-card" data-paper="gold" onclick="giftBuilderChoosePaper('gold')"><div class="builder-photo-placeholder" data-constructor-image-key="paper:gold">Фото бумаги</div><b>Золотая</b></button>
+   <button type="button" class="builder-card" data-paper="random" onclick="giftBuilderChoosePaper('random')"><div class="builder-photo-placeholder" data-constructor-image-key="paper:random">Фото бумаги</div><b>Случайная</b></button>
   </div><h4 style="margin-top:18px">Ленточка</h4><div id="giftBuilderRibbonOptions" class="builder-choice-list">
    <button type="button" class="builder-choice" data-ribbon="natural" onclick="giftBuilderChooseRibbon('natural')">Натуральная</button><button type="button" class="builder-choice" data-ribbon="green" onclick="giftBuilderChooseRibbon('green')">Зелёная</button><button type="button" class="builder-choice" data-ribbon="red" onclick="giftBuilderChooseRibbon('red')">Красная</button><button type="button" class="builder-choice" data-ribbon="blue" onclick="giftBuilderChooseRibbon('blue')">Синяя</button><button type="button" class="builder-choice" data-ribbon="custom" onclick="giftBuilderChooseRibbon('custom')">＋ Свой вариант</button>
   </div><div id="giftBuilderCustomRibbonWrap" class="hidden builder-glass-fields"><label>Опишите свою ленточку<input id="giftBuilderCustomRibbon" maxlength="120" placeholder="Цвет, материал или рисунок"></label></div></div>
@@ -3937,6 +3938,7 @@ function applySeasonEvent(){
 }
 function openSeasonEventSettings(){}
 function closeSeasonEventSettings(){document.getElementById('seasonEventSettings')?.remove()}
+setTimeout(()=>loadConstructorImageMap(),1400);
 function applyModernGlassVersion(enabled){
  const active=enabled===true;
  document.documentElement.toggleAttribute('data-modern-glass',active);
@@ -4004,6 +4006,9 @@ function persistCart() {
  localStorage.setItem('gift-cart',JSON.stringify(cart));
 }
 
+const AGENCY_SALE_ENDS_AT=Date.parse('2027-01-01T00:00:00+05:00');
+function isAgencySale85Active(){return Date.now()<AGENCY_SALE_ENDS_AT;}
+function agencySalePrice(price){const n=Number(price);return Number.isFinite(n)&&n>0?Math.max(1,Math.ceil(n*0.15)):price;}
 function drawProducts() {
  const root = document.getElementById('products');
  const packsSection=document.getElementById('surprisePacksSection');
@@ -4048,7 +4053,7 @@ function drawProducts() {
    el.style.animationDuration=Math.round(uiMotionSettings.cardDuration*speed)+'ms';
    el.style.animationDelay=(uiMotionSettings.cardStagger?Math.round(index*uiMotionSettings.cardInterval*speed):0)+'ms';
   }
-  el.innerHTML = `<div class="art">${p[5]?'<img src="'+p[5]+'" alt="'+escapeHtml(p[1])+'" loading="lazy">':'<span>'+p[3]+'</span>'}</div><div class="productbody"><h3>${escapeHtml(p[1])}</h3><div class="price">${money(p[2])} ${p[2]!=null?'':''}</div><button class="add ${qty?'added':''}" ${p[2]==null?'disabled':''}>${p[2]==null?'Цена уточняется':qty?`В корзине: ${qty}  −`:'＋ В корзину'}</button></div>`;
+  el.innerHTML = `<div class="art">${p[5]?'<img src="'+p[5]+'" alt="'+escapeHtml(p[1])+'" loading="lazy">':'<span>'+p[3]+'</span>'}</div><div class="productbody"><h3>${escapeHtml(p[1])}</h3><div class="price">${p[2]!=null&&isAgencySale85Active()?`<span class="sale-old-price">${money(p[2])} ⭐</span><strong class="sale-new-price">${money(agencySalePrice(p[2]))} ⭐</strong>`:`${money(p[2])} ${p[2]!=null?'':''}`}</div><button class="add ${qty?'added':''}" ${p[2]==null?'disabled':''}>${p[2]==null?'Цена уточняется':qty?`В корзине: ${qty}  −`:'＋ В корзину'}</button></div>`;
   el.addEventListener('click',event=>{if(event.target.closest('button'))return;openProductDetail(p)});
   el.style.cursor='pointer';
 
@@ -4104,12 +4109,51 @@ function openGiftBuilder(){
 }
 const giftBuilderPhotoInput=document.getElementById('giftBuilderReferencePhotos');
 if(giftBuilderPhotoInput&&giftBuilderPhotoInput.dataset.immediateUpload!=='1'){giftBuilderPhotoInput.dataset.immediateUpload='1';giftBuilderPhotoInput.addEventListener('change',()=>{window.giftBuilderUploadPromise=giftBuilderUploadReferencePhotos().then(()=>true).catch(error=>{const status=document.getElementById('giftBuilderReferenceStatus');if(status)status.textContent=error.message||'Не удалось загрузить фотографии.';toast(error.message||'Не удалось загрузить фотографии.');return false;}).finally(()=>{window.giftBuilderUploadPromise=null;});});}
+window.constructorImageMap=window.constructorImageMap||{};
+function isConstructorImageOwner(){return typeof adminSession!=='undefined'&&!!(adminSession?.root_owner||adminSession?.role==='owner');}
+function applyConstructorImageMap(){
+ const map=window.constructorImageMap||{};
+ document.querySelectorAll('[data-constructor-image-key]').forEach(frame=>{
+  if(isConstructorImageOwner()&&!frame.querySelector('.constructor-image-edit-hint')){
+   const hint=document.createElement('span');hint.className='constructor-image-edit-hint';hint.textContent='✎ Изменить фото';frame.append(hint);frame.classList.add('constructor-image-owner-editable');
+  }
+  const url=map[frame.dataset.constructorImageKey];if(!url)return;
+  let img=frame.querySelector('img');if(!img){img=document.createElement('img');img.alt='Фотография варианта';img.loading='lazy';img.style.cssText='width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block;';frame.prepend(img);}img.src=url;
+ });
+}
+async function loadConstructorImageMap(){
+ try{const data=await apiFetch('/api/public/constructor-images');window.constructorImageMap=data.images&&typeof data.images==='object'?data.images:{};applyConstructorImageMap();}
+ catch(error){console.warn('Constructor image map unavailable:',error);}
+}
+async function chooseConstructorImage(frame){
+ if(!isConstructorImageOwner())return;
+ const input=document.createElement('input');input.type='file';input.accept='image/jpeg,image/png,image/webp';input.style.cssText='position:fixed;left:-9999px;top:0';document.body.append(input);
+ input.addEventListener('change',async()=>{
+  const file=input.files?.[0];if(!file){input.remove();return;}
+  if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>50*1024*1024){toast('Выберите JPG, PNG или WEBP до 50 МБ.');input.remove();return;}
+  const old=frame.innerHTML;frame.classList.add('uploading');
+  try{
+   const form=new FormData();form.append('image',file,file.name);
+   const uploaded=await apiFetch('/api/admin/constructor-image-upload',{method:'POST',body:form});
+   const key=frame.dataset.constructorImageKey,next={...(window.constructorImageMap||{}),[key]:uploaded.image_url};
+   const saved=await apiFetch('/api/admin/constructor-images',{method:'POST',body:JSON.stringify({images:next})});
+   window.constructorImageMap=saved.images||next;applyConstructorImageMap();toast('Фотография сохранена для всех покупателей.');
+  }catch(error){frame.innerHTML=old;toast(error.message||'Не удалось сохранить фотографию.');}
+  finally{frame.classList.remove('uploading');input.remove();}
+ },{once:true});
+ input.click();
+}
+document.addEventListener('click',event=>{
+ const frame=event.target?.closest?.('[data-constructor-image-key]');
+ if(!frame||!isConstructorImageOwner())return;
+ event.preventDefault();event.stopPropagation();chooseConstructorImage(frame);
+},true);
 function giftBuilderRenderOptions(){
  const groups=[['bright','Яркие'],['pastel','Пастельные'],['warm','Тёплые'],['cold','Холодные'],['metallic','Золотые и серебряные'],['choice','На усмотрение']];
  const colors=[['red','Красный'],['burgundy','Бордовый'],['orange','Оранжевый'],['yellow','Жёлтый'],['green','Зелёный'],['lightblue','Голубой'],['blue','Синий'],['violet','Фиолетовый'],['brown','Коричневый'],['turquoise','Бирюзовый'],['pink','Розовый'],['white','Белый'],['black','Чёрный'],['gray','Серый'],['beige','Бежевый'],['gold','Золотой'],['silver','Серебряный'],['choice','На усмотрение']];
- const make=(rootId,items,type)=>{const root=document.getElementById(rootId);if(!root)return;root.replaceChildren();items.forEach(([id,label])=>{const button=document.createElement('button');button.type='button';button.className='builder-card';button.dataset.value=id;const photo=document.createElement('div');photo.className='builder-photo-placeholder';photo.textContent='Фото будет добавлено из Cloudinary';const title=document.createElement('b');title.textContent=label;button.append(photo,title);button.addEventListener('click',()=>giftBuilderToggleCard(type,id,button));root.append(button);});};
+ const make=(rootId,items,type)=>{const root=document.getElementById(rootId);if(!root)return;root.replaceChildren();items.forEach(([id,label])=>{const button=document.createElement('button');button.type='button';button.className='builder-card';button.dataset.value=id;const photo=document.createElement('div');photo.className='builder-photo-placeholder';photo.dataset.constructorImageKey=(type==='colors'?'color':type)+':'+id;photo.textContent='Фото будет добавлено из Cloudinary';const title=document.createElement('b');title.textContent=label;button.append(photo,title);button.addEventListener('click',()=>giftBuilderToggleCard(type,id,button));root.append(button);});};
  make('giftBuilderPaletteGroups',groups,'palette');make('giftBuilderAllColors',colors,'colors');
- const formats=document.getElementById('giftBuilderFormats');if(formats){formats.replaceChildren();['А2','А3','А4','А5'].forEach(label=>{const button=document.createElement('button');button.type='button';button.className='builder-card';button.dataset.value=label;const photo=document.createElement('div');photo.className='builder-photo-placeholder';photo.textContent='Формат листа';const title=document.createElement('b');title.textContent=label;button.append(photo,title);button.addEventListener('click',()=>giftBuilderSingleCard('format',label,formats));formats.append(button);});}
+ const formats=document.getElementById('giftBuilderFormats');if(formats){formats.replaceChildren();['А2','А3','А4','А5'].forEach(label=>{const button=document.createElement('button');button.type='button';button.className='builder-card';button.dataset.value=label;const photo=document.createElement('div');photo.className='builder-photo-placeholder';photo.dataset.constructorImageKey='format:'+label.toLowerCase();photo.textContent='Формат листа';const title=document.createElement('b');title.textContent=label;button.append(photo,title);button.addEventListener('click',()=>giftBuilderSingleCard('format',label,formats));formats.append(button);});}
  const details=[['simple','Просто, без лишних деталей'],['medium','С умеренным количеством деталей'],['detailed','Очень детализированно']];
  const moods=[['joyful','Радостное'],['gentle','Нежное'],['romantic','Романтичное'],['festive','Праздничное'],['calm','Спокойное'],['mysterious','Загадочное']];
  [['giftBuilderDetailOptions',details,'detail'],['giftBuilderMoodOptions',moods,'mood']].forEach(([id,items,type])=>{const root=document.getElementById(id);if(!root)return;root.replaceChildren();items.forEach(([value,label])=>{const button=document.createElement('button');button.type='button';button.className='builder-choice';button.dataset.value=value;button.textContent=label;button.addEventListener('click',()=>giftBuilderSingleCard(type,value,root));root.append(button);});});
@@ -4157,7 +4201,7 @@ async function giftBuilderLoadColorRecommendations(){
  const labels={red:'Красный',burgundy:'Бордовый',orange:'Оранжевый',yellow:'Жёлтый',green:'Зелёный',lightblue:'Голубой',blue:'Синий',violet:'Фиолетовый',brown:'Коричневый',turquoise:'Бирюзовый',pink:'Розовый',white:'Белый',black:'Чёрный',gray:'Серый',beige:'Бежевый',gold:'Золотой',silver:'Серебряный'};
  try{
   const result=await apiFetch('/api/gift-builder/recommend-colors',{method:'POST',body:JSON.stringify({title:document.getElementById('giftBuilderWorkTitle')?.value.trim()||'',description:document.getElementById('giftBuilderDescription')?.value.trim()||'',palette_groups:window.giftBuilderSelections?.palette||[],reference_photo_urls:window.giftBuilderReferenceUrls||[]})});
-  (result.colors||[]).forEach(value=>{if(!labels[value])return;const button=document.createElement('button');button.type='button';button.className='builder-card';button.dataset.value=value;const photo=document.createElement('div');photo.className='builder-photo-placeholder';photo.textContent='Фото оттенка';const title=document.createElement('b');title.textContent=labels[value];button.append(photo,title);button.addEventListener('click',()=>giftBuilderToggleCard('colors',value,button));button.classList.toggle('selected',(window.giftBuilderSelections.colors||[]).includes(value));root.append(button);});
+  (result.colors||[]).forEach(value=>{if(!labels[value])return;const button=document.createElement('button');button.type='button';button.className='builder-card';button.dataset.value=value;const photo=document.createElement('div');photo.className='builder-photo-placeholder';photo.dataset.constructorImageKey='color:'+value;photo.textContent='Фото оттенка';const title=document.createElement('b');title.textContent=labels[value];button.append(photo,title);button.addEventListener('click',()=>giftBuilderToggleCard('colors',value,button));button.classList.toggle('selected',(window.giftBuilderSelections.colors||[]).includes(value));root.append(button);});
   if(status)status.textContent=root.children.length?'Подборка по вашему описанию. Можно выбрать несколько вариантов.':'Пока нет рекомендаций — выберите цвета ниже.';
  }catch(error){if(status)status.textContent='Не удалось получить рекомендации. Выберите цвета из общего списка.';}
 }
@@ -4464,20 +4508,21 @@ function drawCart() {
     button.dataset.cartProductId=id;button.dataset.cartQty=String(delta);button.setAttribute('aria-label',(delta<0?'Уменьшить':'Увеличить')+' количество: '+product[1]);controls.append(button);
    }
    details.append(controls);
-   const price=document.createElement('b');price.textContent=money(Number(product[2])*qty);
+   const price=document.createElement('b');price.textContent=isAgencySale85Active()?money(agencySalePrice(Number(product[2]))*qty):money(Number(product[2])*qty);
    row.append(details,price);root.append(row);
   });
  }
  const subtotal = entries.reduce((sum,product) => sum + (Number(product[2]) * Number(cart[String(product[0])] || 0)),0);
- const discountAmount = activePromo ? Number(activePromo.discount_stars||0) : 0;
+ const discountAmount = isAgencySale85Active()?0:(activePromo ? Number(activePromo.discount_stars||0) : 0);
  const builderExtras = window.pendingGiftBundleId ? Math.max(0,Number(window.pendingGiftBundleExtraStars||0)) : 0;
- const total = Math.max(0,subtotal-discountAmount)+builderExtras;
+ const saleDiscountAmount=isAgencySale85Active()?Math.floor((subtotal+builderExtras)*0.85):0;
+ const total = Math.max(0,subtotal+builderExtras-saleDiscountAmount-discountAmount);
  const extrasRow=document.getElementById('giftBuilderCartExtrasRow'),extrasValue=document.getElementById('giftBuilderCartExtras');
  if(extrasRow)extrasRow.classList.toggle('hidden',!builderExtras);
  if(extrasValue)extrasValue.textContent=money(builderExtras);
 
  document.getElementById('subtotal').textContent = money(subtotal);
- document.getElementById('discount').textContent = discountAmount ? '-'+money(discountAmount)+' ('+activePromo.code+')' : 'Уже учтена в каталоге';
+ document.getElementById('discount').textContent = isAgencySale85Active()?'-'+money(saleDiscountAmount)+' (скидка 85%)':discountAmount?'-'+money(discountAmount)+' ('+activePromo.code+')':'Нет';
  const pickup=document.getElementById('deliveryMethod')?.value==='pickup';
  document.getElementById('deliveryCost').textContent = pickup ? '0 ⭐ · самовывоз' : 'По адресу';
  document.getElementById('total').textContent = money(total);
