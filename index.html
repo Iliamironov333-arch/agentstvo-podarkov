@@ -3045,7 +3045,7 @@ html[data-modern-glass="true"] .announcement-carousel-dots span.active{
     <p class="muted">Переместите метку на нужное место и подтвердите точку.</p>
     <button class="primary" type="button" id="giftBuilderConfirmDeliveryPoint" onclick="giftBuilderConfirmDeliveryPoint()">Подтвердить точку</button>
    </div>
-   <label>Адрес доставки<input id="giftBuilderDeliveryAddress" maxlength="350" autocomplete="street-address" placeholder="Улица и номер дома, Екатеринбург"></label>
+   <label>Адрес доставки<input id="giftBuilderDeliveryAddress" maxlength="350" autocomplete="street-address" placeholder="Улица и номер дома, Екатеринбург" oninput="this.removeAttribute('data-latitude');this.removeAttribute('data-longitude')"></label>
    <label>Подъезд, этаж и квартира (необязательно)<input id="giftBuilderDeliveryDetails" maxlength="180" placeholder="Подъезд, этаж, квартира"></label>
   </div>
   <label class="builder-date-label">Комментарий к получению (необязательно)<textarea id="giftBuilderDeliveryNote" rows="2" maxlength="500" placeholder="Ориентир или удобное время"></textarea></label>
