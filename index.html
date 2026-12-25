@@ -4151,12 +4151,8 @@ function isConstructorImageOwner(){return typeof adminSession!=='undefined'&&adm
 function applyConstructorImageMap(){
  const map=window.constructorImageMap||{};
  document.querySelectorAll('[data-constructor-image-key]').forEach(frame=>{
-  const editable=frame.dataset.constructorImageKey==='ribbon:custom';
   frame.querySelector('.constructor-image-edit-hint')?.remove();
   frame.classList.remove('constructor-image-owner-editable');
-  if(editable&&isConstructorImageOwner()){
-   const hint=document.createElement('span');hint.className='constructor-image-edit-hint';hint.textContent='✎ Изменить фото';frame.append(hint);frame.classList.add('constructor-image-owner-editable');
-  }
   const url=map[frame.dataset.constructorImageKey];if(!url)return;
   let img=frame.querySelector('img');if(!img){img=document.createElement('img');img.alt='Фотография варианта';img.loading='lazy';img.style.cssText='position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;object-fit:cover;object-position:center;border-radius:inherit;display:block;';frame.prepend(img);}img.src=url;
  });
@@ -4185,7 +4181,7 @@ async function chooseConstructorImage(frame){
 }
 document.addEventListener('click',event=>{
  const frame=event.target?.closest?.('[data-constructor-image-key]');
- if(!frame||!isConstructorImageOwner())return;
+ if(!frame||frame.dataset.constructorImageKey==='ribbon:custom'||!isConstructorImageOwner())return;
  event.preventDefault();event.stopPropagation();chooseConstructorImage(frame);
 },true);
 function giftBuilderRenderOptions(){
