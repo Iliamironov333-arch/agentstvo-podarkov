@@ -544,6 +544,7 @@ async function createOrderChatAnswer(env, history, orderContext) {
     "Верни строго JSON: {\"reply\":\"ответ покупателю\",\"change_summary\":\"краткое описание запрошенного изменения или пустая строка\",\"proposed_changes\":{\"customer_request\":\"точная суть просьбы\",\"work_description\":\"новое описание работы, если клиент просит его изменить\",\"work_title\":\"новое название, если клиент просит его изменить\",\"postcard_text\":\"новый текст открытки, если применимо\",\"postcard_wishes\":\"новое пожелание, если применимо\",\"box_request\":\"изменение упаковки, если применимо\"}}.",
     "Если покупатель просто задаёт вопрос или ещё не определился, change_summary должна быть пустой строкой. Не спрашивай повторно способ доставки, адрес, дату или другие сведения, которые уже есть в контексте заказа. Сначала отвечай на вопрос по существующим деталям заказа.",
     orderContext?.change_window_expired===true ? "Прошло более трёх дней. Продолжай обычную переписку и отвечай на вопросы о заказе, но НЕ предлагай и НЕ создавай изменения, не принимай новые пожелания, не начинай новую работу и не создавай новый заказ. Если клиент просит что-либо изменить или заказать заново, вежливо объясни, что трёхдневный срок изменений завершён, но общение по существующему заказу остаётся доступным." : "",
+    orderContext?.invoice_sent===true ? "Счёт по заказу уже выставлен. Название и описание работы после выставления счёта менять нельзя. Не предлагай их редактировать и не создавай запросы на изменение этих двух полей. По другим допустимым деталям заказа можешь принять запрос на изменение для проверки владельцем." : "",
     orderContext?.order_type==="gift_builder_draft_not_yet_ordered" ? "Это ещё не оформленный черновик подарка. Не называй его заказом, не утверждай, что что-либо уже куплено или отправлено владельцу. Помоги подобрать дополнения и улучшить идею. Если клиент просит изменить параметры черновика, подскажи ему, что можно вернуться к настройкам конструктора." : "",
     "Контекст заказа: " + JSON.stringify(orderContext).slice(0,5000)
   ].join("\n");
@@ -2933,6 +2934,7 @@ if (path === "/api/admin/packs" && method === "GET") {
               answers.owner_approved_change=revisionDetails;
               await env.DB.prepare("INSERT INTO custom_orders(id,telegram_id,username,first_name,subject,answers_json,total_stars,status) VALUES(?,?,?,?,?,?,?,?)")
                 .bind(newOrderId,String(target.telegram_id),customOrder.username,customOrder.first_name,revisedSubject,JSON.stringify(answers),customOrder.total_stars,customOrder.status).run();
+              await env.DB.prepare("UPDATE orders SET product_title=? WHERE id=?").bind(revisedSubject,newOrderId).run();
               await env.DB.prepare("UPDATE custom_orders SET status='superseded' WHERE id=? AND telegram_id=?").bind(orderId,String(target.telegram_id)).run();
               const linkedAiDraft=await env.DB.prepare("SELECT id,details_json FROM ai_order_drafts WHERE order_id=? AND telegram_id=? ORDER BY created_at DESC LIMIT 1").bind(orderId,String(target.telegram_id)).first().catch(()=>null);
               if(linkedAiDraft){let aiDetails={};try{aiDetails=JSON.parse(linkedAiDraft.details_json||"{}");}catch{}for(const key of ["work_title","work_description","postcard_text","postcard_wishes","box_request"])if(typeof changeData[key]==="string"&&changeData[key].trim())aiDetails[key]=changeData[key].trim().slice(0,key==="work_description"?1200:key==="work_title"?120:key==="box_request"?350:700);aiDetails.owner_approved_change=revisionDetails;await env.DB.prepare("UPDATE ai_order_drafts SET order_id=?,subject=?,details_json=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(newOrderId,String(aiDetails.work_title||customOrder.subject||"Индивидуальный заказ"),JSON.stringify(aiDetails).slice(0,20000),linkedAiDraft.id).run();}
@@ -4065,6 +4067,14 @@ if (path === "/api/admin/packs" && method === "GET") {
         }
         if(!answer.reply)return json({error:"ИИ-консультант не подготовил ответ."},503,origin);
         if(answer.change_summary&&changeWindowExpired)answer.reply="Срок внесения изменений по этому заказу — три дня — уже завершён. Мы можем продолжить обсуждать существующий заказ, но изменить его детали или оформить новую работу в этом чате уже нельзя.";
+        const invoiceSent=!!custom;
+        if(invoiceSent&&answer.change_summary){
+          const proposed=answer.proposed_changes&&typeof answer.proposed_changes==="object"?answer.proposed_changes:{};
+          const lockedTitle=!!(proposed.work_title||proposed.work_description);
+          delete proposed.work_title;delete proposed.work_description;
+          const otherChanges=Object.keys(proposed).some(key=>key!=="customer_request"&&key!=="work_title"&&key!=="work_description");
+          if(lockedTitle&&!otherChanges){answer.change_summary="";answer.reply="После выставления счёта название и описание работы изменить нельзя. Остальные вопросы по уже оформленному заказу я могу помочь разобрать.";}else if(lockedTitle){answer.reply=String(answer.reply||"")+"\n\nВажно: после выставления счёта название и описание работы уже нельзя менять. Остальные допустимые пожелания будут переданы владельцу на проверку.";}answer.proposed_changes=proposed;
+        }
         try{await notifyOwner(env,"💬 СООБЩЕНИЕ В ЧАТЕ ЗАКАЗА\\nЗаказ: "+orderId+"\\nПокупатель: "+telegramId+"\\nСообщение: "+message+(answer.change_summary&&!changeWindowExpired?"\\n\\n📝 Запрошенное изменение: "+answer.change_summary:""));}catch(notificationError){console.error("Order chat owner notification failed:",String(notificationError).slice(0,200));}
         await env.DB.prepare("INSERT INTO order_chat_messages(order_id,telegram_id,sender_type,content) VALUES(?,?,'ai',?)").bind(orderId,telegramId,answer.reply).run();
         let changeId=null;
