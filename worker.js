@@ -5236,7 +5236,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
             if (!activeCraftDraft) {
               const initialSubject = "";
               draftDetails = { ...draftDetails, source: "miniapp_support_chat", support_conversation_id: conversationId,
-                ai_enabled: true, order_intent: true, summary: message.slice(0,2000), conversation: draftConversation.slice(-24) };
+                ai_enabled: true, order_intent: true, summary: "", conversation: draftConversation.slice(-24) };
               await env.DB.prepare("INSERT INTO ai_order_drafts(id,chat_id,telegram_id,username,first_name,subject,details_json,estimated_stars,status) VALUES(?,?,?,?,?,?,?,?, 'collecting')")
                 .bind(draftId,String(telegramId),String(telegramId),user.username||null,user.first_name||null,initialSubject,JSON.stringify(draftDetails),0).run();
               createdCraftDraft = true;
