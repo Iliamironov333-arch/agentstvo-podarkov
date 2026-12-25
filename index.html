@@ -4311,11 +4311,21 @@ function giftBuilderExtras(){
  return {constructor_version:2,work_title:document.getElementById('giftBuilderWorkTitle')?.value.trim()||'',work_description:document.getElementById('giftBuilderDescription')?.value.trim()||'',palette_groups:state.palette||[],colors:state.colors||[],format:state.format||'',detail:state.detail||'',mood:state.mood||'',inscription:{name:document.getElementById('giftBuilderInscriptionName')?.value.trim()||'',greeting:document.getElementById('giftBuilderInscriptionGreeting')?.value.trim()||'',wish:document.getElementById('giftBuilderInscriptionWish')?.value.trim()||'',phrase:document.getElementById('giftBuilderInscriptionPhrase')?.value.trim()||''},packaging:state.packaging||'basic',paper:state.packaging==='premium'?state.paper||'':'',ribbon:state.packaging==='premium'?state.ribbon||'':'',custom_ribbon:state.packaging==='premium'&&state.ribbon==='custom'?document.getElementById('giftBuilderCustomRibbon')?.value.trim()||'':'',desired_date:document.getElementById('giftBuilderDueDate')?.value||'',reference_photo_urls:window.giftBuilderReferenceUrls||[],delivery_method:document.getElementById('giftBuilderDeliveryMethod')?.value==='pickup'?'pickup':'delivery',delivery_address:document.getElementById('giftBuilderDeliveryMethod')?.value==='pickup'?'Самовывоз — пункт выдачи: Новаторов, 8':document.getElementById('giftBuilderDeliveryAddress')?.value.trim()||'',delivery_latitude:Number(document.getElementById('giftBuilderDeliveryAddress')?.dataset.latitude||0),delivery_longitude:Number(document.getElementById('giftBuilderDeliveryAddress')?.dataset.longitude||0),delivery_details:document.getElementById('giftBuilderDeliveryDetails')?.value.trim()||'',delivery_note:document.getElementById('giftBuilderDeliveryNote')?.value.trim()||'',promo_code:document.getElementById('giftBuilderPromoCode')?.value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g,'').slice(0,32)||'',priority_delivery:!!document.getElementById('giftBuilderPriorityDelivery')?.checked};
 }
 function giftBuilderSuccess(orderId){
- const overlay=document.createElement('div');overlay.className='builder-success-overlay';const card=document.createElement('div');card.className='builder-success-card';
- const check=document.createElement('div');check.className='builder-success-check';check.textContent='✓';const heading=document.createElement('h2');heading.textContent='Заказ отправлен!';const message=document.createElement('p');message.textContent='Спасибо! Заявка поступила в Агентство подарков. Владелец проверит пожелания и свяжется с вами для уточнения стоимости.';const close=document.createElement('button');close.className='primary';close.textContent='Отлично';close.onclick=()=>overlay.remove();card.append(check,heading,message,number,close);overlay.append(card);document.body.append(overlay);setTimeout(()=>overlay.remove(),9000);
+ const overlay=document.createElement('div');overlay.className='builder-success-overlay';
+ const card=document.createElement('div');card.className='builder-success-card';
+ const check=document.createElement('div');check.className='builder-success-check';check.textContent='✓';
+ const heading=document.createElement('h2');heading.textContent='Заказ отправлен!';
+ const message=document.createElement('p');message.textContent='Спасибо! Заявка поступила в Агентство подарков. Владелец проверит пожелания и свяжется с вами для уточнения стоимости.';
+ const number=document.createElement('p');number.className='builder-success-number';number.textContent=orderId?'Номер заявки: '+String(orderId):'';
+ const close=document.createElement('button');close.className='primary';close.textContent='Отлично';close.onclick=()=>overlay.remove();
+ card.append(check,heading,message);if(orderId)card.append(number);card.append(close);
+ overlay.append(card);document.body.append(overlay);
+ setTimeout(()=>overlay.remove(),12000);
 }
+let giftBuilderSubmitInFlight=false;
 async function submitGiftBuilderOrder(){
  const data=giftBuilderExtras(),status=document.getElementById('giftBuilderSubmitStatus'),button=document.getElementById('giftBuilderSubmit');
+ if(giftBuilderSubmitInFlight)return;
  if(data.work_description.length<3)return toast('Опишите, что нужно создать.');
  if(!data.palette_groups.length||!data.colors.length)return toast('Выберите общую гамму и хотя бы один цвет.');
  if(!data.format||!data.detail||!data.mood)return toast('Проверьте формат, детализацию и настроение.');
@@ -4324,12 +4334,23 @@ async function submitGiftBuilderOrder(){
  if(data.packaging==='premium'&&!data.ribbon)return toast('Выберите ленточку для премиум-упаковки.');
  if(data.packaging==='premium'&&data.ribbon==='custom'&&!data.custom_ribbon)return toast('Опишите свой вариант ленточки.');
  if(data.delivery_method==='delivery'&&data.delivery_address.length<8)return toast('Укажите полный адрес доставки в Екатеринбурге или выберите точку на карте.');
- if(window.giftBuilderUploadPromise){const uploadOk=await window.giftBuilderUploadPromise;if(uploadOk===false)return toast('Сначала завершите загрузку фотографий или удалите неудачное вложение.');}
  if(data.priority_delivery&&!(vipStatusVerified&&vipActive))return toast('Приоритетная доставка доступна только с действующей VIP-подпиской.');
- if(button){button.disabled=true;button.textContent='Отправляем заказ…';}if(status)status.textContent='Сохраняем пожелания и отправляем заявку владельцу…';
- try{const result=await apiFetch('/api/gift-builder/submit',{method:'POST',body:JSON.stringify(data)});giftBuilderSuccess(result.order_id);if(status)status.textContent='Заявка отправлена. Номер: '+result.order_id;showView('menuView');}
- catch(error){if(status)status.textContent=error.message||'Не удалось отправить заказ.';toast(error.message||'Не удалось отправить заказ.');}
- finally{if(button){button.disabled=false;button.textContent='🎨 Заказать работу';}}
+ giftBuilderSubmitInFlight=true;
+ if(button){button.disabled=true;button.textContent='Отправляем заказ…';}
+ if(status)status.textContent='Сохраняем пожелания и отправляем заявку владельцу…';
+ try{
+  if(window.giftBuilderUploadPromise){const uploadOk=await window.giftBuilderUploadPromise;if(uploadOk===false){toast('Сначала завершите загрузку фотографий или удалите неудачное вложение.');if(status)status.textContent='Завершите загрузку фотографий перед отправкой.';return;}}
+  const result=await apiFetch('/api/gift-builder/submit',{method:'POST',body:JSON.stringify(data)});
+  giftBuilderSuccess(result.order_id);
+  if(status)status.textContent='✓ Заявка оформлена. Номер: '+result.order_id;
+  showView('menuView');
+ }catch(error){
+  if(status)status.textContent=error.message||'Не удалось отправить заказ.';
+  toast(error.message||'Не удалось отправить заказ.');
+ }finally{
+  giftBuilderSubmitInFlight=false;
+  if(button){button.disabled=false;button.textContent='🎨 Заказать работу';}
+ }
 }
 function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
 let workDetailOverviewController=null;
