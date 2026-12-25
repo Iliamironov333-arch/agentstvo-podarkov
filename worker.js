@@ -1017,7 +1017,7 @@ async function createCraftAnswer(env,messages){
   "Не пиши мастер-классы, инструкции по изготовлению или советы «сделай сам». Описывай только готовый результат и то, что получит заказчик.",
   "Не дави на клиента и не торопи с покупкой. Согласие на оформление должно быть добровольным и явным.",
   "Учитывай безопасность: не предлагай опасные материалы, огонь, токсичные вещества, опасные конструкции или рискованные действия.",
-    "В конце каждого ответа добавляй отдельную техническую строку [[WORK_TITLE:...]]. Укажи короткое название работы, только если из переписки уже ясно, что именно создаём; если идея пока неясна, оставь [[WORK_TITLE:]]. Не используй первое сообщение целиком как название.",
+    "В конце каждого ответа добавляй отдельные технические строки [[WORK_TITLE:...]] и [[WORK_DESCRIPTION:...]]. Укажи короткое название и ясное краткое описание работы только когда они уже понятны из переписки; если соответствующее поле ещё неясно, оставь его пустым. Не используй первое сообщение целиком как название или описание.",
    "Если клиент жалуется на прежний ответ, повторение или отказ, сначала коротко извинись и признай ошибку. Не копируй прежнюю фразу, не спорь и не отправляй клиента в каталог или другой раздел. Используй уже собранные сведения и продолжай оформление с того места, где остановились. Пиши по-русски, дружелюбно, конкретно и аккуратно. Не обещай, что заказ принят или оплачен."
  ].join("\n");
  const input=messages.map(m=>({role:m.role==="assistant"?"assistant":"user",content:String(m.content||"").slice(0,1500)}));
@@ -1026,8 +1026,12 @@ async function createCraftAnswer(env,messages){
  let answer=typeof d.output_text==="string"?d.output_text:"";if(!answer&&Array.isArray(d.output))answer=d.output.flatMap(x=>Array.isArray(x.content)?x.content:[]).filter(x=>x.type==="output_text"&&typeof x.text==="string").map(x=>x.text).join("\n");if(!answer.trim())throw new Error("ИИ-мастерская не вернула ответ.");
   answer=answer.trim();const ready=answer.startsWith("[READY]");answer=answer.replace(/^\[(?:READY|ASK)\]\s*/,"");
   const titleMatch=answer.match(/\[\[WORK_TITLE:([\s\S]*?)\]\]/i);
+  const descriptionMatch=answer.match(/\[\[WORK_DESCRIPTION:([\s\S]*?)\]\]/i);
   const workTitle=String(titleMatch?.[1]||"").replace(/\s+/g," ").trim().slice(0,120);
+  const workDescription=String(descriptionMatch?.[1]||"").replace(/\s+/g," ").trim().slice(0,1200);
   if(titleMatch)answer=answer.replace(titleMatch[0],"").trim();
+  if(descriptionMatch)answer=answer.replace(descriptionMatch[0],"").trim();
+  return {reply:answer.slice(0,5000),ready,questions_used:questionsUsed,work_title:workTitle,work_description:workDescription};
   return {reply:answer.slice(0,5000),ready,questions_used:questionsUsed,work_title:workTitle};
 }
 async function createVipSupportAnswer(env,message){
@@ -4807,6 +4811,8 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
           const aiMessages=conversation.filter(m=>m&&["user","assistant","owner"].includes(m.role)).map(m=>({role:m.role==="owner"?"assistant":m.role,content:String(m.content||"").slice(0,1500)})).slice(-24);
           const result=await createCraftAnswer(env,aiMessages);
            if(result.work_title){subject=result.work_title;previous.work_title=result.work_title;}
+           if(result.work_description)previous.work_description=result.work_description;
+           if(result.work_title){subject=result.work_title;previous.work_title=result.work_title;}
           let reply=String(result.reply||"").slice(0,5000);
           let offerPending=false;
           if(result.ready){
@@ -4815,7 +4821,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
             previous.estimate_note=String(estimate.note||"").slice(0,180);
           }
           conversation.push({role:"assistant",content:reply.slice(0,1200)});conversation=conversation.slice(-24);
-          const details={...previous,source:"miniapp_workshop",ai_enabled:true,summary:reply.slice(0,2000),proposal_pending_customer:offerPending,conversation,owner_messages:ownerMessages,estimate_note:String(previous.estimate_note||"").slice(0,180)};
+          const details={...previous,source:"miniapp_workshop",ai_enabled:true,summary:String(previous.work_description||"").slice(0,2000),proposal_pending_customer:offerPending,conversation,owner_messages:ownerMessages,estimate_note:String(previous.estimate_note||"").slice(0,180)};
           if(existing){
             await env.DB.prepare("UPDATE ai_order_drafts SET subject=?,details_json=?,estimated_stars=?,status='collecting',updated_at=CURRENT_TIMESTAMP,last_activity_at=CURRENT_TIMESTAMP WHERE id=? AND telegram_id=? AND status='collecting'").bind(subject,JSON.stringify(details),estimatedStars,draftId,String(telegramId)).run();
           }else{
@@ -4893,7 +4899,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
           if(draft.status==="collecting"){
             if(details.proposal_pending_customer===true)details.proposal_pending_customer=false;
             const aiMessages=details.conversation.filter(x=>x&&["user","assistant","owner"].includes(x.role)).slice(-24).map(x=>({role:x.role==="owner"?"assistant":x.role,content:x.content}));
-            const answer=await createCraftAnswer(env,aiMessages);if(answer.work_title)details.work_title=answer.work_title;reply=answer.reply;
+            const answer=await createCraftAnswer(env,aiMessages);if(answer.work_title)details.work_title=answer.work_title;if(answer.work_description)details.work_description=answer.work_description;reply=answer.reply;
             if(answer.ready){
               const estimate=await estimateCustomOrderPrice(env,{source:"miniapp_workshop",conversation:aiMessages,proposal:answer.reply},200);
               estimatedStars=estimate.price_stars;reply=buildCraftOfferReply(reply,estimatedStars);details.proposal_pending_customer=true;
@@ -4907,7 +4913,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
           details.conversation.push({role:"assistant",content:String(reply||"").slice(0,1200)});details.conversation=details.conversation.slice(-24);
         }catch(error){handoff=true;reply="Автоматический ответ сейчас недоступен. Сообщение сохранено — владелец сможет ответить вручную.";await notifyOwner(env,"⚠️ ИИ не смог ответить в чате заказа "+draftId+"\nПокупатель: "+telegramId+"\nСообщение: "+message+"\nОшибка: "+String(error).slice(0,180));}}
         else{handoff=true;reply="Автоответы ИИ выключены для этого заказа. Ваше сообщение сохранено — владелец сможет ответить Вам вручную.";await notifyOwner(env,"💬 Новое сообщение в заказе (ИИ выключен)\nЗаказ: "+draftId+"\nПокупатель: "+telegramId+"\n\n"+message+"\n\nОтветьте вручную в Админ-панели → ИИ-заказы.");}
-        if(draft.status==="collecting"&&nextStatus==="collecting")details.summary=String(details.conversation.filter(m=>m.role==="assistant").slice(-1)[0]?.content||details.summary||"").slice(0,2000);
+         if(draft.status==="collecting"&&nextStatus==="collecting")details.summary=String(details.work_description||details.summary||"").slice(0,2000);
         const nextSubject=String(details.work_title||draft.subject||"").slice(0,120);
         await env.DB.prepare("UPDATE ai_order_drafts SET subject=?,details_json=?,status=?,estimated_stars=?,updated_at=CURRENT_TIMESTAMP,last_activity_at=CURRENT_TIMESTAMP WHERE id=? AND telegram_id=?").bind(nextSubject,JSON.stringify(details),nextStatus,estimatedStars,draftId,String(telegramId)).run();
         return json({ok:true,reply,conversation:details.conversation,handoff,ai_enabled:details.ai_enabled!==false,status:nextStatus,estimated_stars:estimatedStars},200,origin);
@@ -5209,7 +5215,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
             }else{
               if(draftDetails.proposal_pending_customer===true)draftDetails.proposal_pending_customer=false;
               const craftResult = await createCraftAnswer(env, aiMessages);
-              if(craftResult.work_title)draftDetails.work_title=craftResult.work_title;
+              if(craftResult.work_title)draftDetails.work_title=craftResult.work_title;if(craftResult.work_description)draftDetails.work_description=craftResult.work_description;
               craftReply=String(craftResult.reply||"");
               if(craftResult.ready){
                 const estimate=await estimateCustomOrderPrice(env,{source:"miniapp_support_chat",conversation:aiMessages,proposal:craftReply},200);
