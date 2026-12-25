@@ -4822,7 +4822,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
             await env.DB.prepare("INSERT INTO ai_order_drafts(id,chat_id,telegram_id,username,first_name,subject,details_json,estimated_stars,status) VALUES(?,?,?,?,?,?,?,?, 'collecting')")
               .bind(draftId,String(telegramId),String(telegramId),user.username||null,user.first_name||null,subject,JSON.stringify(details),estimatedStars).run();
           }
-          if(!existing)await notifyOwner(env,"🟢 НАЧАЛО ДИАЛОГА ПО ЗАКАЗУ ИИ-ПОМОЩНИКА\nID: "+draftId+"\nКлиент: "+(user.first_name||"Покупатель")+" · Telegram ID: "+telegramId+"\n\nПокупатель начал диалог с ИИ. До завершения консультации и подтверждения владельцем счёт не отправляется.");
+          // Владелец получает уведомление о заказе только после согласия покупателя с готовой концепцией.
           return json({ok:true,reply,ready:false,offer_pending:offerPending,status:"collecting",questions_used:result.questions_used,draft_id:draftId,estimated_stars:estimatedStars,ai_enabled:true,handoff:false,conversation},200,origin);
         }catch(e){console.error("Craft assistant failed:",String(e));return json({error:e.message||"Не удалось продолжить диалог ИИ-помощника."},503,origin);}
       }
@@ -5173,7 +5173,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
             // явный запрос покупателя останется в разделе «Незавершённые».
             let createdCraftDraft = false;
             if (!activeCraftDraft) {
-              const initialSubject = String(draftConversation.find(item => item.role === "user")?.content || message).replace(/\s+/g," ").trim().slice(0,120) || "Индивидуальная работа";
+              const initialSubject = "";
               draftDetails = { ...draftDetails, source: "miniapp_support_chat", support_conversation_id: conversationId,
                 ai_enabled: true, order_intent: true, summary: message.slice(0,2000), conversation: draftConversation.slice(-24) };
               await env.DB.prepare("INSERT INTO ai_order_drafts(id,chat_id,telegram_id,username,first_name,subject,details_json,estimated_stars,status) VALUES(?,?,?,?,?,?,?,?, 'collecting')")
@@ -5207,6 +5207,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
             }else{
               if(draftDetails.proposal_pending_customer===true)draftDetails.proposal_pending_customer=false;
               const craftResult = await createCraftAnswer(env, aiMessages);
+              if(craftResult.work_title)draftDetails.work_title=craftResult.work_title;
               craftReply=String(craftResult.reply||"");
               if(craftResult.ready){
                 const estimate=await estimateCustomOrderPrice(env,{source:"miniapp_support_chat",conversation:aiMessages,proposal:craftReply},200);
@@ -5215,8 +5216,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
               }
             }
             draftConversation.push({ role: "assistant", content: craftReply.slice(0,1200) });
-            const subject = String(draftConversation.find(item => item.role === "user")?.content || "Индивидуальная работа")
-              .replace(/\s+/g," ").trim().slice(0,120) || "Индивидуальная работа";
+            const subject = String(draftDetails.work_title||"").replace(/\s+/g," ").trim().slice(0,120);
             draftDetails = { ...draftDetails, source: "miniapp_support_chat", support_conversation_id: conversationId,
               ai_enabled: true, conversation: draftConversation.slice(-24), summary: customerAccepted||deliveryChoicePending ? String(draftDetails.summary||"").slice(0,2000) : craftReply.slice(0,2000) };
             if (activeCraftDraft || createdCraftDraft) {
@@ -5230,9 +5230,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
             await env.DB.prepare("INSERT INTO support_chat_messages(telegram_id,conversation_id,assistant_type,role,content,sender_type) VALUES(?,?,?,'assistant',?,'ai')")
               .bind(telegramId,conversationId,assistantType,reply).run();
             await env.DB.prepare("UPDATE support_conversations SET updated_at=CURRENT_TIMESTAMP WHERE id=? AND telegram_id=?").bind(conversationId,telegramId).run();
-            if (!activeCraftDraft) {
-              await notifyOwner(env,"🟢 НОВЫЙ ЧЕРНОВИК ИНДИВИДУАЛЬНОЙ РАБОТЫ ИЗ ЧАТА ПОМОЩНИКА\nID: "+draftId+"\nКлиент: "+(user.first_name||"Покупатель")+" · Telegram ID: "+telegramId+"\nДиалог Mini App: "+conversationId+"\n\nПокупатель явно попросил заказать индивидуальную работу. Черновик сохранён в Админ-панели → ИИ-заказы.");
-            }
+            // Уведомление о новом заказе отправляется только после явного согласия с концепцией.
             if(customerAccepted){
               await notifyOwner(env,"🎁 ПОКУПАТЕЛЬ СОГЛАСИЛСЯ ОФОРМИТЬ ИНДИВИДУАЛЬНЫЙ ЗАКАЗ\nID: "+draftId+"\nКлиент: "+telegramId+"\nПредварительная оценка: "+estimatedStars+" ⭐\n"+aiDeliverySummary(draftDetails)+"\n\nПокупатель явно согласился с предложением. Проверьте описание и цену в Админ-панели → ИИ-заказы.");
             }
