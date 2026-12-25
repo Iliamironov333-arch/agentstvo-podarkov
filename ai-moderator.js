@@ -1756,6 +1756,13 @@ async function handleAiAdminRoute(path,method,request,env,telegramId,rootOwner,p
       details.owner_messages.push({content:reply,created_at:new Date().toISOString(),sender:"owner",via:"ai"});details.owner_messages=details.owner_messages.slice(-20);
       details.conversation=Array.isArray(details.conversation)?details.conversation:[];details.conversation.push({role:"owner",content:reply,via:"ai"});details.conversation=details.conversation.slice(-24);
       await env.DB.prepare("UPDATE ai_order_drafts SET details_json=?,updated_at=CURRENT_TIMESTAMP,last_activity_at=CURRENT_TIMESTAMP WHERE id=?").bind(JSON.stringify(details).slice(0,16000),id).run();
+      if(details.source==="miniapp_support_chat"&&details.support_conversation_id){
+        const supportConversation=await env.DB.prepare("SELECT assistant_type FROM support_conversations WHERE id=? AND telegram_id=? AND deleted_at IS NULL").bind(String(details.support_conversation_id),String(draft.telegram_id)).first();
+        if(supportConversation){
+          await env.DB.prepare("INSERT INTO support_chat_messages(telegram_id,conversation_id,assistant_type,role,content,sender_type) VALUES(?,?,?,'assistant',?,'human')").bind(String(draft.telegram_id),String(details.support_conversation_id),supportConversation.assistant_type==="vip"?"vip":"standard",reply).run();
+          await env.DB.prepare("UPDATE support_conversations SET updated_at=CURRENT_TIMESTAMP WHERE id=? AND telegram_id=?").bind(String(details.support_conversation_id),String(draft.telegram_id)).run();
+        }
+      }
       // Личные сообщения покупателю отключены. Для заказов из группы сохраняем ответ в связанном групповом треде.
       let groupDelivered=false;
       if(details.source==="group"){
