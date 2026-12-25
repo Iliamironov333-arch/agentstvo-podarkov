@@ -1017,14 +1017,18 @@ async function createCraftAnswer(env,messages){
   "Не пиши мастер-классы, инструкции по изготовлению или советы «сделай сам». Описывай только готовый результат и то, что получит заказчик.",
   "Не дави на клиента и не торопи с покупкой. Согласие на оформление должно быть добровольным и явным.",
   "Учитывай безопасность: не предлагай опасные материалы, огонь, токсичные вещества, опасные конструкции или рискованные действия.",
+    "В конце каждого ответа добавляй отдельную техническую строку [[WORK_TITLE:...]]. Укажи короткое название работы, только если из переписки уже ясно, что именно создаём; если идея пока неясна, оставь [[WORK_TITLE:]]. Не используй первое сообщение целиком как название.",
    "Если клиент жалуется на прежний ответ, повторение или отказ, сначала коротко извинись и признай ошибку. Не копируй прежнюю фразу, не спорь и не отправляй клиента в каталог или другой раздел. Используй уже собранные сведения и продолжай оформление с того места, где остановились. Пиши по-русски, дружелюбно, конкретно и аккуратно. Не обещай, что заказ принят или оплачен."
  ].join("\n");
  const input=messages.map(m=>({role:m.role==="assistant"?"assistant":"user",content:String(m.content||"").slice(0,1500)}));
  const r=await workersAiFetch(env,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:AGENCY_TEXT_MODEL,instructions,input,max_output_tokens:1400})});
  const d=await r.json().catch(()=>({}));if(!r.ok){console.error("Craft assistant failed:",r.status,d.error?.message||"");throw new Error(d.error?.message||"Не удалось получить ответ ИИ-мастерской.");}
  let answer=typeof d.output_text==="string"?d.output_text:"";if(!answer&&Array.isArray(d.output))answer=d.output.flatMap(x=>Array.isArray(x.content)?x.content:[]).filter(x=>x.type==="output_text"&&typeof x.text==="string").map(x=>x.text).join("\n");if(!answer.trim())throw new Error("ИИ-мастерская не вернула ответ.");
- answer=answer.trim();const ready=answer.startsWith("[READY]");answer=answer.replace(/^\[(?:READY|ASK)\]\s*/,"").slice(0,5000);
- return {reply:answer,ready,questions_used:questionsUsed};
+  answer=answer.trim();const ready=answer.startsWith("[READY]");answer=answer.replace(/^\[(?:READY|ASK)\]\s*/,"");
+  const titleMatch=answer.match(/\[\[WORK_TITLE:([\s\S]*?)\]\]/i);
+  const workTitle=String(titleMatch?.[1]||"").replace(/\s+/g," ").trim().slice(0,120);
+  if(titleMatch)answer=answer.replace(titleMatch[0],"").trim();
+  return {reply:answer.slice(0,5000),ready,questions_used:questionsUsed,work_title:workTitle};
 }
 async function createVipSupportAnswer(env,message){
  const instructions=[await getGlobalAiToneInstruction(env),"Ты — старший специалист VIP-поддержки официального Агентства подарков.","Отвечай по-русски уважительно, внимательно и конкретно. У пользователя действующая VIP-подписка.","Помогай по заказам, каталогу, оплате, балансу и услугам Агентства. Не выдумывай статусы, платежи, сроки, цены или выполненные действия.","Если для решения нужен владелец, предложи явно запросить передачу обращения. Не обещай срок ответа."].join("\n");
@@ -4802,6 +4806,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
           if(previous.proposal_pending_customer===true)previous.proposal_pending_customer=false;
           const aiMessages=conversation.filter(m=>m&&["user","assistant","owner"].includes(m.role)).map(m=>({role:m.role==="owner"?"assistant":m.role,content:String(m.content||"").slice(0,1500)})).slice(-24);
           const result=await createCraftAnswer(env,aiMessages);
+           if(result.work_title){subject=result.work_title;previous.work_title=result.work_title;}
           let reply=String(result.reply||"").slice(0,5000);
           let offerPending=false;
           if(result.ready){
