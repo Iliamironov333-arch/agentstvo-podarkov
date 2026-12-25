@@ -4070,6 +4070,12 @@ if (path === "/api/admin/packs" && method === "GET") {
         await env.DB.prepare("INSERT INTO order_chat_messages(order_id,telegram_id,sender_type,content) VALUES(?,?,'buyer',?)").bind(orderId,telegramId,message).run();
         const rows=await env.DB.prepare("SELECT sender_type,content FROM order_chat_messages WHERE order_id=? AND telegram_id=? ORDER BY id DESC LIMIT 30").bind(orderId,telegramId).all();
         const history=(rows.results||[]).reverse().map(row=>({role:row.sender_type==="buyer"?"user":"assistant",content:row.content}));
+        const changeIntent=/(?:поменя|измен|замени|добавь|убери|исправь|передел|другую работу|новую работу|ещ[её] одну работу|заказать ещё|заказать еще|новый заказ)/i.test(message);
+        if(changeWindowExpired&&changeIntent){
+          const lockedReply="Прошло более трёх дней. В этом чате можно продолжать обсуждать существующий заказ, но изменять его детали или оформлять новую работу уже нельзя.";
+          await env.DB.prepare("INSERT INTO order_chat_messages(order_id,telegram_id,sender_type,content) VALUES(?,?,'ai',?)").bind(orderId,telegramId,lockedReply).run();
+          return json({ok:true,reply:lockedReply,change_window_expired:true},200,origin);
+        }
         let answer;
         let aiDraftContext=null;
         if(custom){
@@ -4089,7 +4095,7 @@ if (path === "/api/admin/packs" && method === "GET") {
         }
         if(!answer.reply)return json({error:"ИИ-консультант не подготовил ответ."},503,origin);
         if(answer.change_summary&&changeWindowExpired)answer.reply="Срок внесения изменений по этому заказу — три дня — уже завершён. Мы можем продолжить обсуждать существующий заказ, но изменить его детали или оформить новую работу в этом чате уже нельзя.";
-        const invoiceSent=!!custom;
+        const invoiceSent=!!custom||!!linkedBundle?.owner_confirmed_at||!!(product&&["pending","paid"].includes(product.payment_status));
         if(invoiceSent&&answer.change_summary){
           const proposed=answer.proposed_changes&&typeof answer.proposed_changes==="object"?answer.proposed_changes:{};
           const lockedTitle=!!(proposed.work_title||proposed.work_description);
