@@ -2997,7 +2997,7 @@ html[data-modern-glass="true"] .announcement-carousel-dots span.active{
  <div class="sectionhead"><div><h2>🎨 Конструктор работ</h2><p class="muted" style="margin:4px 0 0">Опишите идею — мы соберём пожелания в один заказ.</p></div><span id="giftBuilderStepLabel">Шаг 1 из 3</span></div>
  <div class="panel builder-progress-shell"><div class="builder-progress-top"><b id="giftBuilderProgressText">Описание и цвета</b><span id="giftBuilderProgressPercent">0%</span></div><div class="builder-progress-track"><div id="giftBuilderProgress"></div></div></div>
  <div class="panel gift-step" data-gift-step="1">
-  <div class="builder-question" data-builder-question="0"><h3>Что вы хотите изобразить или создать?</h3><p class="muted">Опишите идею, сюжет или предметы, которые должны быть на работе.</p><textarea id="giftBuilderDescription" rows="4" maxlength="1200" placeholder="Например: уютный домик среди цветов на закате…"></textarea><label class="builder-date-label" style="margin-top:12px">Референсы и примеры (необязательно)<input id="giftBuilderReferencePhotos" type="file" accept="image/jpeg,image/png,image/webp" multiple><small class="muted">Можно прикрепить фотографии, которые помогут точнее подобрать палитру.</small></label><p id="giftBuilderReferenceStatus" class="muted">Фото не прикреплены.</p><button class="primary builder-subnext" type="button" onclick="giftBuilderSubNext()">Продолжить →</button></div>
+  <div class="builder-question" data-builder-question="0"><h3>Что вы хотите изобразить или создать?</h3><p class="muted">Опишите идею, сюжет или предметы, которые должны быть на работе.</p><textarea id="giftBuilderDescription" rows="4" maxlength="1200" placeholder="Например: уютный домик среди цветов на закате…"></textarea><label class="builder-date-label" style="margin-top:12px">Референсы и примеры (необязательно)<input id="giftBuilderReferencePhotos" type="file" accept="image/jpeg,image/png,image/webp" multiple><small class="muted">Можно прикрепить до пяти фотографий JPG, PNG или WEBP размером до 5 МБ каждая.</small></label><p id="giftBuilderReferenceStatus" class="muted">Фото не прикреплены.</p><button class="primary builder-subnext" type="button" onclick="giftBuilderSubNext()">Продолжить →</button></div>
   <div class="builder-question hidden" data-builder-question="1"><h3>Какую цветовую гамму вы предпочитаете?</h3><p class="muted">Выберите общее настроение палитры.</p><div id="giftBuilderPaletteGroups" class="builder-card-grid"></div><button class="primary builder-subnext" type="button" onclick="giftBuilderSubNext()">Продолжить →</button></div>
   <div class="builder-question hidden" data-builder-question="2"><h3>Какие именно цвета использовать?</h3><p class="muted">Можно выбрать несколько цветов. ИИ предложит подходящие оттенки на основе вашего описания.</p><div class="builder-ai-picks"><div class="builder-section-title">✨ ИИ рекомендует</div><div id="giftBuilderAiColors" class="builder-card-grid"></div><p id="giftBuilderAiColorsStatus" class="muted">Сначала опишите работу и выберите общую цветовую гамму.</p></div><div class="builder-section-title">Все цвета</div><div id="giftBuilderAllColors" class="builder-card-grid"></div><button class="primary builder-subnext" type="button" onclick="giftBuilderSubNext()">Продолжить →</button></div>
   <div class="builder-question hidden" data-builder-question="3"><h3>Какой формат работы вы хотите?</h3><div id="giftBuilderFormats" class="builder-card-grid"></div><button class="primary builder-subnext" type="button" onclick="giftBuilderFinishStep()">Продолжить к шагу 2 →</button></div>
@@ -4069,6 +4069,10 @@ document.addEventListener('change',event=>{if(event.target?.closest?.('#giftBuil
 let giftBuilderStep=1;
 function openGiftBuilder(){
  giftBuilderStep=1;window.giftBuilderQuestion=0;window.giftBuilderCanForward=false;
+ document.querySelectorAll('#giftBuilderView .selected').forEach(el=>el.classList.remove('selected'));
+ document.querySelector('[data-packaging="basic"]')?.classList.add('selected');
+ document.getElementById('giftBuilderPremiumOptions')?.classList.add('hidden');
+ document.getElementById('giftBuilderCustomRibbonWrap')?.classList.add('hidden');
  window.giftBuilderSelections={palette:[],colors:[],format:'',detail:'',mood:'',packaging:'',paper:'',ribbon:''};window.giftBuilderReferenceUrls=[];const referenceInput=document.getElementById('giftBuilderReferencePhotos');if(referenceInput)referenceInput.value='';const referenceStatus=document.getElementById('giftBuilderReferenceStatus');if(referenceStatus)referenceStatus.textContent='Фото не прикреплены.';
  ['giftBuilderDescription','giftBuilderInscriptionName','giftBuilderInscriptionGreeting','giftBuilderInscriptionWish','giftBuilderInscriptionPhrase','giftBuilderCustomRibbon'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
  giftBuilderRenderOptions();giftBuilderShowQuestion(0);giftBuilderSetMinDate();giftBuilderUpdateStep();showView('giftBuilderView');
@@ -4108,7 +4112,7 @@ async function giftBuilderUploadReferencePhotos(){
  if(files.length>5)throw new Error('Можно прикрепить не более пяти фотографий.');
  const urls=[];if(status)status.textContent='Загружаем фотографии…';
  for(const file of files){
-  if(file.size>20*1024*1024)throw new Error('Размер одной фотографии не должен превышать 20 МБ.');
+  if(file.size>5*1024*1024)throw new Error('Размер одной фотографии не должен превышать 5 МБ.');
   const form=new FormData();form.append('image',file,file.name);
   const result=await apiFetch('/api/gift-builder/reference-upload',{method:'POST',body:form});urls.push(result.image_url);
  }
@@ -7922,9 +7926,9 @@ async function loadAiOrders(){
    }
    const details=(()=>{try{return JSON.parse(o.details_json||'{}')}catch{return {}}})();
    const source=details.source||'';
-   const category=source==='miniapp_constructor'?'bundle':source==='paid_surprise_pack'?'store':source==='group'?'group':'assistant';
+   const category=details.constructor_version===2?'bundle':source==='paid_surprise_pack'?'store':source==='group'?'group':'assistant';
    const card=aiAdminNode('div',undefined,'admin-user-detail');
-   const sourceLabel=source==='miniapp_constructor'?'🎨 Конструктор работ':source==='paid_surprise_pack'?'🛍️ Покупка через магазин · подарочный пак':source==='group'?'👥 ИИ-заказ из группы':source==='miniapp_workshop'?'🤖 ИИ-помощник · творческий диалог':'🤖 ИИ-помощник';
+   const sourceLabel=details.constructor_version===2?'🎨 Конструктор работ':source==='paid_surprise_pack'?'🛍️ Покупка через магазин · подарочный пак':source==='group'?'👥 ИИ-заказ из группы':source==='miniapp_workshop'?'🤖 ИИ-помощник · творческий диалог':'🤖 ИИ-помощник';
    card.append(aiAdminNode('h4',sourceLabel+' · '+(o.subject||'Индивидуальный заказ')));
    const consentLabel=o.status==='paid'||o.payment_status==='paid'?'Оплачен':o.status==='approved'?'Ожидает оплаты':o.status==='review'?'Изготавливается':o.status==='collecting'?'Сбор данных':o.status==='cancelled'?'Отменён':String(o.status||'—');
     const paymentLabel=o.payment_status==='paid'||o.status==='paid'?'Оплачен':o.status==='approved'?'Счёт отправлен':o.payment_status==='pending'?'Ожидает оплаты':'Без счёта';
