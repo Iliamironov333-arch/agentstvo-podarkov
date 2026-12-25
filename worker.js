@@ -2865,7 +2865,7 @@ if (path === "/api/admin/packs" && method === "GET") {
           const paid=product?.payment_status==="paid"||custom?.payment_status==="paid";
           const since=paid?(product?.paid_at||custom?.paid_at||product?.created_at||custom?.created_at):(product?.created_at||custom?.created_at);
           const age=Date.now()-Date.parse(String(since||"").replace(" ","T")+"Z");
-          const terminal=product?["cancelled","refunded","superseded"].includes(String(product.payment_status||""))||["cancelled","superseded"].includes(String(product.fulfillment_status||"")):["cancelled","canceled","superseded","completed","done"].includes(String(custom?.status||""));
+          const terminal=product?["cancelled","refunded","superseded"].includes(String(product.payment_status||""))||["cancelled","superseded"].includes(String(product.fulfillment_status||"")):["cancelled","canceled","superseded"].includes(String(custom?.status||""));
           const hasBuyerChat=(rows.results||[]).some(row=>row.sender_type==="buyer");
           const closed=!hasBuyerChat||!Number.isFinite(age)||age<0||terminal;
           const cancellations=await env.DB.prepare("SELECT id,reason,status,created_at FROM order_cancellation_requests WHERE order_id=? ORDER BY created_at DESC LIMIT 20").bind(orderId).all();
