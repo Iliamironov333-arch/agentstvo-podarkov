@@ -4110,7 +4110,7 @@ function openGiftBuilder(){
 const giftBuilderPhotoInput=document.getElementById('giftBuilderReferencePhotos');
 if(giftBuilderPhotoInput&&giftBuilderPhotoInput.dataset.immediateUpload!=='1'){giftBuilderPhotoInput.dataset.immediateUpload='1';giftBuilderPhotoInput.addEventListener('change',()=>{window.giftBuilderUploadPromise=giftBuilderUploadReferencePhotos().then(()=>true).catch(error=>{const status=document.getElementById('giftBuilderReferenceStatus');if(status)status.textContent=error.message||'Не удалось загрузить фотографии.';toast(error.message||'Не удалось загрузить фотографии.');return false;}).finally(()=>{window.giftBuilderUploadPromise=null;});});}
 window.constructorImageMap=window.constructorImageMap||{};
-function isConstructorImageOwner(){return typeof adminSession!=='undefined'&&!!(adminSession?.root_owner||adminSession?.role==='owner');}
+function isConstructorImageOwner(){return typeof adminSession!=='undefined'&&adminSession?.root_owner===true;}
 function applyConstructorImageMap(){
  const map=window.constructorImageMap||{};
  document.querySelectorAll('[data-constructor-image-key]').forEach(frame=>{
@@ -4359,7 +4359,12 @@ function openProductDetail(product){
  const title=document.createElement('h2');title.textContent=product[1];
  const description=document.createElement('p');description.className='work-detail-description';description.textContent=product[6]||'Описание этой работы скоро появится.';
  content.append(image,title);
- const price=document.createElement('div');price.className='work-detail-price';price.textContent=money(product[2]);
+ const price=document.createElement('div');price.className='work-detail-price';
+ if(product[2]!=null&&isAgencySale85Active()){
+  const oldPrice=document.createElement('span');oldPrice.className='sale-old-price';oldPrice.textContent=money(product[2])+' ⭐';
+  const newPrice=document.createElement('strong');newPrice.className='sale-new-price';newPrice.textContent=money(agencySalePrice(product[2]))+' ⭐';
+  price.append(oldPrice,newPrice);
+ }else price.textContent=money(product[2]);
  const actions=document.createElement('div');actions.className='work-detail-actions';
  actions.innerHTML='<button type="button" class="work-detail-add">🛒 Добавить в корзину</button><button type="button" class="work-detail-buy">Купить сейчас →</button>';
  const add=actions.querySelector('.work-detail-add'),buy=actions.querySelector('.work-detail-buy');
