@@ -2526,6 +2526,8 @@ html[data-modern-glass="true"] .announcement-carousel-dots span.active{
 @media(max-width:390px){.builder-card-grid{gap:8px}.builder-card{padding:7px}.builder-card b{font-size:12px}}
 
 .cart-checkout-step{animation:builderQuestionIn .36s cubic-bezier(.22,1,.36,1) both}.cart-checkout-step .builder-card-grid{margin-top:12px}
+
+.builder-reference-preview{display:flex;flex-wrap:wrap;gap:9px;margin:10px 0 2px}.builder-reference-thumb{position:relative;width:76px;height:76px;border-radius:13px;overflow:hidden;border:1px solid rgba(115,177,215,.48);box-shadow:0 5px 16px rgba(55,130,180,.10)}.builder-reference-thumb img{width:100%;height:100%;object-fit:cover;display:block}.builder-reference-thumb button{position:absolute;top:3px;right:3px;width:23px;height:23px;padding:0;border:1px solid rgba(255,255,255,.7);border-radius:50%;background:rgba(30,57,76,.72);color:#fff;font-size:18px;line-height:20px}
 </style>
 </head>
 <body>
@@ -2994,10 +2996,10 @@ html[data-modern-glass="true"] .announcement-carousel-dots span.active{
  <section id="surprisePacksSection" style="margin-top:26px"><div class="sectionhead"><h2>🎁 Подарочные паки</h2><span>Один пак каждого вида</span></div><div id="surprisePacksList" class="grid"></div></section>
 </section>
 <section id="giftBuilderView" class="hidden">
- <div class="sectionhead"><div><h2>🎨 Конструктор работ</h2><p class="muted" style="margin:4px 0 0">Опишите идею — мы соберём пожелания в один заказ.</p></div><span id="giftBuilderStepLabel">Шаг 1 из 3</span></div>
+ <div class="sectionhead"><div><h2>🎨 Конструктор работ</h2><p class="muted" style="margin:4px 0 0">Опишите идею — мы соберём пожелания в один заказ.</p></div><span id="giftBuilderStepLabel">Шаг 1 из 4</span></div>
  <div class="panel builder-progress-shell"><div class="builder-progress-top"><b id="giftBuilderProgressText">Описание и цвета</b><span id="giftBuilderProgressPercent">0%</span></div><div class="builder-progress-track"><div id="giftBuilderProgress"></div></div></div>
  <div class="panel gift-step" data-gift-step="1">
-  <div class="builder-question" data-builder-question="0"><h3>Что вы хотите изобразить или создать?</h3><p class="muted">Укажите название работы и подробно опишите свою идею.</p><label class="builder-date-label">Название работы<input id="giftBuilderWorkTitle" maxlength="120" placeholder="Например, «Цветочный вечер»"></label><label class="builder-date-label" style="margin-top:12px">Описание<textarea id="giftBuilderDescription" rows="4" maxlength="1200" placeholder="Например: уютный домик среди цветов на закате…"></textarea></label><label class="builder-date-label" style="margin-top:12px">Референсы и примеры (необязательно)<input id="giftBuilderReferencePhotos" type="file" accept="image/jpeg,image/png,image/webp" multiple><small class="muted">Можно прикрепить до пяти фотографий JPG, PNG или WEBP размером до 5 МБ каждая.</small></label><p id="giftBuilderReferenceStatus" class="muted">Фото не прикреплены.</p><button class="primary builder-subnext" type="button" onclick="giftBuilderSubNext()">Продолжить →</button></div>
+  <div class="builder-question" data-builder-question="0"><h3>Что вы хотите изобразить или создать?</h3><p class="muted">Укажите название работы и подробно опишите свою идею.</p><label class="builder-date-label">Название работы<input id="giftBuilderWorkTitle" maxlength="120" placeholder="Например, «Цветочный вечер»"></label><label class="builder-date-label" style="margin-top:12px">Описание<textarea id="giftBuilderDescription" rows="4" maxlength="1200" placeholder="Например: уютный домик среди цветов на закате…"></textarea></label><label class="builder-date-label" style="margin-top:12px">Референсы и примеры (необязательно)<input id="giftBuilderReferencePhotos" type="file" accept="image/jpeg,image/png,image/webp" multiple><small class="muted">Можно прикрепить до пяти фотографий JPG, PNG или WEBP размером до 5 МБ каждая.</small></label><p id="giftBuilderReferenceStatus" class="muted">Фото не прикреплены.</p><div id="giftBuilderReferencePreview" class="builder-reference-preview" aria-live="polite"></div><button class="primary builder-subnext" type="button" onclick="giftBuilderSubNext()">Продолжить →</button></div>
   <div class="builder-question hidden" data-builder-question="1"><h3>Какую цветовую гамму вы предпочитаете?</h3><p class="muted">Выберите общее настроение палитры.</p><div id="giftBuilderPaletteGroups" class="builder-card-grid"></div><button class="primary builder-subnext" type="button" onclick="giftBuilderSubNext()">Продолжить →</button></div>
   <div class="builder-question hidden" data-builder-question="2"><h3>Какие именно цвета использовать?</h3><p class="muted">Можно выбрать несколько цветов. ИИ предложит подходящие оттенки на основе вашего описания.</p><div class="builder-ai-picks"><div class="builder-section-title">✨ ИИ рекомендует</div><div id="giftBuilderAiColors" class="builder-card-grid"></div><p id="giftBuilderAiColorsStatus" class="muted">Сначала опишите работу и выберите общую цветовую гамму.</p></div><div class="builder-section-title">Все цвета</div><div id="giftBuilderAllColors" class="builder-card-grid"></div><button class="primary builder-subnext" type="button" onclick="giftBuilderSubNext()">Продолжить →</button></div>
   <div class="builder-question hidden" data-builder-question="3"><h3>Какой формат работы вы хотите?</h3><div id="giftBuilderFormats" class="builder-card-grid"></div><button class="primary builder-subnext" type="button" onclick="giftBuilderFinishStep()">Продолжить к шагу 2 →</button></div>
@@ -3027,7 +3029,29 @@ html[data-modern-glass="true"] .announcement-carousel-dots span.active{
    <button type="button" class="builder-choice" data-ribbon="natural" onclick="giftBuilderChooseRibbon('natural')">Натуральная</button><button type="button" class="builder-choice" data-ribbon="green" onclick="giftBuilderChooseRibbon('green')">Зелёная</button><button type="button" class="builder-choice" data-ribbon="red" onclick="giftBuilderChooseRibbon('red')">Красная</button><button type="button" class="builder-choice" data-ribbon="blue" onclick="giftBuilderChooseRibbon('blue')">Синяя</button><button type="button" class="builder-choice" data-ribbon="custom" onclick="giftBuilderChooseRibbon('custom')">＋ Свой вариант</button>
   </div><div id="giftBuilderCustomRibbonWrap" class="hidden builder-glass-fields"><label>Опишите свою ленточку<input id="giftBuilderCustomRibbon" maxlength="120" placeholder="Цвет, материал или рисунок"></label></div></div>
   <div class="builder-divider"></div><h3>Примерные сроки</h3><p class="muted">Выберите желаемую дату. Минимальный срок — 5 дней.</p><label class="builder-date-label">Желаемая дата<input id="giftBuilderDueDate" type="date"></label>
-  <p id="giftBuilderSubmitStatus" class="notice" aria-live="polite">Проверьте ответы перед отправкой заказа.</p><button class="primary builder-submit-button" id="giftBuilderSubmit" type="button" onclick="submitGiftBuilderOrder()">🎨 Заказать работу</button>
+  <p id="giftBuilderSubmitStatus" class="notice" aria-live="polite">Проверьте ответы перед отправкой заказа.</p><button class="primary builder-subnext" type="button" onclick="giftBuilderFinishStep()">Продолжить к шагу 4 →</button>
+ </div>
+ <div class="panel gift-step hidden" data-gift-step="4">
+  <h3>🚚 Получение готовой работы</h3><p class="muted">Укажите способ получения и данные доставки — как при обычном оформлении заказа.</p>
+  <label class="builder-date-label">Как удобнее получить работу?
+   <select id="giftBuilderDeliveryMethod" onchange="giftBuilderDeliveryMethodChanged()"><option value="courier">Курьером по Екатеринбургу</option><option value="pickup">Самовывоз — пункт выдачи: Новаторов, 8 · бесплатно</option></select>
+  </label>
+  <p id="giftBuilderDeliveryHint" class="notice">Курьерская доставка: 23 ⭐ за километр автомобильного маршрута, максимум 450 ⭐.</p>
+  <div id="giftBuilderDeliveryFields" class="builder-glass-fields">
+   <button class="secondary" id="giftBuilderChooseDeliveryPoint" type="button" onclick="giftBuilderOpenDeliveryPointPicker()">📍 Выбрать точку на карте</button>
+   <p class="notice" id="giftBuilderDeliveryPointStatus">Можно выбрать точку на карте или указать адрес вручную.</p>
+   <div id="giftBuilderDeliveryMapPanel" class="hidden" style="margin:12px 0">
+    <div id="giftBuilderDeliveryMap" style="height:280px;width:100%;border-radius:16px;overflow:hidden;border:1px solid var(--border,#ddd);z-index:1"></div>
+    <p class="muted">Переместите метку на нужное место и подтвердите точку.</p>
+    <button class="primary" type="button" id="giftBuilderConfirmDeliveryPoint" onclick="giftBuilderConfirmDeliveryPoint()">Подтвердить точку</button>
+   </div>
+   <label>Адрес доставки<input id="giftBuilderDeliveryAddress" maxlength="350" autocomplete="street-address" placeholder="Улица и номер дома, Екатеринбург"></label>
+   <label>Подъезд, этаж и квартира (необязательно)<input id="giftBuilderDeliveryDetails" maxlength="180" placeholder="Подъезд, этаж, квартира"></label>
+  </div>
+  <label class="builder-date-label">Комментарий к получению (необязательно)<textarea id="giftBuilderDeliveryNote" rows="2" maxlength="500" placeholder="Ориентир или удобное время"></textarea></label>
+  <label style="display:flex;align-items:center;gap:9px;margin:12px 0"><input id="giftBuilderPriorityDelivery" type="checkbox" style="width:auto"><span>⚡ Приоритетная доставка — включена в VIP</span></label>
+  <p class="notice" id="giftBuilderSubmitStatus" aria-live="polite">Проверьте все данные перед отправкой.</p>
+  <button class="primary builder-submit-button" id="giftBuilderSubmit" type="button" onclick="submitGiftBuilderOrder()">🎨 Заказать работу</button>
  </div>
  <div class="builder-step-nav"><button class="secondary hidden" id="giftBuilderBack" type="button" onclick="giftBuilderPrevStep()">← Назад</button><button class="secondary hidden" id="giftBuilderForward" type="button" onclick="giftBuilderForwardStep()">Вперёд →</button></div>
 </section>
@@ -4073,10 +4097,12 @@ function openGiftBuilder(){
  document.querySelector('[data-packaging="basic"]')?.classList.add('selected');
  document.getElementById('giftBuilderPremiumOptions')?.classList.add('hidden');
  document.getElementById('giftBuilderCustomRibbonWrap')?.classList.add('hidden');
- window.giftBuilderSelections={palette:[],colors:[],format:'',detail:'',mood:'',packaging:'',paper:'',ribbon:''};window.giftBuilderReferenceUrls=[];const referenceInput=document.getElementById('giftBuilderReferencePhotos');if(referenceInput)referenceInput.value='';const referenceStatus=document.getElementById('giftBuilderReferenceStatus');if(referenceStatus)referenceStatus.textContent='Фото не прикреплены.';
- ['giftBuilderWorkTitle','giftBuilderDescription','giftBuilderInscriptionName','giftBuilderInscriptionGreeting','giftBuilderInscriptionWish','giftBuilderInscriptionPhrase','giftBuilderCustomRibbon'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+ window.giftBuilderSelections={palette:[],colors:[],format:'',detail:'',mood:'',packaging:'',paper:'',ribbon:''};window.giftBuilderReferenceUrls=[];window.giftBuilderUploadPromise=null;const referenceInput=document.getElementById('giftBuilderReferencePhotos');if(referenceInput)referenceInput.value='';const referenceStatus=document.getElementById('giftBuilderReferenceStatus');if(referenceStatus)referenceStatus.textContent='Фото не прикреплены.';document.getElementById('giftBuilderReferencePreview')?.replaceChildren();
+ ['giftBuilderWorkTitle','giftBuilderDescription','giftBuilderDeliveryAddress','giftBuilderDeliveryDetails','giftBuilderDeliveryNote','giftBuilderInscriptionName','giftBuilderInscriptionGreeting','giftBuilderInscriptionWish','giftBuilderInscriptionPhrase','giftBuilderCustomRibbon'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
  giftBuilderRenderOptions();giftBuilderShowQuestion(0);giftBuilderSetMinDate();giftBuilderUpdateStep();showView('giftBuilderView');
 }
+const giftBuilderPhotoInput=document.getElementById('giftBuilderReferencePhotos');
+if(giftBuilderPhotoInput&&giftBuilderPhotoInput.dataset.immediateUpload!=='1'){giftBuilderPhotoInput.dataset.immediateUpload='1';giftBuilderPhotoInput.addEventListener('change',()=>{window.giftBuilderUploadPromise=giftBuilderUploadReferencePhotos().catch(error=>{const status=document.getElementById('giftBuilderReferenceStatus');if(status)status.textContent=error.message||'Не удалось загрузить фотографии.';toast(error.message||'Не удалось загрузить фотографии.');throw error;}).finally(()=>{window.giftBuilderUploadPromise=null;});});}
 function giftBuilderRenderOptions(){
  const groups=[['bright','Яркие'],['pastel','Пастельные'],['warm','Тёплые'],['cold','Холодные'],['metallic','Золотые и серебряные'],['choice','На усмотрение']];
  const colors=[['red','Красный'],['orange','Оранжевый'],['yellow','Жёлтый'],['green','Зелёный'],['lightblue','Голубой'],['blue','Синий'],['violet','Фиолетовый'],['brown','Коричневый'],['turquoise','Бирюзовый'],['pink','Розовый'],['white','Белый'],['black','Чёрный'],['gray','Серый'],['beige','Бежевый'],['gold','Золотой'],['silver','Серебряный'],['choice','На усмотрение']];
@@ -4099,25 +4125,30 @@ function giftBuilderShowQuestion(index){
  root.querySelectorAll('.builder-question').forEach(el=>el.classList.toggle('hidden',Number(el.dataset.builderQuestion)!==index));
 }
 function giftBuilderUpdateStep(){
- const titles={1:'Описание и цвета',2:'Стиль работы',3:'Надпись и упаковка'},percent=giftBuilderStep===1?0:giftBuilderStep===2?34:67;
+ const titles={1:'Описание и цвета',2:'Стиль работы',3:'Надпись и упаковка',4:'Получение и оформление'},percent=giftBuilderStep===1?0:giftBuilderStep===2?25:giftBuilderStep===3?50:75;
  document.querySelectorAll('.gift-step').forEach(el=>el.classList.toggle('hidden',Number(el.dataset.giftStep)!==giftBuilderStep));
  const label=document.getElementById('giftBuilderStepLabel'),progress=document.getElementById('giftBuilderProgress'),pt=document.getElementById('giftBuilderProgressText'),pp=document.getElementById('giftBuilderProgressPercent');
- if(label)label.textContent='Шаг '+giftBuilderStep+' из 3';if(progress)progress.style.width=percent+'%';if(pt)pt.textContent=titles[giftBuilderStep];if(pp)pp.textContent=percent+'%';
+ if(label)label.textContent='Шаг '+giftBuilderStep+' из 4';if(progress)progress.style.width=percent+'%';if(pt)pt.textContent=titles[giftBuilderStep];if(pp)pp.textContent=percent+'%';
  document.getElementById('giftBuilderBack')?.classList.toggle('hidden',giftBuilderStep===1);
  document.getElementById('giftBuilderForward')?.classList.toggle('hidden',!window.giftBuilderCanForward);
 }
+function giftBuilderRenderReferencePhotos(){
+ const root=document.getElementById('giftBuilderReferencePreview');if(!root)return;root.replaceChildren();
+ (window.giftBuilderReferenceUrls||[]).forEach((url,index)=>{const item=document.createElement('div');item.className='builder-reference-thumb';const image=document.createElement('img');image.src=url;image.alt='Референс '+(index+1);image.loading='lazy';const remove=document.createElement('button');remove.type='button';remove.textContent='×';remove.setAttribute('aria-label','Удалить фотографию');remove.addEventListener('click',()=>{window.giftBuilderReferenceUrls.splice(index,1);giftBuilderRenderReferencePhotos();const status=document.getElementById('giftBuilderReferenceStatus');if(status)status.textContent=window.giftBuilderReferenceUrls.length?'Прикреплено фотографий: '+window.giftBuilderReferenceUrls.length+'.':'Фото не прикреплены.';});item.append(image,remove);root.append(item);});
+}
 async function giftBuilderUploadReferencePhotos(){
  const input=document.getElementById('giftBuilderReferencePhotos'),status=document.getElementById('giftBuilderReferenceStatus');
- const files=Array.from(input?.files||[]);if(!files.length)return [];
- if(files.length>5)throw new Error('Можно прикрепить не более пяти фотографий.');
- const urls=[];if(status)status.textContent='Загружаем фотографии…';
- for(const file of files){
-  if(file.size>5*1024*1024)throw new Error('Размер одной фотографии не должен превышать 5 МБ.');
-  const form=new FormData();form.append('image',file,file.name);
-  const result=await apiFetch('/api/gift-builder/reference-upload',{method:'POST',body:form});urls.push(result.image_url);
- }
- window.giftBuilderReferenceUrls=urls;if(status)status.textContent='Прикреплено фотографий: '+urls.length+'. ИИ учтёт их при подборе цветов.';
- return urls;
+ const files=Array.from(input?.files||[]);if(!files.length)return window.giftBuilderReferenceUrls||[];
+ if((window.giftBuilderReferenceUrls||[]).length+files.length>5)throw new Error('Можно прикрепить не более пяти фотографий.');
+ for(const file of files)if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024)throw new Error('Поддерживаются JPG, PNG или WEBP до 5 МБ каждый.');
+ if(status)status.textContent='Загружаем фотографии в Cloudinary…';
+ const uploaded=[];
+ try{
+  for(const file of files){const form=new FormData();form.append('image',file,file.name);const result=await apiFetch('/api/gift-builder/reference-upload',{method:'POST',body:form});if(!result.image_url)throw new Error('Cloudinary не вернул ссылку на фотографию.');uploaded.push(result.image_url);window.giftBuilderReferenceUrls.push(result.image_url);giftBuilderRenderReferencePhotos();}
+  if(status)status.textContent='Фотографии загружены: '+window.giftBuilderReferenceUrls.length+' из 5. Они уже сохранены и будут учтены ИИ.';
+  return window.giftBuilderReferenceUrls;
+ }catch(error){if(status)status.textContent='Загружено '+uploaded.length+' из '+files.length+'. '+(error.message||'Остальные фото не загрузились.');throw error;}
+ finally{if(input)input.value='';}
 }
 async function giftBuilderLoadColorRecommendations(){
  const root=document.getElementById('giftBuilderAiColors'),status=document.getElementById('giftBuilderAiColorsStatus');if(!root)return;
@@ -4144,11 +4175,12 @@ function giftBuilderSubNext(){
  }
 }
 function giftBuilderFinishStep(){
+ if(giftBuilderStep===3){const data=giftBuilderExtras();if(!data.desired_date||data.desired_date<(document.getElementById('giftBuilderDueDate')?.min||''))return toast('Выберите дату не раньше чем через 5 дней.');if(data.packaging==='premium'&&!data.paper)return toast('Выберите бумагу для премиум-упаковки.');if(data.packaging==='premium'&&!data.ribbon)return toast('Выберите ленточку для премиум-упаковки.');if(data.packaging==='premium'&&data.ribbon==='custom'&&!data.custom_ribbon)return toast('Опишите свой вариант ленточки.');giftBuilderStep=4;window.giftBuilderQuestion=0;window.giftBuilderCanForward=false;giftBuilderDeliveryMethodChanged();giftBuilderUpdateStep();window.scrollTo({top:0,behavior:'smooth'});return;}
  if(giftBuilderStep===1){if(!window.giftBuilderSelections.format)return toast('Выберите формат работы.');giftBuilderStep=2;window.giftBuilderQuestion=0;window.giftBuilderCanForward=false;giftBuilderShowQuestion(0);giftBuilderUpdateStep();window.scrollTo({top:0,behavior:'smooth'});return;}
  if(giftBuilderStep===2){if(!window.giftBuilderSelections.mood)return toast('Выберите настроение работы.');giftBuilderStep=3;window.giftBuilderQuestion=0;window.giftBuilderCanForward=false;giftBuilderUpdateStep();window.scrollTo({top:0,behavior:'smooth'});}
 }
 function giftBuilderPrevStep(){if(giftBuilderStep>1){giftBuilderStep--;window.giftBuilderCanForward=true;window.giftBuilderQuestion=0;giftBuilderShowQuestion(0);giftBuilderUpdateStep();window.scrollTo({top:0,behavior:'smooth'});}}
-function giftBuilderForwardStep(){if(window.giftBuilderCanForward&&giftBuilderStep<3){giftBuilderStep++;window.giftBuilderCanForward=false;window.giftBuilderQuestion=0;giftBuilderShowQuestion(0);giftBuilderUpdateStep();window.scrollTo({top:0,behavior:'smooth'});}}
+function giftBuilderForwardStep(){if(window.giftBuilderCanForward&&giftBuilderStep<4){giftBuilderStep++;window.giftBuilderCanForward=false;window.giftBuilderQuestion=0;giftBuilderShowQuestion(0);giftBuilderUpdateStep();window.scrollTo({top:0,behavior:'smooth'});}}
 function giftBuilderChoosePackaging(value){
  window.giftBuilderSelections.packaging=value;document.querySelectorAll('[data-packaging]').forEach(button=>button.classList.toggle('selected',button.dataset.packaging===value));
  const panel=document.getElementById('giftBuilderPremiumOptions');if(panel){panel.classList.toggle('hidden',value!=='premium');if(value==='premium')panel.scrollIntoView({behavior:'smooth',block:'nearest'});}
@@ -4156,25 +4188,62 @@ function giftBuilderChoosePackaging(value){
 function giftBuilderChoosePaper(value){window.giftBuilderSelections.paper=value;document.querySelectorAll('[data-paper]').forEach(button=>button.classList.toggle('selected',button.dataset.paper===value));}
 function giftBuilderChooseRibbon(value){window.giftBuilderSelections.ribbon=value;document.querySelectorAll('[data-ribbon]').forEach(button=>button.classList.toggle('selected',button.dataset.ribbon===value));document.getElementById('giftBuilderCustomRibbonWrap')?.classList.toggle('hidden',value!=='custom');}
 function giftBuilderSetMinDate(){
- const input=document.getElementById('giftBuilderDueDate');if(!input)return;const date=new Date();date.setHours(0,0,0,0);date.setDate(date.getDate()+5);
- const min=[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');input.min=min;if(!input.value||input.value<min)input.value=min;
+ const date=new Date();date.setHours(0,0,0,0);date.setDate(date.getDate()+5);const min=[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
+ ['giftBuilderDueDate'].forEach(id=>{const input=document.getElementById(id);if(input){input.min=min;if(!input.value||input.value<min)input.value=min;}});
+}
+let giftBuilderDeliveryMap=null,giftBuilderDeliveryMarker=null,giftBuilderSelectedDeliveryPoint=null;
+function giftBuilderDeliveryMethodChanged(){
+ const pickup=document.getElementById('giftBuilderDeliveryMethod')?.value==='pickup',fields=document.getElementById('giftBuilderDeliveryFields'),priority=document.getElementById('giftBuilderPriorityDelivery'),hint=document.getElementById('giftBuilderDeliveryHint');
+ if(fields)fields.classList.toggle('hidden',pickup);
+ if(priority){priority.disabled=pickup||!(vipStatusVerified&&vipActive);if(priority.disabled)priority.checked=false;}
+ if(hint)hint.textContent=pickup?'Самовывоз из пункта выдачи: Новаторов, 8. Бесплатно.': 'Курьерская доставка: 23 ⭐ за километр автомобильного маршрута, максимум 450 ⭐.'+(vipStatusVerified&&vipActive?' Приоритетная доставка включена в VIP.':' Приоритетная доставка доступна только с действующей VIP-подпиской.');
+}
+async function giftBuilderOpenDeliveryPointPicker(){
+ const status=document.getElementById('giftBuilderDeliveryPointStatus'),panel=document.getElementById('giftBuilderDeliveryMapPanel'),button=document.getElementById('giftBuilderChooseDeliveryPoint');
+ if(status)status.textContent='Запрашиваем разрешение на местоположение…';if(button)button.disabled=true;
+ try{
+  const loc=await getTelegramLocation(),lat=Number(loc.latitude),lng=Number(loc.longitude);if(!Number.isFinite(lat)||!Number.isFinite(lng))throw new Error('Не удалось определить местоположение.');
+  await loadDeliveryMapLibrary();panel?.classList.remove('hidden');
+  if(!giftBuilderDeliveryMap){giftBuilderDeliveryMap=L.map('giftBuilderDeliveryMap',{zoomControl:true}).setView([lat,lng],16);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(giftBuilderDeliveryMap);giftBuilderDeliveryMarker=L.marker([lat,lng],{draggable:true}).addTo(giftBuilderDeliveryMap);giftBuilderDeliveryMarker.on('dragend',()=>{const p=giftBuilderDeliveryMarker.getLatLng();giftBuilderSelectedDeliveryPoint={latitude:p.lat,longitude:p.lng};});giftBuilderDeliveryMap.on('click',e=>{giftBuilderDeliveryMarker.setLatLng(e.latlng);giftBuilderSelectedDeliveryPoint={latitude:e.latlng.lat,longitude:e.latlng.lng};});}
+  else{giftBuilderDeliveryMap.setView([lat,lng],16);giftBuilderDeliveryMarker.setLatLng([lat,lng]);}
+  giftBuilderSelectedDeliveryPoint={latitude:lat,longitude:lng};setTimeout(()=>giftBuilderDeliveryMap.invalidateSize(),120);
+  if(status)status.textContent='Переместите метку на нужное место и подтвердите точку.';
+ }catch(error){if(status)status.textContent=error.message||'Не удалось открыть карту.';toast(error.message||'Не удалось открыть карту.');}
+ finally{if(button)button.disabled=false;}
+}
+async function giftBuilderConfirmDeliveryPoint(){
+ if(!giftBuilderSelectedDeliveryPoint)return toast('Сначала выберите точку на карте.');
+ const status=document.getElementById('giftBuilderDeliveryPointStatus'),button=document.getElementById('giftBuilderConfirmDeliveryPoint');if(button)button.disabled=true;
+ try{
+  const p=giftBuilderSelectedDeliveryPoint,response=await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat='+encodeURIComponent(p.latitude)+'&lon='+encodeURIComponent(p.longitude)+'&zoom=18&addressdetails=1',{headers:{'Accept-Language':'ru'}});
+  if(!response.ok)throw new Error('Не удалось определить адрес точки.');const place=await response.json(),a=place.address||{};
+  const city=[a.city,a.town,a.municipality,a.city_district].filter(Boolean).join(' ').toLowerCase();if(!city.includes('екатеринбург'))throw new Error('Курьерская доставка доступна только по Екатеринбургу.');
+  const address=[a.road,a.house_number,a.neighbourhood,a.suburb,'Екатеринбург'].filter(Boolean).join(', ')||place.display_name;
+  const input=document.getElementById('giftBuilderDeliveryAddress');if(input){input.value=address.slice(0,350);input.dataset.latitude=String(p.latitude);input.dataset.longitude=String(p.longitude);}
+  if(status)status.textContent='Точка выбрана: '+address+'.';document.getElementById('giftBuilderDeliveryMapPanel')?.classList.add('hidden');
+ }catch(error){if(status)status.textContent=error.message||'Не удалось подтвердить точку.';toast(error.message||'Не удалось подтвердить точку.');}
+ finally{if(button)button.disabled=false;}
 }
 function giftBuilderExtras(){
  const state=window.giftBuilderSelections||{};
- return {constructor_version:2,work_title:document.getElementById('giftBuilderWorkTitle')?.value.trim()||'',work_description:document.getElementById('giftBuilderDescription')?.value.trim()||'',palette_groups:state.palette||[],colors:state.colors||[],format:state.format||'',detail:state.detail||'',mood:state.mood||'',inscription:{name:document.getElementById('giftBuilderInscriptionName')?.value.trim()||'',greeting:document.getElementById('giftBuilderInscriptionGreeting')?.value.trim()||'',wish:document.getElementById('giftBuilderInscriptionWish')?.value.trim()||'',phrase:document.getElementById('giftBuilderInscriptionPhrase')?.value.trim()||''},packaging:state.packaging||'basic',paper:state.packaging==='premium'?state.paper||'':'',ribbon:state.packaging==='premium'?state.ribbon||'':'',custom_ribbon:state.packaging==='premium'&&state.ribbon==='custom'?document.getElementById('giftBuilderCustomRibbon')?.value.trim()||'':'',desired_date:document.getElementById('giftBuilderDueDate')?.value||'',reference_photo_urls:window.giftBuilderReferenceUrls||[]};
+ return {constructor_version:2,work_title:document.getElementById('giftBuilderWorkTitle')?.value.trim()||'',work_description:document.getElementById('giftBuilderDescription')?.value.trim()||'',palette_groups:state.palette||[],colors:state.colors||[],format:state.format||'',detail:state.detail||'',mood:state.mood||'',inscription:{name:document.getElementById('giftBuilderInscriptionName')?.value.trim()||'',greeting:document.getElementById('giftBuilderInscriptionGreeting')?.value.trim()||'',wish:document.getElementById('giftBuilderInscriptionWish')?.value.trim()||'',phrase:document.getElementById('giftBuilderInscriptionPhrase')?.value.trim()||''},packaging:state.packaging||'basic',paper:state.packaging==='premium'?state.paper||'':'',ribbon:state.packaging==='premium'?state.ribbon||'':'',custom_ribbon:state.packaging==='premium'&&state.ribbon==='custom'?document.getElementById('giftBuilderCustomRibbon')?.value.trim()||'':'',desired_date:document.getElementById('giftBuilderDueDate')?.value||'',reference_photo_urls:window.giftBuilderReferenceUrls||[],delivery_method:document.getElementById('giftBuilderDeliveryMethod')?.value==='pickup'?'pickup':'delivery',delivery_address:document.getElementById('giftBuilderDeliveryMethod')?.value==='pickup'?'Самовывоз — пункт выдачи: Новаторов, 8':document.getElementById('giftBuilderDeliveryAddress')?.value.trim()||'',delivery_latitude:Number(document.getElementById('giftBuilderDeliveryAddress')?.dataset.latitude||0),delivery_longitude:Number(document.getElementById('giftBuilderDeliveryAddress')?.dataset.longitude||0),delivery_details:document.getElementById('giftBuilderDeliveryDetails')?.value.trim()||'',delivery_note:document.getElementById('giftBuilderDeliveryNote')?.value.trim()||'',priority_delivery:!!document.getElementById('giftBuilderPriorityDelivery')?.checked};
 }
 function giftBuilderSuccess(orderId){
  const overlay=document.createElement('div');overlay.className='builder-success-overlay';const card=document.createElement('div');card.className='builder-success-card';
- const check=document.createElement('div');check.className='builder-success-check';check.textContent='✓';const heading=document.createElement('h2');heading.textContent='Заказ отправлен!';const message=document.createElement('p');message.textContent='Спасибо! Заявка поступила в Агентство подарков. Владелец проверит пожелания и свяжется с вами для уточнения стоимости.';const number=document.createElement('p');number.style.fontSize='12px';number.style.opacity='.7';number.textContent='Номер заявки: '+orderId;const close=document.createElement('button');close.className='primary';close.textContent='Отлично';close.onclick=()=>overlay.remove();card.append(check,heading,message,number,close);overlay.append(card);document.body.append(overlay);setTimeout(()=>overlay.remove(),9000);
+ const check=document.createElement('div');check.className='builder-success-check';check.textContent='✓';const heading=document.createElement('h2');heading.textContent='Заказ отправлен!';const message=document.createElement('p');message.textContent='Спасибо! Заявка поступила в Агентство подарков. Владелец проверит пожелания и свяжется с вами для уточнения стоимости.';const close=document.createElement('button');close.className='primary';close.textContent='Отлично';close.onclick=()=>overlay.remove();card.append(check,heading,message,number,close);overlay.append(card);document.body.append(overlay);setTimeout(()=>overlay.remove(),9000);
 }
 async function submitGiftBuilderOrder(){
  const data=giftBuilderExtras(),status=document.getElementById('giftBuilderSubmitStatus'),button=document.getElementById('giftBuilderSubmit');
  if(data.work_description.length<3)return toast('Опишите, что нужно создать.');
+ if(!data.palette_groups.length||!data.colors.length)return toast('Выберите общую гамму и хотя бы один цвет.');
  if(!data.format||!data.detail||!data.mood)return toast('Проверьте формат, детализацию и настроение.');
  const due=document.getElementById('giftBuilderDueDate');if(!data.desired_date||data.desired_date<(due?.min||''))return toast('Выберите дату не раньше чем через 5 дней.');
  if(data.packaging==='premium'&&!data.paper)return toast('Выберите бумагу для премиум-упаковки.');
  if(data.packaging==='premium'&&!data.ribbon)return toast('Выберите ленточку для премиум-упаковки.');
  if(data.packaging==='premium'&&data.ribbon==='custom'&&!data.custom_ribbon)return toast('Опишите свой вариант ленточки.');
+ if(data.delivery_method==='delivery'&&data.delivery_address.length<8)return toast('Укажите полный адрес доставки в Екатеринбурге или выберите точку на карте.');
+ if(window.giftBuilderUploadPromise)try{await window.giftBuilderUploadPromise;}catch(error){return toast(error.message||'Не удалось загрузить фотографии.');}
+ if(data.priority_delivery&&!(vipStatusVerified&&vipActive))return toast('Приоритетная доставка доступна только с действующей VIP-подпиской.');
  if(button){button.disabled=true;button.textContent='Отправляем заказ…';}if(status)status.textContent='Сохраняем пожелания и отправляем заявку владельцу…';
  try{const result=await apiFetch('/api/gift-builder/submit',{method:'POST',body:JSON.stringify(data)});giftBuilderSuccess(result.order_id);if(status)status.textContent='Заявка отправлена. Номер: '+result.order_id;showView('menuView');}
  catch(error){if(status)status.textContent=error.message||'Не удалось отправить заказ.';toast(error.message||'Не удалось отправить заказ.');}
