@@ -4060,7 +4060,7 @@ function drawProducts() {
  });
 }
 
-function addProductToCart(productId){
+function addProductToCart(productId,sourceButton){
  const id=String(productId);
  const product=products.find(item=>String(item[0])===id);
  if(!product||product[2]==null)return false;
@@ -4071,7 +4071,7 @@ function addProductToCart(productId){
  persistCart();
  drawProducts();
  drawCart();
- showCartAddAnimation(product);
+ showCartAddAnimation(product,sourceButton);
  return true;
 }
 
@@ -4085,7 +4085,7 @@ if(productsCartRoot&&productsCartRoot.dataset.cartAddHandler!=='1'){
   event.stopPropagation();
   if(button.dataset.addBusy==='1')return;
   button.dataset.addBusy='1';
-  addProductToCart(button.dataset.addProductId);
+  addProductToCart(button.dataset.addProductId,button);
  });
 }
 
@@ -4102,7 +4102,7 @@ function openGiftBuilder(){
  giftBuilderRenderOptions();giftBuilderShowQuestion(0);giftBuilderSetMinDate();giftBuilderUpdateStep();showView('giftBuilderView');
 }
 const giftBuilderPhotoInput=document.getElementById('giftBuilderReferencePhotos');
-if(giftBuilderPhotoInput&&giftBuilderPhotoInput.dataset.immediateUpload!=='1'){giftBuilderPhotoInput.dataset.immediateUpload='1';giftBuilderPhotoInput.addEventListener('change',()=>{window.giftBuilderUploadPromise=giftBuilderUploadReferencePhotos().catch(error=>{const status=document.getElementById('giftBuilderReferenceStatus');if(status)status.textContent=error.message||'Не удалось загрузить фотографии.';toast(error.message||'Не удалось загрузить фотографии.');throw error;}).finally(()=>{window.giftBuilderUploadPromise=null;});});}
+if(giftBuilderPhotoInput&&giftBuilderPhotoInput.dataset.immediateUpload!=='1'){giftBuilderPhotoInput.dataset.immediateUpload='1';giftBuilderPhotoInput.addEventListener('change',()=>{window.giftBuilderUploadPromise=giftBuilderUploadReferencePhotos().then(()=>true).catch(error=>{const status=document.getElementById('giftBuilderReferenceStatus');if(status)status.textContent=error.message||'Не удалось загрузить фотографии.';toast(error.message||'Не удалось загрузить фотографии.');return false;}).finally(()=>{window.giftBuilderUploadPromise=null;});});}}
 function giftBuilderRenderOptions(){
  const groups=[['bright','Яркие'],['pastel','Пастельные'],['warm','Тёплые'],['cold','Холодные'],['metallic','Золотые и серебряные'],['choice','На усмотрение']];
  const colors=[['red','Красный'],['orange','Оранжевый'],['yellow','Жёлтый'],['green','Зелёный'],['lightblue','Голубой'],['blue','Синий'],['violet','Фиолетовый'],['brown','Коричневый'],['turquoise','Бирюзовый'],['pink','Розовый'],['white','Белый'],['black','Чёрный'],['gray','Серый'],['beige','Бежевый'],['gold','Золотой'],['silver','Серебряный'],['choice','На усмотрение']];
@@ -4242,7 +4242,7 @@ async function submitGiftBuilderOrder(){
  if(data.packaging==='premium'&&!data.ribbon)return toast('Выберите ленточку для премиум-упаковки.');
  if(data.packaging==='premium'&&data.ribbon==='custom'&&!data.custom_ribbon)return toast('Опишите свой вариант ленточки.');
  if(data.delivery_method==='delivery'&&data.delivery_address.length<8)return toast('Укажите полный адрес доставки в Екатеринбурге или выберите точку на карте.');
- if(window.giftBuilderUploadPromise)try{await window.giftBuilderUploadPromise;}catch(error){return toast(error.message||'Не удалось загрузить фотографии.');}
+ if(window.giftBuilderUploadPromise){const uploadOk=await window.giftBuilderUploadPromise;if(uploadOk===false)return toast('Сначала завершите загрузку фотографий или удалите неудачное вложение.');}
  if(data.priority_delivery&&!(vipStatusVerified&&vipActive))return toast('Приоритетная доставка доступна только с действующей VIP-подпиской.');
  if(button){button.disabled=true;button.textContent='Отправляем заказ…';}if(status)status.textContent='Сохраняем пожелания и отправляем заявку владельцу…';
  try{const result=await apiFetch('/api/gift-builder/submit',{method:'POST',body:JSON.stringify(data)});giftBuilderSuccess(result.order_id);if(status)status.textContent='Заявка отправлена. Номер: '+result.order_id;showView('menuView');}
@@ -6398,30 +6398,20 @@ function showVipPurchaseReveal(planType){
  const close=document.createElement('button');close.type='button';close.className='primary';close.textContent='Отлично!';close.addEventListener('click',()=>overlay.remove());
  panel.append(crown,sparkles,heading,note,detail,close);overlay.append(panel);overlay.addEventListener('click',event=>{if(event.target===overlay)overlay.remove()});document.body.append(overlay);requestAnimationFrame(()=>overlay.classList.add('shown'));
 }
-function showCartAddAnimation(product){
- document.querySelectorAll('.cart-add-splash').forEach(node=>node.remove());
- const season=getActiveSeasonForEffects();
- const scenes={
-  autumn:{icon:'🍂',wave:'🍁',title:'Осенняя коллекция',bg:'linear-gradient(180deg,#fff0d8 0%,#d99a4c 58%,#8b4e22 100%)',color:'#704018'},
-  winter:{icon:'🎄',wave:'❄️',title:'Новогодний подарок',bg:'linear-gradient(180deg,#e5f7ff 0%,#75b9df 58%,#245b88 100%)',color:'#16496d'},
-  spring:{icon:'🐣',wave:'🌷',title:'Весеннее настроение',bg:'linear-gradient(180deg,#fff7d9 0%,#bde7bb 58%,#6eae79 100%)',color:'#315d39'},
-  summer:{icon:'🛟',wave:'🌊',title:'Летний отдых',bg:'linear-gradient(180deg,#b9edff 0%,#65c8ed 48%,#168bbd 100%)',color:'#075273'}
- };
- const scene=scenes[season]||scenes.autumn;
- const overlay=document.createElement('div');overlay.className='cart-add-splash';overlay.dataset.season=season;overlay.setAttribute('aria-hidden','true');overlay.style.background=scene.bg;
- const waves=document.createElement('div');waves.className='cart-add-splash-waves';waves.textContent=scene.wave+'   '+scene.wave+'   '+scene.wave;
- const sceneBox=document.createElement('div');sceneBox.className='cart-add-scene';sceneBox.style.color=scene.color;
- const icon=document.createElement('div');icon.className='cart-add-ring';icon.textContent=scene.icon;
- const card=document.createElement('div');card.className='cart-add-confirm-card';
- if(product?.[5]){const image=document.createElement('img');image.src=product[5];image.alt=product[1]||'Добавленная работа';card.append(image);}
- const copy=document.createElement('div');copy.className='cart-add-copy';
- const title=document.createElement('strong');title.textContent=(product?.[1]||'Работа')+' добавлена в корзину';
- const subtitle=document.createElement('span');subtitle.textContent=scene.title+' · Вы можете продолжить покупки';
- copy.append(title,subtitle);card.append(copy);
- sceneBox.append(icon,card);overlay.append(waves,sceneBox);document.body.append(overlay);
- window.setTimeout(()=>{if(overlay.isConnected)overlay.remove();},1750);
-}
-function showReviewSubmitAnimation(rating,reviewText){
+function showCartAddAnimation(product,sourceButton){
+ const target=document.querySelector('.bottom button[data-view="cartView"]')||document.getElementById('cartCount');
+ if(!target)return;
+ const from=sourceButton?.getBoundingClientRect?.(),to=target.getBoundingClientRect();
+ const start=from?{x:from.left+from.width/2,y:from.top+from.height/2}:{x:window.innerWidth/2,y:window.innerHeight/2};
+ const end={x:to.left+to.width/2,y:to.top+to.height/2};
+ const flyer=document.createElement('div');flyer.className='cart-fly-item';flyer.style.cssText='position:fixed;z-index:10020;left:'+(start.x-25)+'px;top:'+(start.y-25)+'px;width:50px;height:50px;border-radius:15px;overflow:hidden;display:grid;place-items:center;background:linear-gradient(145deg,rgba(230,247,255,.96),rgba(115,190,232,.88));border:1px solid rgba(255,255,255,.8);box-shadow:0 10px 28px rgba(37,111,157,.25);pointer-events:none;color:#174e70;font-size:25px';
+ if(product?.[5]){const img=document.createElement('img');img.src=product[5];img.alt='';img.style.cssText='width:100%;height:100%;object-fit:cover';flyer.append(img);}else flyer.textContent='🎁';
+ document.body.append(flyer);
+ const dx=end.x-start.x,dy=end.y-start.y;
+ const animation=flyer.animate([{transform:'translate(0,0) scale(1) rotate(0deg)',opacity:1},{transform:'translate('+(dx*.72)+'px,'+(dy*.72-22)+'px) scale(.72) rotate(10deg)',opacity:1,offset:.72},{transform:'translate('+dx+'px,'+dy+'px) scale(.12) rotate(22deg)',opacity:0}],{duration:680,easing:'cubic-bezier(.2,.8,.25,1)'});
+ animation.onfinish=()=>flyer.remove();
+ target.animate([{transform:'scale(1)'},{transform:'scale(1.13)'},{transform:'scale(1)'}],{duration:420,easing:'cubic-bezier(.2,.8,.25,1)'});
+}function showReviewSubmitAnimation(rating,reviewText){
  document.querySelectorAll('.cart-add-splash').forEach(node=>node.remove());
  const season=getActiveSeasonForEffects();
  const scenes={
