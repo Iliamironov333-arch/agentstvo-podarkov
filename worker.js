@@ -2929,7 +2929,7 @@ if (path === "/api/admin/packs" && method === "GET") {
             }
             if(customOrder){
               const answers=(()=>{try{return JSON.parse(customOrder.answers_json||"{}");}catch{return {original_answers:customOrder.answers_json||""};}})();
-              for(const key of ["work_title","work_description","postcard_text","postcard_wishes","box_request"])if(typeof changeData[key]==="string"&&changeData[key].trim())answers[key]=changeData[key].trim().slice(0,key==="work_description"?1200:key==="work_title"?120:key==="box_request"?350:700);
+              for(const key of ["work_title","work_description","postcard_text","postcard_wishes","box_request"])if(!(customOrder&&["work_title","work_description"].includes(key))&&typeof changeData[key]==="string"&&changeData[key].trim())answers[key]=changeData[key].trim().slice(0,key==="work_description"?1200:key==="work_title"?120:key==="box_request"?350:700);
               const revisedSubject=String(answers.work_title||changeData.work_title||customOrder.subject||"Индивидуальный заказ").slice(0,120);
               answers.owner_approved_change=revisionDetails;
               await env.DB.prepare("INSERT INTO custom_orders(id,telegram_id,username,first_name,subject,answers_json,total_stars,status) VALUES(?,?,?,?,?,?,?,?)")
@@ -2937,7 +2937,7 @@ if (path === "/api/admin/packs" && method === "GET") {
               await env.DB.prepare("UPDATE orders SET product_title=? WHERE id=?").bind(revisedSubject,newOrderId).run();
               await env.DB.prepare("UPDATE custom_orders SET status='superseded' WHERE id=? AND telegram_id=?").bind(orderId,String(target.telegram_id)).run();
               const linkedAiDraft=await env.DB.prepare("SELECT id,details_json FROM ai_order_drafts WHERE order_id=? AND telegram_id=? ORDER BY created_at DESC LIMIT 1").bind(orderId,String(target.telegram_id)).first().catch(()=>null);
-              if(linkedAiDraft){let aiDetails={};try{aiDetails=JSON.parse(linkedAiDraft.details_json||"{}");}catch{}for(const key of ["work_title","work_description","postcard_text","postcard_wishes","box_request"])if(typeof changeData[key]==="string"&&changeData[key].trim())aiDetails[key]=changeData[key].trim().slice(0,key==="work_description"?1200:key==="work_title"?120:key==="box_request"?350:700);aiDetails.owner_approved_change=revisionDetails;await env.DB.prepare("UPDATE ai_order_drafts SET order_id=?,subject=?,details_json=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(newOrderId,String(aiDetails.work_title||customOrder.subject||"Индивидуальный заказ"),JSON.stringify(aiDetails).slice(0,20000),linkedAiDraft.id).run();}
+              if(linkedAiDraft){let aiDetails={};try{aiDetails=JSON.parse(linkedAiDraft.details_json||"{}");}catch{}for(const key of ["work_title","work_description","postcard_text","postcard_wishes","box_request"])if(!(customOrder&&["work_title","work_description"].includes(key))&&typeof changeData[key]==="string"&&changeData[key].trim())aiDetails[key]=changeData[key].trim().slice(0,key==="work_description"?1200:key==="work_title"?120:key==="box_request"?350:700);aiDetails.owner_approved_change=revisionDetails;await env.DB.prepare("UPDATE ai_order_drafts SET order_id=?,subject=?,details_json=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(newOrderId,String(aiDetails.work_title||customOrder.subject||"Индивидуальный заказ"),JSON.stringify(aiDetails).slice(0,20000),linkedAiDraft.id).run();}
             }
             if(!productOrder&&!customOrder)return json({error:"Заказ не найден."},404,origin);
             await env.DB.batch([
@@ -4060,7 +4060,7 @@ if (path === "/api/admin/packs" && method === "GET") {
           const linkedDraft=await env.DB.prepare("SELECT subject,details_json,status,estimated_stars,approved_stars FROM ai_order_drafts WHERE order_id=? AND telegram_id=? ORDER BY created_at DESC LIMIT 1").bind(orderId,telegramId).first().catch(()=>null);
           if(linkedDraft){try{aiDraftContext={...linkedDraft,details:JSON.parse(linkedDraft.details_json||"{}")};}catch{aiDraftContext={...linkedDraft,details:{}};}}
         }
-        try{answer=await createOrderChatAnswer(env,history,{order_type:product?"product":"custom",order_id:orderId,title:product?.product_title||custom?.subject,total_stars:order.total_stars,payment_status:product?.payment_status||null,fulfillment_status:product?.fulfillment_status||null,custom_answers:custom?.answers_json||null,ai_order:aiDraftContext,change_window_expired:changeWindowExpired});}
+        try{answer=await createOrderChatAnswer(env,history,{order_type:product?"product":"custom",order_id:orderId,title:product?.product_title||custom?.subject,total_stars:order.total_stars,payment_status:product?.payment_status||null,fulfillment_status:product?.fulfillment_status||null,custom_answers:custom?.answers_json||null,ai_order:aiDraftContext,change_window_expired:changeWindowExpired,invoice_sent:!!custom});}
         catch(error){
           try{await notifyOwner(env,"💬 СООБЩЕНИЕ В ЧАТЕ ЗАКАЗА\nЗаказ: "+orderId+"\nПокупатель: "+telegramId+"\nСообщение: "+message+"\n\nИИ временно не смог ответить.");}catch(notificationError){console.error("Order chat owner notification failed:",String(notificationError).slice(0,200));}
           return json({error:error.message||"ИИ-консультант временно недоступен."},503,origin);
