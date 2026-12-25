@@ -4994,7 +4994,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
           .bind(telegramId).first();
         const chatLimit = vip ? 5 : 3;
         const conversationsResult = await env.DB.prepare(
-          "SELECT id,assistant_type,title,created_at,updated_at,CASE WHEN deleted_at IS NOT NULL OR updated_at<=datetime('now','-3 days') THEN 1 ELSE 0 END AS closed FROM support_conversations WHERE telegram_id=? AND deleted_at IS NULL AND (?=1 OR assistant_type='standard') ORDER BY updated_at DESC LIMIT 100"
+          "SELECT id,assistant_type,title,created_at,updated_at,CASE WHEN deleted_at IS NOT NULL OR (updated_at<=datetime('now','-3 days') AND NOT EXISTS (SELECT 1 FROM ai_order_drafts d WHERE d.telegram_id=support_conversations.telegram_id AND json_valid(d.details_json)=1 AND json_extract(d.details_json,'$.source')='miniapp_support_chat' AND json_extract(d.details_json,'$.support_conversation_id')=support_conversations.id AND d.status IN ('collecting','review','approved','paid'))) THEN 1 ELSE 0 END AS closed FROM support_conversations WHERE telegram_id=? AND deleted_at IS NULL AND (?=1 OR assistant_type='standard') ORDER BY updated_at DESC LIMIT 100"
         ).bind(telegramId, vip ? 1 : 0).all();
         const conversations = conversationsResult.results || [];
         const requestedId = (new URL(request.url).searchParams.get("conversation_id") || "").trim();
@@ -5068,7 +5068,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
               .bind(conversationId, telegramId, requestedType).run();
           }
         }
-        const conversation = await env.DB.prepare("SELECT id,assistant_type,updated_at,CASE WHEN deleted_at IS NOT NULL OR updated_at<=datetime('now','-3 days') THEN 1 ELSE 0 END AS closed FROM support_conversations WHERE id=? AND telegram_id=? AND deleted_at IS NULL")
+        const conversation = await env.DB.prepare("SELECT id,assistant_type,updated_at,CASE WHEN deleted_at IS NOT NULL OR (updated_at<=datetime('now','-3 days') AND NOT EXISTS (SELECT 1 FROM ai_order_drafts d WHERE d.telegram_id=support_conversations.telegram_id AND json_valid(d.details_json)=1 AND json_extract(d.details_json,'$.source')='miniapp_support_chat' AND json_extract(d.details_json,'$.support_conversation_id')=support_conversations.id AND d.status IN ('collecting','review','approved','paid'))) THEN 1 ELSE 0 END AS closed FROM support_conversations WHERE id=? AND telegram_id=? AND deleted_at IS NULL")
           .bind(conversationId, telegramId).first();
         if (!conversation) return json({ error: "Диалог не найден. Создайте новый диалог." }, 404, origin);
         if(conversation.closed)return json({error:"Этот диалог закрыт: прошло более трёх дней без активности. Создайте новый диалог."},410,origin);
