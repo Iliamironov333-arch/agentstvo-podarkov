@@ -5187,9 +5187,21 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
         }
         // Явное намерение заказать индивидуальную работу запускает серверный черновик ИИ-заказа.
         // Черновик привязан к конкретному диалогу Mini App и не затрагивает обычные товарные заказы.
-        const activeCraftDraft = await env.DB.prepare(
-          "SELECT id,subject,details_json,estimated_stars,status FROM ai_order_drafts WHERE telegram_id=? AND status='collecting' AND json_valid(details_json)=1 AND json_extract(details_json,'$.source')='miniapp_support_chat' AND json_extract(details_json,'$.support_conversation_id')=? AND last_activity_at>=datetime('now','-3 days') ORDER BY created_at DESC LIMIT 1"
+        const linkedCraftDraft = await env.DB.prepare(
+          "SELECT id,subject,details_json,estimated_stars,status,CASE WHEN COALESCE(last_activity_at,created_at)<=datetime('now','-3 days') THEN 1 ELSE 0 END AS change_window_expired FROM ai_order_drafts WHERE telegram_id=? AND json_valid(details_json)=1 AND json_extract(details_json,'$.source')='miniapp_support_chat' AND json_extract(details_json,'$.support_conversation_id')=? AND status IN ('collecting','review','approved','paid') ORDER BY created_at DESC LIMIT 1"
         ).bind(String(telegramId),conversationId).first();
+        let linkedCraftDetails={};try{linkedCraftDetails=JSON.parse(linkedCraftDraft?.details_json||"{}");}catch{}
+        const linkedOrderExpired=!!linkedCraftDraft&&(Number(linkedCraftDraft.change_window_expired)===1||linkedCraftDetails.change_window_expired===true);
+        const activeCraftDraft=linkedCraftDraft?.status==="collecting"&&!linkedOrderExpired?linkedCraftDraft:null;
+        const changeIntent=/(?:поменя|измен|замени|добавь|убери|исправь|передел|другую работу|новую работу|ещ[её] одну работу|заказать ещё|заказать еще|новый заказ)/i.test(message);
+        if(linkedOrderExpired&&(changeIntent||startsCustomWorkOrder)){
+          const lockedReply="Прошло более трёх дней. В этом диалоге можно продолжать обсуждать существующий заказ, но изменять его детали или оформлять новую работу уже нельзя. Если у Вас есть вопрос по текущему заказу, я помогу разобраться.";
+          await env.DB.prepare("INSERT INTO support_chat_messages(telegram_id,conversation_id,assistant_type,role,content,sender_type) VALUES(?,?,?,'assistant',?,'ai')").bind(telegramId,conversationId,assistantType,lockedReply).run();
+          linkedCraftDetails.change_window_expired=true;
+          await env.DB.prepare("UPDATE ai_order_drafts SET details_json=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND telegram_id=?").bind(JSON.stringify(linkedCraftDetails),linkedCraftDraft.id,String(telegramId)).run();
+          await env.DB.prepare("UPDATE support_conversations SET updated_at=CURRENT_TIMESTAMP WHERE id=? AND telegram_id=?").bind(conversationId,telegramId).run();
+          return json({ok:true,reply:lockedReply,vip:!!vip,saved:true,conversation_id:conversationId,order_draft:true,draft_id:linkedCraftDraft.id,status:linkedCraftDraft.status,change_window_expired:true},200,origin);
+        }
 
         if (activeCraftDraft || startsCustomWorkOrder) {
           try {
@@ -5295,7 +5307,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
         const customer = await env.DB.prepare("SELECT balance_stars,first_name FROM users WHERE telegram_id=?").bind(telegramId).first();
         const productOrders = await env.DB.prepare("SELECT id,product_title AS title,total_stars,payment_status,fulfillment_status,created_at,priority_order FROM orders WHERE telegram_id=? ORDER BY created_at DESC LIMIT 8").bind(telegramId).all();
         const customOrders = await env.DB.prepare("SELECT id,subject AS title,total_stars,status,created_at FROM custom_orders WHERE telegram_id=? ORDER BY created_at DESC LIMIT 5").bind(telegramId).all();
-        const customerContext={balance_points:Number(customer?.balance_stars||0),product_orders:productOrders.results||[],custom_orders:customOrders.results||[],vip:!!vip,admin_reply_style:(await isAdminAccount(env,telegramId))?String(body.reply_style||"friendly"):""};
+        const customerContext={balance_points:Number(customer?.balance_stars||0),product_orders:productOrders.results||[],custom_orders:customOrders.results||[],vip:!!vip,linked_order:linkedCraftDraft?{id:linkedCraftDraft.id,subject:linkedCraftDraft.subject,status:linkedCraftDraft.status,details:linkedCraftDetails}:null,change_window_expired:linkedOrderExpired,admin_reply_style:(await isAdminAccount(env,telegramId))?String(body.reply_style||"friendly"):""};
         if (!env.AI) return json({ error: "ИИ-помощник временно недоступен: Workers AI не подключён." }, 503, origin);
         const rows = await env.DB.prepare("SELECT role,content FROM support_chat_messages WHERE telegram_id=? AND conversation_id=? ORDER BY id DESC LIMIT 34")
           .bind(telegramId, conversationId).all();
