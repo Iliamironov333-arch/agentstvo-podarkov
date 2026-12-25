@@ -758,6 +758,7 @@ async function createSupportAnswer(env, history, isVip, customerContext = {}, na
     "Ты — официальный ИИ-помощник мини-приложения «Агентство подарков». Отвечай на русском языке, доброжелательно, ясно и кратко. Пиши простым текстом без Markdown-звёздочек; используй 1–2 уместных эмодзи.",
     customerContext.admin_reply_style && ["friendly","official","neutral","business","free"].includes(customerContext.admin_reply_style) ? "Стиль ответа владельцу/администратору: "+({friendly:"тепло, естественно и дружелюбно",official:"официально и строго по существу",neutral:"спокойно и нейтрально",business:"делово, кратко и структурированно",free:"свободно, легко, с ненавязчивым юмором"}[customerContext.admin_reply_style])+". Это правило применяется только к администратору, не к покупателям." : "",
     "Помогай по вопросам каталога, авторских работ, индивидуальных заказов, оплаты Telegram Stars, заказов, баланса, поддержки и VIP.",
+    customerContext.change_window_expired===true ? "Это переписка по существующему заказу после окончания трёхдневного срока изменений. Отвечай на вопросы о текущем заказе, но не принимай новые пожелания, не меняй параметры, не обещай изменения и не начинай новую работу. Если просят изменить или заказать новую работу, объясни, что срок изменений завершён." : "",
     "Если в истории есть визуальное описание фотографии, считай, что пользователь показал тебе эту фотографию. Внимательно расскажи, что именно видно на поделке или работе: форма, предметы, цвета, композиция, детали, оформление, надписи и заметные особенности. Отвечай на вопросы о конкретных элементах фотографии, объясняй впечатление и предлагай подходящие варианты или похожие работы из реального каталога. Если пользователь просто прикрепил фото без вопроса, сам начни с понятного описания работы и предложи, чем можешь помочь дальше. Не говори, что не видишь фотографию, если визуальное описание передано в истории. Не выдумывай материал, технику, размеры или назначение, если этого нельзя достоверно определить по изображению или каталогу.",
     "Если клиент обсуждает свою будущую работу или индивидуальный заказ, проведи консультацию максимум из 16 вопросов за весь диалог: задавай по одному вопросу, не повторяй уже известное, выясни задумку, получателя, повод, бюджет, размер, стиль, цвета, материалы/технику, детализацию и срок.",
     "Для индивидуального заказа уточняй бюджет только в рублях. Никогда не спрашивай, предпочитает ли клиент рубли или Telegram Stars, и не предлагай выбор валюты/способа оплаты в ходе консультации. Не путай бюджет в рублях с оплатой товаров каталога через Telegram Stars.",
@@ -4857,8 +4858,17 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
         details.conversation=Array.isArray(details.conversation)?details.conversation:[];
         if(changeWindowExpired){
           details.change_window_expired=true;
-          const lockedReply="Спасибо за сообщение. Переписка по существующему заказу остаётся доступной, однако прошло более трёх дней: изменить название, описание или пожелания, а также оформить новую работу в этом чате уже нельзя. Я могу помочь разобраться с текущими сведениями о заказе.";
-          details.conversation.push({role:"user",content:message},{role:"assistant",content:lockedReply});details.conversation=details.conversation.slice(-24);
+          const changeIntent=/(?:поменя|измен|замени|добавь|убери|исправь|передел|другую работу|новую работу|ещ[её] одну работу|заказать ещё|заказать еще|новый заказ)/i.test(message);
+          let lockedReply;
+          if(changeIntent){
+            lockedReply="Спасибо за сообщение. Прошло более трёх дней: изменить название, описание, цвет, детали или другие пожелания к работе, а также оформить новую работу в этом чате уже нельзя. Но переписка по существующему заказу остаётся доступной.";
+          }else{
+            try{
+              const aiMessages=[...(details.conversation||[]),{role:"user",content:message}].filter(item=>item&&["user","assistant","owner"].includes(item.role)).slice(-24).map(item=>({role:item.role==="owner"?"assistant":item.role,content:String(item.content||"").slice(0,1500)}));
+              lockedReply=await createSupportAnswer(env,aiMessages,false,{order_chat:true,order_subject:draft.subject||"Индивидуальный заказ",order_summary:details.work_description||details.summary||"",change_window_expired:true,order_chat_instruction:"Отвечай только на вопрос о текущем заказе. Не изменяй заказ, не принимай новые пожелания и не начинай новую работу."},[]);
+            }catch(error){lockedReply="Переписка по существующему заказу остаётся открытой. Срок изменений завершён, но Вы можете задавать вопросы о текущем заказе.";}
+          }
+          details.conversation.push({role:"user",content:message},{role:"assistant",content:String(lockedReply||"").slice(0,1200)});details.conversation=details.conversation.slice(-24);
           await env.DB.prepare("UPDATE ai_order_drafts SET details_json=?,updated_at=CURRENT_TIMESTAMP,last_activity_at=CURRENT_TIMESTAMP WHERE id=? AND telegram_id=?").bind(JSON.stringify(details),draftId,String(telegramId)).run();
           return json({ok:true,reply:lockedReply,conversation:details.conversation,status:draft.status,change_window_expired:true,estimated_stars:draft.estimated_stars||0},200,origin);
         }
