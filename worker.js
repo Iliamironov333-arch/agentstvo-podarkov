@@ -5291,9 +5291,13 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
           .bind(conversationId, telegramId).run();
         if(actions.length)await notifyOwner(env,"🧭 Вопрос покупателя о навигации Mini App\nTelegram ID: "+telegramId+"\nДиалог: "+conversationId+"\nСообщение: "+message+"\n\nИИ отправил покупателю подходящие кнопки перехода. Это уведомление для владельца, не заказ.");
         const ownerRequested = /(владелец|оператор|человек|администратор|жалоба|позови|позвать)/i.test(message);
-        if (ownerRequested) {
-          await env.DB.prepare("INSERT INTO support_messages (telegram_id,message) VALUES (?,?)").bind(telegramId, message).run();
-          await notifyOwner(env, "💬 Запрос на помощь владельца\nTelegram ID: " + telegramId + "\n\n" + message);
+        const confirmsHandoff = /^(?:да|да,? отправ(?:ляй|ьте)|подтверждаю|согласен|согласна|конечно|передавай|отправляй|да,? передавай)[.! ]*$/i.test(message)
+          && /(?:передать|передам|отправить|отправлю).{0,70}(?:поддержк|владельц|оператор)|(?:поддержк|владельц|оператор).{0,70}(?:передать|передам|отправить|отправлю)/i.test(String(previousAssistantMessage?.content||""));
+        if (ownerRequested || confirmsHandoff) {
+          const previousQuestion=supportContextHistory.filter(item=>item.role==="user").slice(-2,-1)[0]?.content||"";
+          const ticketText=ownerRequested?message:"Подтверждённая передача в поддержку. Вопрос покупателя: "+String(previousQuestion).slice(0,1500)+"\nПодтверждение: "+message;
+          await env.DB.prepare("INSERT INTO support_messages (telegram_id,message) VALUES (?,?)").bind(telegramId,ticketText.slice(0,2000)).run();
+          await notifyOwner(env, "💬 НОВОЕ ОБРАЩЕНИЕ К ВЛАДЕЛЬЦУ\nTelegram ID: " + telegramId + "\n\n" + ticketText.slice(0,1600));
         }
         const refreshed = await env.DB.prepare("SELECT id,assistant_type,title,created_at,updated_at FROM support_conversations WHERE telegram_id=? AND deleted_at IS NULL ORDER BY updated_at DESC LIMIT ?")
           .bind(telegramId, chatLimit).all();
