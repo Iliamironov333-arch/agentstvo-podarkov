@@ -1749,6 +1749,7 @@ async function handleAiAdminRoute(path,method,request,env,telegramId,rootOwner,p
       let details={};try{details=JSON.parse(draft.details_json||"{}");}catch{}
       if(details.chat_deleted===true)return aiJson({error:"Этот чат удалён. Отправка сообщений заблокирована."},410);
       const expiryBase=draft.status==="paid"?(draft.paid_at||draft.updated_at):draft.status==="cancelled"?(details.terminal_at||draft.updated_at):(draft.last_activity_at||draft.updated_at);
+      if(await env.DB.prepare("SELECT 1 AS expired WHERE datetime(?)<=datetime('now','-3 days')").bind(expiryBase).first())details.change_window_expired=true;
       // Переписка остаётся доступной после трёх дней; срок ограничивает только изменение/оформление заказа.
       if(draft.status==="cancelled"&&!details.terminal_at)details.terminal_at=draft.updated_at;
       if(!Array.isArray(details.conversation)||!details.conversation.some(m=>m&&m.role==="user"))return aiJson({error:"В этом заказе ещё нет переписки. Ответ не отправлен."},409);
