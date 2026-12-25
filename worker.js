@@ -5226,7 +5226,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
             draftConversation.push({ role: "assistant", content: craftReply.slice(0,1200) });
             const subject = String(draftDetails.work_title||"").replace(/\s+/g," ").trim().slice(0,120);
             draftDetails = { ...draftDetails, source: "miniapp_support_chat", support_conversation_id: conversationId,
-              ai_enabled: true, conversation: draftConversation.slice(-24), summary: customerAccepted||deliveryChoicePending ? String(draftDetails.summary||"").slice(0,2000) : craftReply.slice(0,2000) };
+              ai_enabled: true, conversation: draftConversation.slice(-24), summary: String(draftDetails.work_description||draftDetails.summary||"").slice(0,2000) };
             if (activeCraftDraft || createdCraftDraft) {
               await env.DB.prepare("UPDATE ai_order_drafts SET subject=?,details_json=?,estimated_stars=?,status=?,updated_at=CURRENT_TIMESTAMP,last_activity_at=CURRENT_TIMESTAMP WHERE id=? AND telegram_id=? AND status='collecting'")
                 .bind(subject,JSON.stringify(draftDetails),estimatedStars,status,draftId,String(telegramId)).run();
