@@ -5714,8 +5714,14 @@ async function openAdminOrder(orderId,orderType,targetBox) {
    addLine('Оплата',order.payment_status||'Цена ещё не назначена');
    addLine('Списано с внутреннего баланса',Number(order.balance_applied_stars||0)+' ⭐');
    let answers=order.answers_json||'';
-   try{answers=JSON.stringify(JSON.parse(answers),null,2);}catch(e){}
-   addLine('Ответы и пожелания',answers);
+   try{
+    const parsed=JSON.parse(answers);
+    if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed)){
+     const answerLabels={subject:'Что требуется создать',item:'Изделие',details:'Описание и пожелания',quantity:'Количество',format:'Формат',colors:'Цвета',palette:'Цветовая гамма',deadline:'Желаемый срок',name:'Имя для надписи',greeting:'Поздравление',wish:'Пожелание',phrase:'Короткая фраза',packaging:'Упаковка',paper:'Бумага',ribbon:'Ленточка',delivery_method:'Способ получения',delivery_address:'Адрес доставки',delivery_details:'Подъезд / этаж / квартира',delivery_note:'Комментарий к получению',desired_date:'Желаемая дата',promo_code:'Промокод'};
+     Object.entries(parsed).forEach(([key,value])=>{if(value===null||value===undefined||value===''||key==='source')return;const label=answerLabels[key]||key.replace(/_/g,' ');const display=Array.isArray(value)?value.join(', '):typeof value==='object'?JSON.stringify(value):String(value);addLine(label,display);});
+    }else addLine('Ответы и пожелания',answers);
+   }catch(e){addLine('Ответы и пожелания',answers);}
+
    const p=document.createElement('div');p.className='panel';
    const t=document.createElement('h4');t.textContent='💳 Итоговая цена индивидуальной работы';p.append(t);
    const input=document.createElement('input');input.type='number';input.min='1';input.max='100000';input.step='1';input.inputMode='numeric';input.placeholder='Цена в Telegram Stars';input.value=String(order.total_stars||'');input.setAttribute('aria-label','Итоговая цена в Telegram Stars');p.append(input);
