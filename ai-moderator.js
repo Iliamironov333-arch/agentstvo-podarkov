@@ -1794,6 +1794,26 @@ async function handleAiAdminRoute(path,method,request,env,telegramId,rootOwner,p
       await aiLog(env,{actor:telegramId,target:draft.telegram_id,type:"ai_workshop_owner_reply",details:{draft_id:id,characters:reply.length}});
       return aiJson({ok:true});
     }
+    if(body.action==="update_constructor") {
+      const id=String(body.id||"").slice(0,80);
+      const draft=await env.DB.prepare("SELECT d.*,o.payment_status,o.paid_at FROM ai_order_drafts d LEFT JOIN orders o ON o.id=d.order_id WHERE d.id=? AND d.status IN ('collecting','review','approved','paid')").bind(id).first();
+      if(!draft)return aiJson({error:"Заявка конструктора не найдена."},404);
+      let details={};try{details=JSON.parse(draft.details_json||"{}");}catch{}
+      if(Number(details.constructor_version)!==2)return aiJson({error:"Эта заявка не относится к конструктору работ."},400);
+      if(draft.payment_status==="paid"&&(!draft.paid_at||!await env.DB.prepare("SELECT 1 AS ok WHERE datetime(?)>=datetime('now','-24 hours')").bind(draft.paid_at).first()))return aiJson({error:"Оплаченный заказ можно редактировать только в течение 24 часов после оплаты."},403);
+      const subject=String(body.subject||draft.subject||details.work_title||"Авторская работа").trim().slice(0,120);
+      details.work_title=subject;
+      if(body.admin_notes!==undefined)details.admin_notes=String(body.admin_notes).trim().slice(0,3000);
+      details.admin_edited_at=new Date().toISOString();
+      details.admin_edited_by=String(telegramId);
+      await env.DB.prepare("UPDATE ai_order_drafts SET subject=?,details_json=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(subject,JSON.stringify(details).slice(0,20000),id).run();
+      if(draft.order_id){
+        await env.DB.prepare("UPDATE custom_orders SET subject=?,answers_json=? WHERE id=?").bind(subject,JSON.stringify(details).slice(0,20000),draft.order_id).run();
+        await env.DB.prepare("UPDATE orders SET product_title=? WHERE id=? AND payment_status IN ('pending','paid')").bind(subject,draft.order_id).run();
+      }
+      await aiLog(env,{actor:telegramId,target:draft.telegram_id,type:"constructor_order_details_edited",details:{draft_id:id,order_id:draft.order_id}});
+      return aiJson({ok:true,subject,admin_notes:details.admin_notes||""});
+    }
     if(body.action==="update_after_approval") {
       const id=String(body.id||"");
       const draft=await env.DB.prepare("SELECT d.*,o.payment_status,o.paid_at FROM ai_order_drafts d LEFT JOIN orders o ON o.id=d.order_id WHERE d.id=? AND d.status IN ('approved','paid')").bind(id).first();
