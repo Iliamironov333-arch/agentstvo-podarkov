@@ -4274,7 +4274,20 @@ if (path === "/api/admin/packs" && method === "GET") {
         const deliveryMethod = body.delivery_method === "pickup" ? "pickup" : "courier";
         const deliveryAddress = typeof body.delivery_address === "string" ? body.delivery_address.trim().slice(0,350) : "";
         const deliveryDetails = typeof body.delivery_details === "string" ? body.delivery_details.trim().slice(0,180) : "";
-        const deliveryNote = typeof body.delivery_note === "string" ? body.delivery_note.trim().slice(0,500) : "";
+        const baseDeliveryNote = typeof body.delivery_note === "string" ? body.delivery_note.trim().slice(0,350) : "";
+        const checkoutPrefs=body.checkout_packaging&&typeof body.checkout_packaging==="object"?body.checkout_packaging:{};
+        const checkoutPackaging=checkoutPrefs.packaging==="premium"?"premium":"basic";
+        const checkoutPaper=String(checkoutPrefs.paper||"");
+        const checkoutRibbon=String(checkoutPrefs.ribbon||"");
+        const checkoutCustomRibbon=String(checkoutPrefs.custom_ribbon||"").trim().slice(0,120);
+        const checkoutDate=String(checkoutPrefs.desired_date||"").slice(0,10);
+        if(body.checkout_packaging&&typeof body.checkout_packaging==="object"){
+          const requestedDate=new Date(checkoutDate+"T00:00:00Z"),minimumDate=new Date();minimumDate.setUTCHours(0,0,0,0);minimumDate.setUTCDate(minimumDate.getUTCDate()+5);
+          if(!checkoutDate||Number.isNaN(requestedDate.getTime())||requestedDate<minimumDate)return json({error:"Желаемая дата готовности должна быть не раньше чем через 5 дней."},400,origin);
+          if(checkoutPackaging==="premium"&&(!["dots","gold","random"].includes(checkoutPaper)||!["natural","green","red","blue","custom"].includes(checkoutRibbon)||(checkoutRibbon==="custom"&&!checkoutCustomRibbon)))return json({error:"Выберите бумагу и ленточку для премиум-упаковки."},400,origin);
+        }
+        const checkoutNote=[baseDeliveryNote,body.checkout_packaging&&typeof body.checkout_packaging==="object"?"Упаковка: "+(checkoutPackaging==="premium"?"Премиум":"Базовая")+(checkoutPackaging==="premium"?" · бумага: "+checkoutPaper+" · ленточка: "+checkoutRibbon+(checkoutCustomRibbon?" — "+checkoutCustomRibbon:""):""):"",checkoutDate?"Желаемая дата готовности: "+checkoutDate:""].filter(Boolean).join("\n");
+        const deliveryNote=checkoutNote.slice(0,500);
         const priorityDelivery = deliveryMethod === "courier" && body.priority_delivery === true;
         const priorityOrder = body.priority_order === true;
         const activeVipForOrder = await env.DB.prepare("SELECT 1 AS active FROM vip_subscriptions WHERE telegram_id=? AND status='active' AND (expires_at IS NULL OR expires_at>CURRENT_TIMESTAMP) LIMIT 1").bind(telegramId).first();
