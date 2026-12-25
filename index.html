@@ -4053,7 +4053,7 @@ function drawProducts() {
    el.style.animationDuration=Math.round(uiMotionSettings.cardDuration*speed)+'ms';
    el.style.animationDelay=(uiMotionSettings.cardStagger?Math.round(index*uiMotionSettings.cardInterval*speed):0)+'ms';
   }
-  el.innerHTML = `<div class="art">${p[5]?'<img src="'+p[5]+'" alt="'+escapeHtml(p[1])+'" loading="lazy">':'<span>'+p[3]+'</span>'}</div><div class="productbody"><h3>${escapeHtml(p[1])}</h3><div class="price">${p[2]!=null&&isAgencySale85Active()?`<span class="sale-old-price">${money(p[2])} ⭐</span><strong class="sale-new-price">${money(agencySalePrice(p[2]))} ⭐</strong>`:`${money(p[2])} ${p[2]!=null?'':''}`}</div><button class="add ${qty?'added':''}" ${p[2]==null?'disabled':''}>${p[2]==null?'Цена уточняется':qty?`В корзине: ${qty}  −`:'＋ В корзину'}</button></div>`;
+  el.innerHTML = `<div class="art">${p[5]?'<img src="'+p[5]+'" alt="'+escapeHtml(p[1])+'" loading="lazy">':'<span>'+p[3]+'</span>'}</div><div class="productbody"><h3>${escapeHtml(p[1])}</h3><div class="price">${p[2]!=null&&isAgencySale85Active()?`<span class="sale-old-price">${money(p[2])}</span><strong class="sale-new-price">${money(agencySalePrice(p[2]))}</strong>`:`${money(p[2])} ${p[2]!=null?'':''}`}</div><button class="add ${qty?'added':''}" ${p[2]==null?'disabled':''}>${p[2]==null?'Цена уточняется':qty?`В корзине: ${qty}  −`:'＋ В корзину'}</button></div>`;
   el.addEventListener('click',event=>{if(event.target.closest('button'))return;openProductDetail(p)});
   el.style.cursor='pointer';
 
@@ -4361,8 +4361,8 @@ function openProductDetail(product){
  content.append(image,title);
  const price=document.createElement('div');price.className='work-detail-price';
  if(product[2]!=null&&isAgencySale85Active()){
-  const oldPrice=document.createElement('span');oldPrice.className='sale-old-price';oldPrice.textContent=money(product[2])+' ⭐';
-  const newPrice=document.createElement('strong');newPrice.className='sale-new-price';newPrice.textContent=money(agencySalePrice(product[2]))+' ⭐';
+  const oldPrice=document.createElement('span');oldPrice.className='sale-old-price';oldPrice.textContent=money(product[2]);
+  const newPrice=document.createElement('strong');newPrice.className='sale-new-price';newPrice.textContent=money(agencySalePrice(product[2]));
   price.append(oldPrice,newPrice);
  }else price.textContent=money(product[2]);
  const actions=document.createElement('div');actions.className='work-detail-actions';
