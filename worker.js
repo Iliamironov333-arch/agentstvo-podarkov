@@ -1539,6 +1539,13 @@ export default {
         return new Response(bytes, { status: 200, headers: { "Content-Type": image.mime_type, "Cache-Control": "public, max-age=300", "X-Content-Type-Options": "nosniff", ...corsHeaders(origin) } });
       }
 
+      if (path === "/api/public/constructor-images" && method === "GET") {
+        const row=await env.DB.prepare("SELECT value,updated_at FROM app_settings WHERE key='constructor_images'").first();
+        let images={};try{images=row?.value?JSON.parse(row.value):{};}catch{}
+        if(!images||typeof images!=="object"||Array.isArray(images))images={};
+        return json({ok:true,images,updated_at:row?.updated_at||null},200,origin);
+      }
+
       if (path === "/api/public/appearance" && method === "GET") {
         const row=await env.DB.prepare("SELECT value,updated_at FROM app_settings WHERE key='global_appearance'").first();
         let stored={};try{stored=row?.value?JSON.parse(row.value):{};}catch{}
@@ -2262,6 +2269,19 @@ if (path === "/api/admin/packs" && method === "GET") {
           if(!response.ok||!result.secure_url)return json({error:"Ошибка загрузки: "+String(result.error?.message||"Cloudinary не принял изображение").slice(0,180)},502,origin);
           const imageUrl=String(result.secure_url).replace("/image/upload/","/image/upload/f_auto,q_auto/");
           return json({ok:true,image_url:imageUrl,size_bytes:Number(result.bytes||file.size)},200,origin);
+        }
+        if (path === "/api/admin/constructor-images" && method === "POST") {
+          const body=await readJson(request),images=body.images;
+          if(!images||typeof images!=="object"||Array.isArray(images))return json({error:"Некорректный список фотографий."},400,origin);
+          const allowedKey=/^(palette|color|format|packaging|paper):[a-z0-9_-]{1,40}$/;
+          const safe={};
+          for(const [key,value] of Object.entries(images)){
+            if(!allowedKey.test(key)||typeof value!=="string"||!/^https:\/\/res\.cloudinary\.com\/dzdxfmsn\/image\/upload\//.test(value))return json({error:"Обнаружена некорректная фотография конструктора."},400,origin);
+            safe[key]=value.slice(0,1200);
+            if(Object.keys(safe).length>100)return json({error:"Слишком много фотографий."},400,origin);
+          }
+          await env.DB.prepare("INSERT INTO app_settings (key,value,updated_at) VALUES ('constructor_images',?,CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=CURRENT_TIMESTAMP").bind(JSON.stringify(safe)).run();
+          return json({ok:true,images:safe},200,origin);
         }
         if (path === "/api/admin/constructor-image-upload" && method === "POST") {
           const form=await request.formData(),file=form.get("image");
@@ -4392,13 +4412,15 @@ if (path === "/api/admin/packs" && method === "GET") {
         const discountBase=subtotal+builderExtraTotal;
         const rankRow=await env.DB.prepare("SELECT rank_code FROM reputation_profiles WHERE telegram_id=?").bind(telegramId).first().catch(()=>null);
         const rankPercent=reputationRank(rankRow?.rank_code).discount;
-        const seasonalDiscount=Math.floor(discountBase*Math.max(0,Math.min(90,DISCOUNT_PERCENT))/100);
-        const rankDiscount=Math.floor((discountBase-seasonalDiscount)*rankPercent/100);
+        const saleEndsAt=Date.parse('2027-01-01T00:00:00+05:00');
+        const sale85Active=Date.now()<saleEndsAt;
+        const seasonalDiscount=Math.floor(discountBase*(sale85Active?85:Math.max(0,Math.min(90,DISCOUNT_PERCENT)))/100);
+        const rankDiscount=sale85Active?0:Math.floor((discountBase-seasonalDiscount)*rankPercent/100);
         const afterGlobalDiscounts=discountBase-seasonalDiscount-rankDiscount;
-        const vipDiscount=activeVipForOrder?Math.floor(afterGlobalDiscounts*0.05):0;
+        const vipDiscount=!sale85Active&&activeVipForOrder?Math.floor(afterGlobalDiscounts*0.05):0;
         const afterVipDiscount=afterGlobalDiscounts-vipDiscount;
         const promoEligibleAfterGlobal=promoEligibleOriginal>0&&discountBase>0?Math.floor(promoEligibleOriginal*afterVipDiscount/discountBase):0;
-        const promoDiscount=promoPercent>0?Math.min(Math.max(0,promoEligibleAfterGlobal-1),Math.floor(promoEligibleAfterGlobal*promoPercent/100)):0;
+        const promoDiscount=!sale85Active&&promoPercent>0?Math.min(Math.max(0,promoEligibleAfterGlobal-1),Math.floor(promoEligibleAfterGlobal*promoPercent/100)):0;
         const discount=seasonalDiscount+rankDiscount+vipDiscount+promoDiscount;
         const discountPercent=discountBase>0?Math.round(discount*100/discountBase):0;
         let delivery;
