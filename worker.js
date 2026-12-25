@@ -4853,14 +4853,26 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
         const assistantType = conversation.assistant_type === "vip" ? "vip" : "standard";
         if (assistantType === "vip" && !vip) return json({ error: "Для продолжения VIP-диалога нужна действующая VIP-подписка." }, 403, origin);
 
-        const certificateMatch = message.match(/(?:сертификат|подарочный\s+код|активируй\s+сертификат|активировать\s+сертификат|код\s+сертификата)\s*[:№-]?\s*([A-Z0-9_-]{8,32})/i);
-        if(certificateMatch){
+        const certificateIntent = /(?:активируй(?:те)?\s+(?:мой\s+)?сертификат|активировать\s+(?:мой\s+)?сертификат|подарочный\s+сертификат|активац\w*\s+сертификат)/i.test(message);
+        const previousAssistantMessage = await env.DB.prepare("SELECT content FROM support_chat_messages WHERE telegram_id=? AND conversation_id=? AND role='assistant' ORDER BY id DESC LIMIT 1")
+          .bind(telegramId,conversationId).first();
+        const awaitingCertificateCode = /пришлите\s+(?:мне\s+)?код\s+подарочного\s+сертификата|отправьте\s+(?:мне\s+)?код\s+подарочного\s+сертификата|введите\s+код\s+подарочного\s+сертификата/i.test(String(previousAssistantMessage?.content||""));
+        const certificateMatch = message.match(/(?:сертификат|подарочный\s+код|активируй(?:те)?\s+(?:мой\s+)?сертификат|активировать\s+(?:мой\s+)?сертификат|код\s+сертификата)\s*[:№-]?\s*([A-Z0-9_-]{8,32})/i)
+          || ((awaitingCertificateCode || /^[A-Z0-9_-]{8,32}$/i.test(message)) ? [message,message.trim()] : null);
+        if(certificateMatch || certificateIntent){
           if(!(await tableExists(env,"gift_certificates")))return json({error:"Активация сертификатов ещё не включена: требуется миграция базы данных."},503,origin);
           await env.DB.prepare("INSERT INTO support_chat_messages(telegram_id,conversation_id,assistant_type,role,content,sender_type) VALUES(?,?,?,'user',?,'buyer')")
             .bind(telegramId,conversationId,assistantType,message).run();
           await env.DB.prepare("UPDATE support_conversations SET title=CASE WHEN title='Новый диалог' THEN ? ELSE title END,updated_at=CURRENT_TIMESTAMP WHERE id=? AND telegram_id=?")
             .bind(message.slice(0,42),conversationId,telegramId).run();
-          const code=certificateMatch[1].toUpperCase();
+          if(!certificateMatch){
+            const reply="🎟️ Конечно! Пришлите код подарочного сертификата одним сообщением. Я проверю его в базе Агентства и, если он действующий и ещё не использован, начислю баллы на ваш баланс ⭐.";
+            await env.DB.prepare("INSERT INTO support_chat_messages(telegram_id,conversation_id,assistant_type,role,content,sender_type) VALUES(?,?,?,'assistant',?,'ai')")
+              .bind(telegramId,conversationId,assistantType,reply).run();
+            await env.DB.prepare("UPDATE support_conversations SET updated_at=CURRENT_TIMESTAMP WHERE id=? AND telegram_id=?").bind(conversationId,telegramId).run();
+            return json({ok:true,reply,certificate_activated:false,points:0,conversation_id:conversationId},200,origin);
+          }
+          const code=String(certificateMatch[1]||"").trim().toUpperCase();
           const recentAttempts=await env.DB.prepare("SELECT COUNT(*) AS total FROM gift_certificate_attempts WHERE telegram_id=? AND attempted_at>datetime('now','-10 minutes')").bind(telegramId).first();
           if(Number(recentAttempts?.total||0)>=5){
             const reply="⏳ Слишком много попыток активации. Попробуйте снова через 10 минут.";
