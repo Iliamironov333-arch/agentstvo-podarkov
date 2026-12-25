@@ -7599,9 +7599,9 @@ async function refreshOrderChat(){
    row.append(who,body,date);log.append(row);
   });}
   const available=!!d.chat_available;
-  if(input){input.disabled=!available;input.placeholder=available?'Напишите сообщение по этому заказу…':'Срок переписки по заказу завершён. История доступна для просмотра.';}
+  if(input){input.disabled=!available;input.placeholder=available?(d.change_window_expired?'Можно задать вопрос по существующему заказу…':'Напишите сообщение по этому заказу…'):'Срок переписки по заказу завершён. История доступна для просмотра.';}
   if(send)send.disabled=!available;
-  if(status)status.textContent=!available?'Срок работы ИИ-консультанта по заказу завершён. История переписки доступна для просмотра.':(d.changes||[]).some(x=>x.status==='pending')?'Предложение по изменению передано владельцу на проверку.':'Здесь можно обсудить заказ. Любые изменения применяются только после проверки владельцем.';
+  if(status)status.textContent=!available?'Заказ завершён. История переписки доступна для просмотра.':d.change_window_expired?'Прошло более трёх дней: изменения и новые работы в этом чате недоступны, но Вы можете продолжать обсуждать существующий заказ.':(d.changes||[]).some(x=>x.status==='pending')?'Предложение по изменению передано владельцу на проверку.':'Здесь можно обсудить заказ. Любые изменения применяются только после проверки владельцем.';
  }catch(e){if(status)status.textContent=e.message||'Не удалось загрузить переписку.';}
 }
 async function sendOrderChatMessage(){
