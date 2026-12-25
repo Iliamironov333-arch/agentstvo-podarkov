@@ -5796,7 +5796,7 @@ function initAdminOrderCategories(){
  const definitions=[
   ['questionnaire','📝 Через опрос'],
   ['store','🛍️ Через магазин'],
-  ['bundle','🧩 ИИ-конструктор и подарочные наборы'],
+  ['bundle','🎨 ИИ-конструктор и авторские работы'],
   ['assistant','🤖 ИИ-помощник и индивидуальные чаты'],
   ['group','👥 ИИ-заказы из группы']
  ];
@@ -5847,7 +5847,7 @@ function appendAdminOrderCard(key,order,card){
   if(paidList&&!paidList.querySelector('[data-paid-order-key="'+paidKey.replace(/"/g,'')+'"]')){
    const row=document.createElement('div');row.className='admin-detail-line';row.dataset.paidOrderKey=paidKey;
    const title=document.createElement('strong');title.textContent=String(order.subject||order.title||'Оплаченный заказ');
-   const typeLabel=order.record_type==='gift_bundle'?'ИИ-конструктор':order.record_type==='ai_draft'?(String((()=>{try{return JSON.parse(order.details_json||'{}').source||''}catch{return ''}})())==='miniapp_constructor'?'Конструктор работ':'ИИ-заказ'):order.order_type==='custom'?'Через опрос':'Магазин';
+   const typeLabel=order.record_type==='gift_bundle'?'ИИ-конструктор':order.record_type==='ai_draft'?(String((()=>{try{return JSON.parse(order.details_json||'{}').constructor_version===2?'constructor':''}catch{return ''}})())==='constructor'?'Конструктор работ':'ИИ-заказ'):order.order_type==='custom'?'Через опрос':'Магазин';
    const meta=document.createElement('p');meta.className='muted';meta.textContent=typeLabel+' · № '+(order.id||order.order_id||'—')+' · '+Number(order.total_stars||order.final_total_stars||order.approved_stars||0)+' ⭐ · '+(order.created_at||'');
    row.append(title,meta);paidList.append(row);
    const summary=paidList.parentElement?.querySelector('summary');if(summary)summary.textContent='⭐ Оплаченные · все виды заказов · '+paidList.children.length;
