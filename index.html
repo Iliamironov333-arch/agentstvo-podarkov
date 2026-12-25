@@ -8125,50 +8125,8 @@ async function loadAiOrders(){
     card.append(photoArea);
    }
    const constructorEditors={};
-   if(details.constructor_version===2){
-    const labels={bright:'Яркие',pastel:'Пастельные',warm:'Тёплые',cold:'Холодные',metallic:'Золотые и серебряные',choice:'На усмотрение',red:'Красный',burgundy:'Бордовый',orange:'Оранжевый',yellow:'Жёлтый',green:'Зелёный',lightblue:'Голубой',blue:'Синий',violet:'Фиолетовый',brown:'Коричневый',turquoise:'Бирюзовый',pink:'Розовый',white:'Белый',black:'Чёрный',gray:'Серый',beige:'Бежевый',gold:'Золотой',silver:'Серебряный',simple:'Просто, без лишних деталей',medium:'С умеренным количеством деталей',detailed:'Очень детализированно',joyful:'Радостное',gentle:'Нежное',romantic:'Романтичное',festive:'Праздничное',calm:'Спокойное',mysterious:'Загадочное',dots:'В горошек',random:'Случайная',natural:'Натуральная',custom:'Свой вариант'};
-    const section=aiAdminNode('div',undefined,'admin-detail-line');section.style.cssText='display:grid;gap:8px;margin:10px 0;padding:12px;border-radius:14px;background:rgba(125,190,228,.08)';
-    const addGroup=(heading,rows)=>{const group=aiAdminNode('div');group.append(aiAdminNode('strong',heading));rows.filter(x=>x&&x.value!==undefined&&x.value!==null&&String(x.value)!=='').forEach(x=>{const line=aiAdminNode('p',undefined,'muted');line.style.cssText='margin:4px 0;white-space:pre-wrap';line.append(aiAdminNode('b',x.label+': '),document.createTextNode(String(x.value)));group.append(line);});if(group.children.length>1)section.append(group);};
-    const inscription=details.inscription||{};
-    const delivery=details.delivery_quote||{};
-    addGroup('🎨 Параметры работы',[
-     {label:'Название',value:details.work_title||o.subject},{label:'Описание',value:details.work_description},
-     {label:'Общая гамма',value:(details.palette_groups||[]).map(x=>labels[x]||x).join(', ')},
-     {label:'Выбранные цвета',value:(details.colors||[]).map(x=>labels[x]||x).join(', ')},
-     {label:'Формат',value:details.format},{label:'Детализация',value:labels[details.detail]||details.detail},{label:'Настроение',value:labels[details.mood]||details.mood}
-    ]);
-    addGroup('✍️ Надпись',[
-     {label:'Имя',value:inscription.name},{label:'Поздравление',value:inscription.greeting},{label:'Пожелание',value:inscription.wish},{label:'Короткая фраза',value:inscription.phrase}
-    ]);
-    addGroup('🎁 Упаковка и сроки',[
-     {label:'Упаковка',value:details.packaging==='premium'?'Премиум':'Базовая'},
-     {label:'Бумага',value:details.packaging==='premium'?(labels[details.paper]||details.paper):''},
-     {label:'Ленточка',value:details.packaging==='premium'?(labels[details.ribbon]||details.ribbon)+(details.custom_ribbon?' — '+details.custom_ribbon:''):''},
-     {label:'Желаемая дата готовности',value:details.desired_date}
-    ]);
-    addGroup('🚚 Получение',[
-     {label:'Способ',value:details.delivery_method==='pickup'?'Самовывоз':'Курьерская доставка'},
-     {label:'Адрес',value:delivery.address||details.delivery_address},
-     {label:'Расстояние',value:details.delivery_method==='delivery'?Number(delivery.distance_km||0)+' км':''},
-     {label:'Стоимость доставки',value:details.delivery_method==='delivery'?Number(delivery.delivery_stars||0)+' ⭐':'Бесплатно'},
-     {label:'Подъезд / этаж / квартира',value:details.delivery_details},
-     {label:'Комментарий',value:details.delivery_note},
-     {label:'Приоритетная доставка',value:details.priority_delivery?'Да · VIP':'Нет'}
-    ]);
-    card.append(section);
-    const editorPanel=aiAdminNode('div',undefined,'admin-detail-line');editorPanel.style.cssText='display:grid;gap:8px;margin:10px 0;padding:12px;border-radius:14px';
-    editorPanel.append(aiAdminNode('strong','✏️ Редактирование данных заказа'));
-    const descEditor=aiAdminNode('textarea');descEditor.rows=4;descEditor.maxLength=1200;descEditor.value=details.work_description||'';descEditor.placeholder='Описание работы';constructorEditors.work_description=descEditor;editorPanel.append(aiAdminNode('label','Описание работы'),descEditor);
-    const dateEditor=aiAdminNode('input');dateEditor.type='date';dateEditor.value=details.desired_date||'';constructorEditors.desired_date=dateEditor;editorPanel.append(aiAdminNode('label','Желаемая дата готовности'),dateEditor);
-    const methodEditor=aiAdminNode('select');[['delivery','Курьерская доставка'],['pickup','Самовывоз · Новаторов, 8']].forEach(([value,label])=>{const option=document.createElement('option');option.value=value;option.textContent=label;methodEditor.append(option);});methodEditor.value=details.delivery_method==='pickup'?'pickup':'delivery';methodEditor.disabled=!!o.order_id;constructorEditors.delivery_method=methodEditor;editorPanel.append(aiAdminNode('label','Способ получения'),methodEditor);
-    const addressEditor=aiAdminNode('input');addressEditor.maxLength=350;addressEditor.value=details.delivery_method==='pickup'?'':(details.delivery_quote?.address||details.delivery_address||'');addressEditor.placeholder='Адрес доставки в Екатеринбурге';addressEditor.disabled=!!o.order_id||methodEditor.value==='pickup';constructorEditors.delivery_address=addressEditor;editorPanel.append(aiAdminNode('label','Адрес доставки'),addressEditor);
-    const entranceEditor=aiAdminNode('input');entranceEditor.maxLength=180;entranceEditor.value=details.delivery_details||'';entranceEditor.placeholder='Подъезд, этаж, квартира';constructorEditors.delivery_details=entranceEditor;editorPanel.append(aiAdminNode('label','Подъезд / этаж / квартира'),entranceEditor);
-    const noteEditor=aiAdminNode('textarea');noteEditor.rows=2;noteEditor.maxLength=500;noteEditor.value=details.delivery_note||'';noteEditor.placeholder='Комментарий к получению';constructorEditors.delivery_note=noteEditor;editorPanel.append(aiAdminNode('label','Комментарий к получению'),noteEditor);
-    methodEditor.addEventListener('change',()=>{addressEditor.disabled=methodEditor.value==='pickup';});
-    addressEditor.disabled=methodEditor.value==='pickup';card.append(editorPanel);
-   }
    const summary=aiAdminNode('textarea');summary.rows=4;summary.value=details.constructor_version===2?(details.admin_notes||''):(details.summary||(details.messages||[]).join('\n'))+(details.change_requests?.length?'\n\nИзменения после согласования:\n'+details.change_requests.map(x=>x.text).join('\n'):'');summary.placeholder=details.constructor_version===2?'Внутренняя заметка владельца по заказу…':'Пожелания клиента';card.append(summary);
-   const subject=aiAdminNode('input');subject.value=details.constructor_version===2?(details.work_title||o.subject||''):o.subject||'';subject.placeholder='Название заказа';card.append(subject);
+   const subject=aiAdminNode('input');subject.value=details.constructor_version===2?(details.work_title||o.subject||''):o.subject||'';subject.placeholder='Название заказа';if(details.constructor_version===2){subject.readOnly=true;subject.title='Название заполняет ИИ-помощник; редактирование через админ-панель отключено.';}card.append(subject);
    const price=aiAdminNode('input');price.type='number';price.min='280';price.max='800';price.value=o.approved_stars||o.estimated_stars||'';price.placeholder='Итоговая цена в Stars';card.append(price);
    const aiToggle=aiAdminNode('label',undefined,'admin-detail-line');aiToggle.style.cssText='display:flex;align-items:center;gap:9px;margin:8px 0';
    const aiCheck=document.createElement('input');aiCheck.type='checkbox';aiCheck.checked=details.ai_enabled!==false;aiCheck.disabled=!!o.chat_closed||details.chat_deleted===true;aiCheck.setAttribute('aria-label','Автоматические ответы ИИ по этому заказу');
@@ -8185,16 +8143,12 @@ async function loadAiOrders(){
     card.append(aiAdminNode('p',details.chat_deleted===true?'🔒 Чат удалён. Переписка очищена, ответы заблокированы.':'🔒 Чат заказа закрыт по сроку хранения (более трёх дней после завершения). История доступна только для просмотра.','notice'));
    }
    if(o.status==='collecting'&&details.proposal_pending_customer===true)card.append(aiAdminNode('p','⏳ Предложение уже отправлено покупателю. Счёт станет доступен после явного согласия клиента и проверки владельцем.','notice'));
-   if(details.constructor_version===2&&o.status!=='cancelled'){
-    const saveConstructor=aiAdminNode('button','Сохранить данные работы','primary');saveConstructor.addEventListener('click',async()=>{saveConstructor.disabled=true;saveConstructor.textContent='Сохраняем…';try{await apiFetch('/api/admin/ai-orders',{method:'POST',body:JSON.stringify({action:'update_constructor',id:o.id,subject:subject.value,admin_notes:summary.value,work_description:constructorEditors.work_description?.value||'',desired_date:constructorEditors.desired_date?.value||'',delivery_method:constructorEditors.delivery_method?.value||'delivery',delivery_address:constructorEditors.delivery_address?.value||'',delivery_details:constructorEditors.delivery_details?.value||'',delivery_note:constructorEditors.delivery_note?.value||''})});toast('Данные работы и заметка сохранены.');await loadAiOrders();}catch(e){toast(e.message||'Не удалось сохранить данные работы.');saveConstructor.disabled=false;saveConstructor.textContent='Сохранить данные работы';}});card.append(saveConstructor);
-   }
    if(o.status==='review'){
     const save=aiAdminNode('button','Сохранить изменения','primary');save.addEventListener('click',async()=>{try{await apiFetch('/api/admin/ai-orders',{method:'POST',body:JSON.stringify({action:'update',id:o.id,subject:subject.value,summary:summary.value,approved_stars:Number(price.value)})});toast('Заказ обновлён.');loadAiOrders();}catch(e){toast(e.message);}});card.append(save);
     if(adminSession?.root_owner&&details.customer_accepted===true){const approve=aiAdminNode('button','Отправить счёт покупателю','secondary');approve.addEventListener('click',async()=>{if(!confirm('Подтвердить заказ и отправить счёт покупателю в Telegram?'))return;try{await apiFetch('/api/admin/ai-orders',{method:'POST',body:JSON.stringify({action:'approve',id:o.id})});toast('Заказ подтверждён. Счёт отправлен покупателю в Telegram.');loadAiOrders();}catch(e){toast(e.message);}});card.append(approve);}
     const cancel=aiAdminNode('button','Отклонить заказ','secondary');cancel.addEventListener('click',()=>aiCancelOrder(o.id));card.append(cancel);
    }else if(['approved','paid'].includes(o.status)){
     card.append(aiAdminNode('p',(o.payment_status==='paid'?'Оплачен':'Счёт отправлен')+' · заказ Mini App: '+(o.order_id||'—')+(o.paid_at?' · оплата: '+formatDate(o.paid_at):''),'muted'));
-    const saveChanges=aiAdminNode('button','Сохранить изменения пожеланий','secondary');saveChanges.addEventListener('click',async()=>{try{await apiFetch('/api/admin/ai-orders',{method:'POST',body:JSON.stringify({action:'update_after_approval',id:o.id,subject:subject.value,summary:summary.value})});toast('Пожелания к заказу обновлены.');loadAiOrders();}catch(e){toast(e.message||'Не удалось изменить заказ.');}});card.append(saveChanges);
    }else if(o.order_id){card.append(aiAdminNode('p','Связанный заказ Mini App: '+o.order_id,'muted'));}
    if(details.chat_deleted!==true){
     const deleteChat=aiAdminNode('button','Удалить чат','secondary');
