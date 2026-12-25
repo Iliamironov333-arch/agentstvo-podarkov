@@ -2263,6 +2263,24 @@ if (path === "/api/admin/packs" && method === "GET") {
           const imageUrl=String(result.secure_url).replace("/image/upload/","/image/upload/f_auto,q_auto/");
           return json({ok:true,image_url:imageUrl,size_bytes:Number(result.bytes||file.size)},200,origin);
         }
+        if (path === "/api/admin/constructor-image-upload" && method === "POST") {
+          const form=await request.formData(),file=form.get("image");
+          if(!file||typeof file.arrayBuffer!=="function")return json({error:"Выберите фотографию."},400,origin);
+          if(!["image/jpeg","image/png","image/webp"].includes(file.type))return json({error:"Поддерживаются JPG, PNG и WEBP."},400,origin);
+          if(file.size<1||file.size>50*1024*1024)return json({error:"Размер фотографии должен быть от 1 байта до 50 МБ."},413,origin);
+          if(!env.CLOUDINARY_API_KEY||!env.CLOUDINARY_API_SECRET)return json({error:"Cloudinary не настроен."},503,origin);
+          const cloudName="dzdxfmsn",timestamp=Math.floor(Date.now()/1000),folder="agentstvo-podarkov/constructor",publicId="image-"+crypto.randomUUID();
+          const signatureParams={folder,public_id:publicId,timestamp:String(timestamp)};
+          const signatureText=Object.keys(signatureParams).sort().map(key=>key+"="+signatureParams[key]).join("&")+env.CLOUDINARY_API_SECRET;
+          const signatureBytes=await crypto.subtle.digest("SHA-1",new TextEncoder().encode(signatureText));
+          const signature=Array.from(new Uint8Array(signatureBytes)).map(byte=>byte.toString(16).padStart(2,"0")).join("");
+          const uploadForm=new FormData();uploadForm.append("file",new Blob([await file.arrayBuffer()],{type:file.type}),file.name||"constructor-image");
+          uploadForm.append("api_key",env.CLOUDINARY_API_KEY);uploadForm.append("timestamp",String(timestamp));uploadForm.append("public_id",publicId);uploadForm.append("folder",folder);uploadForm.append("signature",signature);
+          const response=await fetch("https://api.cloudinary.com/v1_1/"+cloudName+"/image/upload",{method:"POST",body:uploadForm});
+          const result=await response.json().catch(()=>({}));
+          if(!response.ok||!result.secure_url)return json({error:"Ошибка загрузки: "+String(result.error?.message||"Cloudinary не принял изображение").slice(0,180)},502,origin);
+          return json({ok:true,public_id:String(result.public_id||folder+"/"+publicId),image_url:String(result.secure_url).replace("/image/upload/","/image/upload/f_auto,q_auto/"),size_bytes:Number(result.bytes||file.size)},200,origin);
+        }
         if (path === "/api/admin/announcement-image-upload" && method === "POST") {
           const form=await request.formData();
           const id=typeof form.get("announcement_id")==="string"?String(form.get("announcement_id")).trim().slice(0,100):"";
@@ -4119,6 +4137,58 @@ if (path === "/api/admin/packs" && method === "GET") {
           const discount=Math.min(eligibleSubtotal-1,Math.floor(eligibleSubtotal*Number(promo.discount_percent)/100));
           return json({ok:true,code:promo.code,discount_percent:Number(promo.discount_percent),subtotal,eligible_subtotal:eligibleSubtotal,discount_stars:discount,total_stars:subtotal-discount},200,origin);
         }
+      if (path === "/api/gift-builder/recommend-colors" && method === "POST") {
+        const body=await readJson(request);
+        const description=typeof body.description==="string"?body.description.trim().slice(0,1200):"";
+        const groups=Array.isArray(body.palette_groups)?body.palette_groups.map(String).slice(0,6):[];
+        if(description.length<3)return json({error:"Сначала опишите работу."},400,origin);
+        const allowed=["red","orange","yellow","green","lightblue","blue","violet","brown","turquoise","pink","white","black","gray","beige","gold","silver","choice"];
+        let recommended=["blue","lightblue","white"];
+        if(env.AI){
+          try{
+            const prompt="Ты — колорист художественной мастерской. По описанию авторской работы и выбранной общей гамме предложи 3–6 подходящих цветов из разрешённого списка. Учитывай сюжет, настроение, сочетаемость и читаемость. Не добавляй цвета вне списка. Верни только JSON: {\"colors\":[\"blue\",\"white\"]}.\nОписание: "+description+"\nОбщая гамма: "+groups.join(", ")+"\nРазрешённые цвета: "+allowed.join(", ");
+            const response=await workersAiFetch(env,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:AGENCY_TEXT_MODEL,input:prompt,max_output_tokens:160})});
+            const data=await response.json().catch(()=>({}));let output=typeof data.output_text==="string"?data.output_text:"";
+            if(!output&&Array.isArray(data.output))output=data.output.flatMap(x=>Array.isArray(x.content)?x.content:[]).filter(x=>x.type==="output_text").map(x=>x.text||"").join("\n");
+            const match=output.match(/\{[\s\S]*\}/);if(match){const parsed=JSON.parse(match[0]);const values=Array.isArray(parsed.colors)?parsed.colors.map(String).filter(x=>allowed.includes(x)&&x!=="choice"):[];if(values.length)recommended=[...new Set(values)].slice(0,6);}
+          }catch(error){console.error("Constructor palette recommendation failed:",String(error).slice(0,220));}
+        }
+        return json({ok:true,colors:recommended,source:env.AI?"ai_or_fallback":"fallback"},200,origin);
+      }
+      if (path === "/api/gift-builder/submit" && method === "POST") {
+        if(!(await tableExists(env,"gift_bundles")))return json({error:"Конструктор временно недоступен."},503,origin);
+        const body=await readJson(request);
+        const description=typeof body.work_description==="string"?body.work_description.trim().slice(0,1200):"";
+        const paletteGroups=Array.isArray(body.palette_groups)?[...new Set(body.palette_groups.map(String).filter(x=>["bright","pastel","warm","cold","metallic","choice"].includes(x)))].slice(0,6):[];
+        const allowedColors=["red","orange","yellow","green","lightblue","blue","violet","brown","turquoise","pink","white","black","gray","beige","gold","silver","choice"];
+        const colors=Array.isArray(body.colors)?[...new Set(body.colors.map(String).filter(x=>allowedColors.includes(x)))].slice(0,17):[];
+        const format=String(body.format||"");
+        const detail=String(body.detail||"");
+        const mood=String(body.mood||"");
+        const packaging=body.packaging==="premium"?"premium":"basic";
+        const paper=String(body.paper||"");
+        const ribbon=String(body.ribbon||"");
+        const customRibbon=typeof body.custom_ribbon==="string"?body.custom_ribbon.trim().slice(0,120):"";
+        const desiredDate=String(body.desired_date||"").slice(0,10);
+        if(description.length<3)return json({error:"Опишите, что нужно изобразить или создать."},400,origin);
+        if(!paletteGroups.length||!colors.length)return json({error:"Выберите цветовую гамму и цвета."},400,origin);
+        if(!["А2","А3","А4","А5"].includes(format))return json({error:"Выберите формат работы."},400,origin);
+        if(!["simple","medium","detailed"].includes(detail)||!["joyful","gentle","romantic","festive","calm","mysterious"].includes(mood))return json({error:"Проверьте детализацию и настроение работы."},400,origin);
+        if(packaging==="premium"&&(!["dots","gold","random"].includes(paper)||!["natural","green","red","blue","custom"].includes(ribbon)||(ribbon==="custom"&&!customRibbon)))return json({error:"Выберите бумагу и ленточку для премиум-упаковки."},400,origin);
+        const dueDate=new Date(desiredDate+"T00:00:00Z");
+        const minDate=new Date();minDate.setUTCHours(0,0,0,0);minDate.setUTCDate(minDate.getUTCDate()+5);
+        if(!desiredDate||Number.isNaN(dueDate.getTime())||dueDate<minDate)return json({error:"Дата готовности должна быть не раньше чем через 5 дней."},400,origin);
+        const rawInscription=body.inscription&&typeof body.inscription==="object"?body.inscription:{};
+        const inscription={name:String(rawInscription.name||"").trim().slice(0,80),greeting:String(rawInscription.greeting||"").trim().slice(0,300),wish:String(rawInscription.wish||"").trim().slice(0,300),phrase:String(rawInscription.phrase||"").trim().slice(0,120)};
+        const bundle={constructor_version:2,work_description:description,palette_groups:paletteGroups,colors,format,detail,mood,inscription,packaging,paper:packaging==="premium"?paper:"",ribbon:packaging==="premium"?ribbon:"",custom_ribbon:packaging==="premium"&&ribbon==="custom"?customRibbon:"",desired_date:desiredDate,items:[],postcard:false,created_from:"artwork_constructor",ai_enabled:false};
+        const id=makeId(),title="Авторская работа: "+description.slice(0,90);
+        await env.DB.prepare("INSERT INTO gift_bundles(id,telegram_id,title,bundle_json,status) VALUES(?,?,?,?, 'ordered')").bind(id,String(telegramId),title,JSON.stringify(bundle).slice(0,20000)).run();
+        const lines=["🎨 НОВАЯ ЗАЯВКА ИЗ КОНСТРУКТОРА РАБОТ","Номер: "+id,"Клиент: "+(user.first_name||"Покупатель")+(user.username?" (@"+user.username+")":""),"Telegram ID: "+telegramId,"","Что создать: "+description,"Общая гамма: "+paletteGroups.join(", "),"Цвета: "+colors.join(", "),"Формат: "+format,"Детализация: "+detail,"Настроение: "+mood,"Надпись: "+Object.values(inscription).filter(Boolean).join(" · "),"Упаковка: "+(packaging==="premium"?"Премиум":"Базовая"),packaging==="premium"?"Бумага: "+paper:"",packaging==="premium"?"Ленточка: "+ribbon+(customRibbon?" — "+customRibbon:""):"","Желаемая дата: "+desiredDate,"","Заявка сохранена в админ-панели → ИИ-заказы → ИИ-конструктор."].filter(Boolean);
+        const notificationBody=lines.join("\n");
+        try{await notifyOwner(env,notificationBody);}catch(error){console.error("Constructor owner notification failed:",String(error).slice(0,250));}
+        if(await tableExists(env,"admin_notifications"))try{await env.DB.prepare("INSERT INTO admin_notifications(title,body) VALUES(?,?)").bind("🎨 Новая заявка из конструктора",notificationBody.slice(0,3500)).run();}catch(error){console.error("Constructor admin notification failed:",String(error).slice(0,200));}
+        return json({ok:true,order_id:id,status:"ordered"},200,origin);
+      }
       if (path === "/api/gift-builder/draft" && method === "POST") {
         if (!(await tableExists(env,"gift_bundles"))) return json({error:"Конструктор ещё не установлен. Обновите приложение позже."},503,origin);
         const body=await readJson(request);
