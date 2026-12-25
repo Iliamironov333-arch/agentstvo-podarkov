@@ -5340,6 +5340,8 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
           const ticketText=ownerRequested?message:"Подтверждённая передача в поддержку. Вопрос покупателя: "+String(previousQuestion).slice(0,1500)+"\nПодтверждение: "+message;
           await env.DB.prepare("INSERT INTO support_messages (telegram_id,message) VALUES (?,?)").bind(telegramId,ticketText.slice(0,2000)).run();
           await notifyOwner(env, "💬 НОВОЕ ОБРАЩЕНИЕ К ВЛАДЕЛЬЦУ\nTelegram ID: " + telegramId + "\n\n" + ticketText.slice(0,1600));
+          reply="Спасибо! Ваш вопрос передан владельцу и зарегистрирован в разделе «Обращения к владельцу».";
+          await env.DB.prepare("UPDATE support_chat_messages SET content=? WHERE id=(SELECT MAX(id) FROM support_chat_messages WHERE telegram_id=? AND conversation_id=? AND role='assistant')").bind(reply,telegramId,conversationId).run();
         }
         const refreshed = await env.DB.prepare("SELECT id,assistant_type,title,created_at,updated_at FROM support_conversations WHERE telegram_id=? AND deleted_at IS NULL ORDER BY updated_at DESC LIMIT ?")
           .bind(telegramId, chatLimit).all();
