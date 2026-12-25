@@ -2526,10 +2526,6 @@ html[data-modern-glass="true"] .announcement-carousel-dots span.active{
 @media(max-width:390px){.builder-card-grid{gap:8px}.builder-card{padding:7px}.builder-card b{font-size:12px}}
 
 .cart-checkout-step{animation:builderQuestionIn .36s cubic-bezier(.22,1,.36,1) both}.cart-checkout-step .builder-card-grid{margin-top:12px}
-
-/* Softer blue glass for text-entry controls */
-input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]),textarea,select{background:linear-gradient(145deg,rgba(190,226,250,.27),rgba(255,255,255,.11))!important;border-color:rgba(125,190,228,.48)!important;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:inset 0 1px 0 rgba(255,255,255,.48),0 5px 16px rgba(55,130,180,.07)}
-input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]):focus,textarea:focus,select:focus{border-color:rgba(95,177,225,.82)!important;box-shadow:0 0 0 3px rgba(112,190,235,.18),inset 0 1px 0 rgba(255,255,255,.58),0 7px 20px rgba(55,130,180,.1)}
 </style>
 </head>
 <body>
@@ -5851,7 +5847,7 @@ function appendAdminOrderCard(key,order,card){
   if(paidList&&!paidList.querySelector('[data-paid-order-key="'+paidKey.replace(/"/g,'')+'"]')){
    const row=document.createElement('div');row.className='admin-detail-line';row.dataset.paidOrderKey=paidKey;
    const title=document.createElement('strong');title.textContent=String(order.subject||order.title||'Оплаченный заказ');
-   const typeLabel=order.record_type==='gift_bundle'?'ИИ-конструктор':order.record_type==='ai_draft'?(String((()=>{try{return JSON.parse(order.details_json||'{}').constructor_version===2?'constructor':''}catch{return ''}})())==='constructor'?'Конструктор работ':'ИИ-заказ'):order.order_type==='custom'?'Через опрос':'Магазин';
+   const typeLabel=String((()=>{try{return JSON.parse(order.details_json||'{}').constructor_version===2?'constructor':''}catch{return ''}})())==='constructor'?'Конструктор работ':order.record_type==='gift_bundle'?'ИИ-конструктор':order.order_type==='custom'?'Через опрос':order.details_json?'ИИ-заказ':'Магазин';
    const meta=document.createElement('p');meta.className='muted';meta.textContent=typeLabel+' · № '+(order.id||order.order_id||'—')+' · '+Number(order.total_stars||order.final_total_stars||order.approved_stars||0)+' ⭐ · '+(order.created_at||'');
    row.append(title,meta);paidList.append(row);
    const summary=paidList.parentElement?.querySelector('summary');if(summary)summary.textContent='⭐ Оплаченные · все виды заказов · '+paidList.children.length;
@@ -8160,33 +8156,33 @@ html[data-modern-glass="true"] input:not([type="checkbox"]):not([type="radio"]):
 html[data-modern-glass="true"] textarea,
 html[data-modern-glass="true"] select,
 html[data-modern-glass="true"] [contenteditable="true"] {
-  background: rgba(222, 241, 252, .76) !important;
-  background-color: rgba(222, 241, 252, .76) !important;
+  background: linear-gradient(145deg, rgba(220,242,255,.70), rgba(255,255,255,.30)) !important;
+  background-color: rgba(222, 241, 252, .52) !important;
   color: #203f57 !important;
-  border: 0 !important;
+  border: 1px solid rgba(125,190,228,.52) !important;
   border-radius: 12px !important;
-  box-shadow: inset 0 1px 3px rgba(46,111,151,.13), inset 0 0 0 1px rgba(255,255,255,.52) !important;
-  -webkit-backdrop-filter: blur(14px) saturate(1.35) !important;
-  backdrop-filter: blur(14px) saturate(1.35) !important;
+  box-shadow: inset 0 1px 3px rgba(46,111,151,.10), inset 0 0 0 1px rgba(255,255,255,.58), 0 6px 16px rgba(55,130,180,.08) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(1.45) !important;
+  backdrop-filter: blur(18px) saturate(1.45) !important;
 }
 html[data-modern-glass="true"] input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus,
 html[data-modern-glass="true"] textarea:focus,
 html[data-modern-glass="true"] select:focus,
 html[data-modern-glass="true"] [contenteditable="true"]:focus {
-  background: rgba(235, 248, 255, .92) !important;
-  border: 0 !important;
-  box-shadow: inset 0 0 0 1px rgba(79,145,184,.12), 0 0 0 3px rgba(79,145,184,.12) !important;
+  background: linear-gradient(145deg, rgba(239,250,255,.92), rgba(255,255,255,.48)) !important;
+  border: 1px solid rgba(95,177,225,.72) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.72), 0 0 0 3px rgba(79,145,184,.16), 0 8px 18px rgba(55,130,180,.10) !important;
   outline: none !important;
 }
 html[data-modern-glass="true"] body.dark-theme input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
 html[data-modern-glass="true"] body.dark-theme textarea,
 html[data-modern-glass="true"] body.dark-theme select,
 html[data-modern-glass="true"] body.dark-theme [contenteditable="true"] {
-  background: rgba(39, 67, 87, .78) !important;
-  background-color: rgba(39, 67, 87, .78) !important;
+  background: linear-gradient(145deg, rgba(49,83,106,.78), rgba(35,62,81,.52)) !important;
+  background-color: rgba(39, 67, 87, .62) !important;
   color: #f1f7fb !important;
-  border: 0 !important;
-  box-shadow: inset 0 1px 3px rgba(0,0,0,.16), inset 0 0 0 1px rgba(164,205,231,.12) !important;
+  border: 1px solid rgba(164,205,231,.20) !important;
+  box-shadow: inset 0 1px 3px rgba(0,0,0,.12), inset 0 0 0 1px rgba(164,205,231,.16), 0 6px 18px rgba(0,0,0,.10) !important;
 }
 html[data-modern-glass="true"] body.dark-theme input:focus,
 html[data-modern-glass="true"] body.dark-theme textarea:focus,
