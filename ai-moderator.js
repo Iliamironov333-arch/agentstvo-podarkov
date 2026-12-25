@@ -1849,6 +1849,7 @@ async function handleAiAdminRoute(path,method,request,env,telegramId,rootOwner,p
       return aiJson({ok:true,subject,admin_notes:details.admin_notes||""});
     }
     if(body.action==="update_after_approval") {
+      return aiJson({error:"После выставления счёта название и описание заказа менять нельзя."},409);
       const id=String(body.id||"");
       const draft=await env.DB.prepare("SELECT d.*,o.payment_status,o.paid_at FROM ai_order_drafts d LEFT JOIN orders o ON o.id=d.order_id WHERE d.id=? AND d.status IN ('approved','paid')").bind(id).first();
       if(!draft)return aiJson({error:"Согласованный заказ не найден."},404);
