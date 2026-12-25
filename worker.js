@@ -4846,10 +4846,11 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
         let details={};try{details=JSON.parse(draft.details_json||"{}");}catch{}
         if(details.chat_deleted===true)return json({error:"Этот диалог удалён. Продолжить его нельзя."},410,origin);
         const expiryBase=draft.status==="paid"?(draft.paid_at||draft.updated_at):draft.status==="cancelled"?(details.terminal_at||draft.updated_at):(draft.last_activity_at||draft.updated_at);
-        const changeWindowExpired=!!(await env.DB.prepare("SELECT 1 AS expired WHERE datetime(?)<=datetime('now','-3 days')").bind(expiryBase).first());
+        const changeWindowExpired=details.change_window_expired===true||!!(await env.DB.prepare("SELECT 1 AS expired WHERE datetime(?)<=datetime('now','-3 days')").bind(expiryBase).first());
         if(!["collecting","review","approved","paid"].includes(draft.status))return json({error:"Заказ завершён. Новые сообщения больше не принимаются."},410,origin);
         details.conversation=Array.isArray(details.conversation)?details.conversation:[];
         if(changeWindowExpired){
+          details.change_window_expired=true;
           const lockedReply="Спасибо за сообщение. Переписка по существующему заказу остаётся доступной, однако прошло более трёх дней: изменить название, описание или пожелания, а также оформить новую работу в этом чате уже нельзя. Я могу помочь разобраться с текущими сведениями о заказе.";
           details.conversation.push({role:"user",content:message},{role:"assistant",content:lockedReply});details.conversation=details.conversation.slice(-24);
           await env.DB.prepare("UPDATE ai_order_drafts SET details_json=?,updated_at=CURRENT_TIMESTAMP,last_activity_at=CURRENT_TIMESTAMP WHERE id=? AND telegram_id=?").bind(JSON.stringify(details),draftId,String(telegramId)).run();
@@ -4892,7 +4893,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
           if(draft.status==="collecting"){
             if(details.proposal_pending_customer===true)details.proposal_pending_customer=false;
             const aiMessages=details.conversation.filter(x=>x&&["user","assistant","owner"].includes(x.role)).slice(-24).map(x=>({role:x.role==="owner"?"assistant":x.role,content:x.content}));
-            const answer=await createCraftAnswer(env,aiMessages);reply=answer.reply;
+            const answer=await createCraftAnswer(env,aiMessages);if(answer.work_title)details.work_title=answer.work_title;reply=answer.reply;
             if(answer.ready){
               const estimate=await estimateCustomOrderPrice(env,{source:"miniapp_workshop",conversation:aiMessages,proposal:answer.reply},200);
               estimatedStars=estimate.price_stars;reply=buildCraftOfferReply(reply,estimatedStars);details.proposal_pending_customer=true;
@@ -4907,7 +4908,8 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
         }catch(error){handoff=true;reply="Автоматический ответ сейчас недоступен. Сообщение сохранено — владелец сможет ответить вручную.";await notifyOwner(env,"⚠️ ИИ не смог ответить в чате заказа "+draftId+"\nПокупатель: "+telegramId+"\nСообщение: "+message+"\nОшибка: "+String(error).slice(0,180));}}
         else{handoff=true;reply="Автоответы ИИ выключены для этого заказа. Ваше сообщение сохранено — владелец сможет ответить Вам вручную.";await notifyOwner(env,"💬 Новое сообщение в заказе (ИИ выключен)\nЗаказ: "+draftId+"\nПокупатель: "+telegramId+"\n\n"+message+"\n\nОтветьте вручную в Админ-панели → ИИ-заказы.");}
         if(draft.status==="collecting"&&nextStatus==="collecting")details.summary=String(details.conversation.filter(m=>m.role==="assistant").slice(-1)[0]?.content||details.summary||"").slice(0,2000);
-        await env.DB.prepare("UPDATE ai_order_drafts SET details_json=?,status=?,estimated_stars=?,updated_at=CURRENT_TIMESTAMP,last_activity_at=CURRENT_TIMESTAMP WHERE id=? AND telegram_id=?").bind(JSON.stringify(details),nextStatus,estimatedStars,draftId,String(telegramId)).run();
+        const nextSubject=String(details.work_title||draft.subject||"").slice(0,120);
+        await env.DB.prepare("UPDATE ai_order_drafts SET subject=?,details_json=?,status=?,estimated_stars=?,updated_at=CURRENT_TIMESTAMP,last_activity_at=CURRENT_TIMESTAMP WHERE id=? AND telegram_id=?").bind(nextSubject,JSON.stringify(details),nextStatus,estimatedStars,draftId,String(telegramId)).run();
         return json({ok:true,reply,conversation:details.conversation,handoff,ai_enabled:details.ai_enabled!==false,status:nextStatus,estimated_stars:estimatedStars},200,origin);
       }
       if (path === "/api/vip/support" && method === "POST") {
