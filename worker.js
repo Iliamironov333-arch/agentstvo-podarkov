@@ -4043,7 +4043,7 @@ if (path === "/api/admin/packs" && method === "GET") {
         if(!Number.isFinite(chatAgeMs)||chatAgeMs<0||terminalOrder)return json({error:"Чат заказа закрыт: заказ отменён или дата оформления некорректна."},410,origin);
         const changeWindowExpired=chatAgeMs>72*60*60*1000;
         const linkedBundle=product?await env.DB.prepare("SELECT id,bundle_json,owner_confirmed_at FROM gift_bundles WHERE order_id=? AND telegram_id=? AND status='ordered'").bind(orderId,telegramId).first():null;
-        if(linkedBundle&&!linkedBundle.owner_confirmed_at&&!changeWindowExpired){
+        if(linkedBundle&&!linkedBundle.owner_confirmed_at&&!changeWindowExpired&&!(product&&["pending","paid"].includes(product.payment_status))){
           let bundle={};try{bundle=JSON.parse(linkedBundle.bundle_json||"{}");}catch{return json({error:"Не удалось прочитать детали набора."},409,origin);}
           await env.DB.prepare("INSERT INTO order_chat_messages(order_id,telegram_id,sender_type,content) VALUES(?,?,'buyer',?)").bind(orderId,telegramId,message).run();
           const rows=await env.DB.prepare("SELECT sender_type,content FROM order_chat_messages WHERE order_id=? AND telegram_id=? ORDER BY id DESC LIMIT 24").bind(orderId,telegramId).all();
