@@ -1803,9 +1803,32 @@ async function handleAiAdminRoute(path,method,request,env,telegramId,rootOwner,p
       if(draft.payment_status==="paid"&&(!draft.paid_at||!await env.DB.prepare("SELECT 1 AS ok WHERE datetime(?)>=datetime('now','-24 hours')").bind(draft.paid_at).first()))return aiJson({error:"Оплаченный заказ можно редактировать только в течение 24 часов после оплаты."},403);
       const subject=String(body.subject||draft.subject||details.work_title||"Авторская работа").trim().slice(0,120);
       details.work_title=subject;
+      if(body.work_description!==undefined)details.work_description=String(body.work_description).trim().slice(0,1200);
+      if(body.desired_date!==undefined){const date=String(body.desired_date||"").slice(0,10);if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||Number.isNaN(Date.parse(date+"T00:00:00Z")))return aiJson({error:"Укажите корректную желаемую дату."},400);details.desired_date=date;}
+      if(body.delivery_method!==undefined){
+        const method=String(body.delivery_method)==="pickup"?"pickup":"delivery";
+        if(method==="pickup"){details.delivery_method="pickup";details.delivery_address="Самовывоз — пункт выдачи: Новаторов, 8";details.delivery_quote={address:details.delivery_address,distance_km:0,delivery_stars:0,total_delivery_stars:0};}
+        else{
+          const address=String(body.delivery_address??details.delivery_address??"").trim().slice(0,350);
+          if(address.length<8)return aiJson({error:"Для курьерской доставки укажите полный адрес."},400);
+          details.delivery_method="delivery";details.delivery_address=address;
+          details.delivery_quote=await aiCalculateDeliveryQuote(address);
+        }
+      }else if(body.delivery_address!==undefined&&details.delivery_method==="delivery"){
+        const address=String(body.delivery_address||"").trim().slice(0,350);
+        if(address.length<8)return aiJson({error:"Для курьерской доставки укажите полный адрес."},400);
+        details.delivery_address=address;details.delivery_quote=await aiCalculateDeliveryQuote(address);
+      }
+      if(body.delivery_details!==undefined)details.delivery_details=String(body.delivery_details).trim().slice(0,180);
+      if(body.delivery_note!==undefined)details.delivery_note=String(body.delivery_note).trim().slice(0,500);
       if(body.admin_notes!==undefined)details.admin_notes=String(body.admin_notes).trim().slice(0,3000);
       details.admin_edited_at=new Date().toISOString();
       details.admin_edited_by=String(telegramId);
+      const contextLines=["АКТУАЛЬНЫЕ ДАННЫЕ ЗАКАЗА ИЗ КОНСТРУКТОРА","Название: "+details.work_title,"Описание: "+details.work_description,"Цветовая гамма: "+(details.palette_groups||[]).join(", "),"Цвета: "+(details.colors||[]).join(", "),"Формат: "+details.format,"Детализация: "+details.detail,"Настроение: "+details.mood,"Желаемая дата: "+details.desired_date,"Способ получения: "+(details.delivery_method==="pickup"?"Самовывоз":"Курьерская доставка"),"Адрес: "+(details.delivery_quote?.address||details.delivery_address||""),"Подъезд / этаж / квартира: "+(details.delivery_details||""),"Комментарий: "+(details.delivery_note||"")].join("\\n");
+      details.agent_order_context=contextLines;
+      details.conversation=Array.isArray(details.conversation)?details.conversation:[];
+      if(details.conversation[0]?.role==="user")details.conversation[0].content=contextLines.slice(0,2200);else details.conversation.unshift({role:"user",content:contextLines.slice(0,2200)});
+      details.conversation=details.conversation.slice(-24);
       await env.DB.prepare("UPDATE ai_order_drafts SET subject=?,details_json=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(subject,JSON.stringify(details).slice(0,20000),id).run();
       if(draft.order_id){
         await env.DB.prepare("UPDATE custom_orders SET subject=?,answers_json=? WHERE id=?").bind(subject,JSON.stringify(details).slice(0,20000),draft.order_id).run();
