@@ -8126,7 +8126,7 @@ async function loadAiOrders(){
     card.append(photoArea);
    }
    const constructorEditors={};
-   const summary=aiAdminNode('textarea');summary.rows=4;summary.value=details.constructor_version===2?(details.admin_notes||''):(details.summary||(details.messages||[]).join('\n'))+(details.change_requests?.length?'\n\nИзменения после согласования:\n'+details.change_requests.map(x=>x.text).join('\n'):'');summary.placeholder=details.constructor_version===2?'Внутренняя заметка владельца по заказу…':'Пожелания клиента';card.append(summary);
+   const summary=aiAdminNode('textarea');summary.rows=4;summary.value=details.constructor_version===2?(details.admin_notes||''):(details.work_description||details.summary||(details.messages||[]).join('\n'))+(details.change_requests?.length?'\n\nИзменения после согласования:\n'+details.change_requests.map(x=>x.text).join('\n'):'');summary.placeholder=details.constructor_version===2?'Внутренняя заметка владельца по заказу…':'Пожелания клиента';card.append(summary);
    const subject=aiAdminNode('input');subject.value=details.constructor_version===2?(details.work_title||o.subject||''):o.subject||'';subject.placeholder='Название заказа';if(details.constructor_version===2){subject.readOnly=true;subject.title='Название заполняет ИИ-помощник; редактирование через админ-панель отключено.';}card.append(subject);
    const price=aiAdminNode('input');price.type='number';price.min='280';price.max='800';price.value=o.approved_stars||o.estimated_stars||'';price.placeholder='Итоговая цена в Stars';card.append(price);
    const aiToggle=aiAdminNode('label',undefined,'admin-detail-line');aiToggle.style.cssText='display:flex;align-items:center;gap:9px;margin:8px 0';
