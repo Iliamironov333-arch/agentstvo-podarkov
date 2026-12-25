@@ -2273,7 +2273,7 @@ if (path === "/api/admin/packs" && method === "GET") {
         if (path === "/api/admin/constructor-images" && method === "POST") {
           const body=await readJson(request),images=body.images;
           if(!images||typeof images!=="object"||Array.isArray(images))return json({error:"Некорректный список фотографий."},400,origin);
-          const allowedKey=/^(palette|color|format|packaging|paper):[a-z0-9_-]{1,40}$/;
+          const allowedKey=/^(palette|color|format|packaging|paper|ribbon):[a-z0-9_-]{1,40}$/;
           const safe={};
           for(const [key,value] of Object.entries(images)){
             if(!allowedKey.test(key)||typeof value!=="string"||!/^https:\/\/res\.cloudinary\.com\/dzdxfmsn\/image\/upload\//.test(value))return json({error:"Обнаружена некорректная фотография конструктора."},400,origin);
