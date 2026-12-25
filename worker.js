@@ -4164,7 +4164,7 @@ if (path === "/api/admin/packs" && method === "GET") {
         const photoDescriptions=[];
         for(const imageUrl of photoUrls){try{photoDescriptions.push(await describeSupportChatImage(env,imageUrl,"Референс к заказу авторской художественной работы"));}catch(error){console.warn("Constructor reference image analysis skipped:",String(error).slice(0,180));}}
         if(description.length<3)return json({error:"Сначала опишите работу."},400,origin);
-        const allowed=["red","orange","yellow","green","lightblue","blue","violet","brown","turquoise","pink","white","black","gray","beige","gold","silver","choice"];
+        const allowed=["red","burgundy","orange","yellow","green","lightblue","blue","violet","brown","turquoise","pink","white","black","gray","beige","gold","silver","choice"];
         let recommended=["blue","lightblue","white"];
         if(env.AI){
           try{
@@ -4183,7 +4183,7 @@ if (path === "/api/admin/packs" && method === "GET") {
         const workTitle=typeof body.work_title==="string"?body.work_title.trim().slice(0,120):"";
         const description=typeof body.work_description==="string"?body.work_description.trim().slice(0,1200):"";
         const paletteGroups=Array.isArray(body.palette_groups)?[...new Set(body.palette_groups.map(String).filter(x=>["bright","pastel","warm","cold","metallic","choice"].includes(x)))].slice(0,6):[];
-        const allowedColors=["red","orange","yellow","green","lightblue","blue","violet","brown","turquoise","pink","white","black","gray","beige","gold","silver","choice"];
+        const allowedColors=["red","burgundy","orange","yellow","green","lightblue","blue","violet","brown","turquoise","pink","white","black","gray","beige","gold","silver","choice"];
         const colors=Array.isArray(body.colors)?[...new Set(body.colors.map(String).filter(x=>allowedColors.includes(x)))].slice(0,17):[];
         const format=String(body.format||"");
         const detail=String(body.detail||"");
