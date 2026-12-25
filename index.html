@@ -3060,7 +3060,7 @@ html[data-modern-glass="true"] .announcement-carousel-dots span.active{
    <button type="button" class="builder-card" data-paper="gold" onclick="giftBuilderChoosePaper('gold')"><div class="builder-photo-placeholder" data-constructor-image-key="paper:gold"></div><b>Золотая</b></button>
    <button type="button" class="builder-card" data-paper="random" onclick="giftBuilderChoosePaper('random')"><div class="builder-photo-placeholder" data-constructor-image-key="paper:random"></div><b>Случайная</b></button>
   </div><h4 style="margin-top:18px">Ленточка</h4><div id="giftBuilderRibbonOptions" class="builder-card-grid">
-   <button type="button" class="builder-card" data-ribbon="natural" onclick="giftBuilderChooseRibbon('natural')"><div class="builder-photo-placeholder" data-constructor-image-key="ribbon:natural"></div><b>Натуральная</b></button><button type="button" class="builder-card" data-ribbon="green" onclick="giftBuilderChooseRibbon('green')"><div class="builder-photo-placeholder" data-constructor-image-key="ribbon:green"></div><b>Зелёная</b></button><button type="button" class="builder-card" data-ribbon="red" onclick="giftBuilderChooseRibbon('red')"><div class="builder-photo-placeholder" data-constructor-image-key="ribbon:red"></div><b>Красная</b></button><button type="button" class="builder-card" data-ribbon="blue" onclick="giftBuilderChooseRibbon('blue')"><div class="builder-photo-placeholder" data-constructor-image-key="ribbon:blue"></div><b>Синяя</b></button><button type="button" class="builder-card" data-ribbon="custom" onclick="giftBuilderChooseRibbon('custom')"><div class="builder-photo-placeholder">＋</div><b>Свой вариант</b></button>
+   <button type="button" class="builder-card" data-ribbon="natural" onclick="giftBuilderChooseRibbon('natural')"><div class="builder-photo-placeholder" data-constructor-image-key="ribbon:natural"></div><b>Натуральная</b></button><button type="button" class="builder-card" data-ribbon="green" onclick="giftBuilderChooseRibbon('green')"><div class="builder-photo-placeholder" data-constructor-image-key="ribbon:green"></div><b>Зелёная</b></button><button type="button" class="builder-card" data-ribbon="red" onclick="giftBuilderChooseRibbon('red')"><div class="builder-photo-placeholder" data-constructor-image-key="ribbon:red"></div><b>Красная</b></button><button type="button" class="builder-card" data-ribbon="blue" onclick="giftBuilderChooseRibbon('blue')"><div class="builder-photo-placeholder" data-constructor-image-key="ribbon:blue"></div><b>Синяя</b></button><button type="button" class="builder-card" data-ribbon="custom" onclick="giftBuilderChooseRibbon('custom')"><div class="builder-photo-placeholder" data-constructor-image-key="ribbon:custom">＋</div><b>Свой вариант</b></button>
   </div><div id="giftBuilderCustomRibbonWrap" class="hidden builder-glass-fields"><label>Опишите свою ленточку<input id="giftBuilderCustomRibbon" maxlength="120" placeholder="Цвет, материал или рисунок"></label></div></div>
   <div class="builder-divider"></div><h3>Примерные сроки</h3><p class="muted">Выберите желаемую дату. Минимальный срок — 5 дней.</p><label class="builder-date-label">Желаемая дата<input id="giftBuilderDueDate" type="date"></label>
   <p id="giftBuilderSubmitStatus" class="notice" aria-live="polite">Проверьте ответы перед отправкой заказа.</p><button class="primary builder-subnext" type="button" onclick="giftBuilderFinishStep()">Продолжить к шагу 4 →</button>
@@ -3107,7 +3107,7 @@ html[data-modern-glass="true"] .announcement-carousel-dots span.active{
    <button type="button" class="builder-card" data-cart-ribbon="green" onclick="cartChooseRibbon('green')"><div class="builder-photo-placeholder" data-constructor-image-key="ribbon:green"></div><b>Зелёная</b></button>
    <button type="button" class="builder-card" data-cart-ribbon="red" onclick="cartChooseRibbon('red')"><div class="builder-photo-placeholder" data-constructor-image-key="ribbon:red"></div><b>Красная</b></button>
    <button type="button" class="builder-card" data-cart-ribbon="blue" onclick="cartChooseRibbon('blue')"><div class="builder-photo-placeholder" data-constructor-image-key="ribbon:blue"></div><b>Синяя</b></button>
-   <button type="button" class="builder-card" data-cart-ribbon="custom" onclick="cartChooseRibbon('custom')"><div class="builder-photo-placeholder">＋</div><b>Свой вариант</b></button>
+   <button type="button" class="builder-card" data-cart-ribbon="custom" onclick="cartChooseRibbon('custom')"><div class="builder-photo-placeholder" data-constructor-image-key="ribbon:custom">＋</div><b>Свой вариант</b></button>
   </div><div id="cartCustomRibbonWrap" class="builder-glass-fields hidden"><label>Свой вариант ленточки<input id="cartCustomRibbon" maxlength="120" placeholder="Опишите цвет или материал"></label></div></div>
   <label class="builder-date-label" style="margin-top:16px">Желаемая дата готовности<input id="cartDesiredDate" type="date"></label>
   <p class="muted">Дата не может быть раньше чем через 5 дней.</p>
@@ -4151,7 +4151,10 @@ function isConstructorImageOwner(){return typeof adminSession!=='undefined'&&adm
 function applyConstructorImageMap(){
  const map=window.constructorImageMap||{};
  document.querySelectorAll('[data-constructor-image-key]').forEach(frame=>{
-  if(isConstructorImageOwner()&&!frame.querySelector('.constructor-image-edit-hint')){
+  const editable=frame.dataset.constructorImageKey==='ribbon:custom';
+  frame.querySelector('.constructor-image-edit-hint')?.remove();
+  frame.classList.remove('constructor-image-owner-editable');
+  if(editable&&isConstructorImageOwner()){
    const hint=document.createElement('span');hint.className='constructor-image-edit-hint';hint.textContent='✎ Изменить фото';frame.append(hint);frame.classList.add('constructor-image-owner-editable');
   }
   const url=map[frame.dataset.constructorImageKey];if(!url)return;
