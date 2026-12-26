@@ -1699,7 +1699,7 @@ async function handleAiAdminRoute(path,method,request,env,telegramId,rootOwner,p
   if(path==="/api/admin/ai-orders" && method==="GET") {
     if(!has("ai_orders_view"))return aiJson({error:"Недостаточно прав."},403);
     // Promote legacy constructor submissions: their parameters and delivery are already complete.
-    const legacyDrafts=await env.DB.prepare("SELECT id,details_json FROM ai_order_drafts WHERE status='collecting' AND details_json LIKE '%constructor_version%' LIMIT 200").all();
+    const legacyDrafts=await env.DB.prepare("SELECT id,details_json FROM ai_order_drafts WHERE status='collecting' AND details_json LIKE '%\"constructor_version\":2%' LIMIT 200").all();
     for(const row of legacyDrafts.results||[]){
       let details={};try{details=JSON.parse(row.details_json||"{}");}catch{}
       if(Number(details.constructor_version)!==2)continue;
