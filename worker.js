@@ -1045,7 +1045,7 @@ function fallbackCraftWorkTitle(messages){
  let title=String(preferred||userMessages[0]||"").slice(0,220);
  title=title.replace(/^(?:здравствуйте[,! ]*)?(?:я бы хотел(?:а)?|мне бы хотелось|мне нужно|мне нужен|мне нужна|хочу|хотел(?:а)? бы|можно ли сделать|можете сделать|можете нарисовать|пожалуйста[, ]*)\s*/i,"");
  title=title.replace(/^(?:сделать|создать|нарисовать|изготовить)\s+/i,"");
- title=title.replace(/[.!?]+$/,"").trim();
+ title=title.replace(/\\s+(?:хочу|мне нужно|мне бы хотелось|пожалуйста)$/i,"").replace(/[.!?]+$/,"").trim();
  title=title.replace(/^картину\b/i,"картина").replace(/^открытку\b/i,"открытка").replace(/^поделку\b/i,"поделка");
  if(!title)return "";
  return (title.charAt(0).toLocaleUpperCase("ru-RU")+title.slice(1)).slice(0,120);
