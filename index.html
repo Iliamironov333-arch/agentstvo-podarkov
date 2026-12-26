@@ -6515,19 +6515,29 @@ function showVipPurchaseReveal(planType){
  panel.append(crown,sparkles,heading,note,detail,close);overlay.append(panel);overlay.addEventListener('click',event=>{if(event.target===overlay)overlay.remove()});document.body.append(overlay);requestAnimationFrame(()=>overlay.classList.add('shown'));
 }
 function showCartAddAnimation(product,sourceButton){
- const target=document.querySelector('.bottom button[data-view="cartView"]')||document.getElementById('cartCount');
- if(!target)return;
- const from=sourceButton?.getBoundingClientRect?.(),to=target.getBoundingClientRect();
- const start=from?{x:from.left+from.width/2,y:from.top+from.height/2}:{x:window.innerWidth/2,y:window.innerHeight/2};
- const end={x:to.left+to.width/2,y:to.top+to.height/2};
- const flyer=document.createElement('div');flyer.className='cart-fly-item';flyer.style.cssText='position:fixed;z-index:10020;left:'+(start.x-25)+'px;top:'+(start.y-25)+'px;width:50px;height:50px;border-radius:15px;overflow:hidden;display:grid;place-items:center;background:linear-gradient(145deg,rgba(230,247,255,.96),rgba(115,190,232,.88));border:1px solid rgba(255,255,255,.8);box-shadow:0 10px 28px rgba(37,111,157,.25);pointer-events:none;color:#174e70;font-size:25px';
- if(product?.[5]){const img=document.createElement('img');img.src=product[5];img.alt='';img.style.cssText='width:100%;height:100%;object-fit:cover';flyer.append(img);}else flyer.textContent='🎁';
- document.body.append(flyer);
- const dx=end.x-start.x,dy=end.y-start.y;
- const animation=flyer.animate([{transform:'translate(0,0) scale(1) rotate(0deg)',opacity:1},{transform:'translate('+(dx*.72)+'px,'+(dy*.72-22)+'px) scale(.72) rotate(10deg)',opacity:1,offset:.72},{transform:'translate('+dx+'px,'+dy+'px) scale(.12) rotate(22deg)',opacity:0}],{duration:680,easing:'cubic-bezier(.2,.8,.25,1)'});
- animation.onfinish=()=>flyer.remove();
- target.animate([{transform:'scale(1)'},{transform:'scale(1.13)'},{transform:'scale(1)'}],{duration:420,easing:'cubic-bezier(.2,.8,.25,1)'});
-}function showReviewSubmitAnimation(rating,reviewText){
+ document.querySelectorAll('.cart-add-splash').forEach(node=>node.remove());
+ const season=getActiveSeasonForEffects();
+ const scenes={
+  autumn:{icon:'🍂',wave:'🍁',title:'Осенняя коллекция',bg:'linear-gradient(180deg,#fff0d8 0%,#d99a4c 58%,#8b4e22 100%)',color:'#704018'},
+  winter:{icon:'🎄',wave:'❄️',title:'Новогодний подарок',bg:'linear-gradient(180deg,#e5f7ff 0%,#75b9df 58%,#245b88 100%)',color:'#16496d'},
+  spring:{icon:'🐣',wave:'🌷',title:'Весеннее настроение',bg:'linear-gradient(180deg,#fff7d9 0%,#bde7bb 58%,#6eae79 100%)',color:'#315d39'},
+  summer:{icon:'🛟',wave:'🌊',title:'Летний отдых',bg:'linear-gradient(180deg,#b9edff 0%,#65c8ed 48%,#168bbd 100%)',color:'#075273'}
+ };
+ const scene=scenes[season]||scenes.autumn;
+ const overlay=document.createElement('div');overlay.className='cart-add-splash';overlay.dataset.season=season;overlay.setAttribute('aria-hidden','true');overlay.style.background=scene.bg;
+ const waves=document.createElement('div');waves.className='cart-add-splash-waves';waves.textContent=scene.wave+'   '+scene.wave+'   '+scene.wave;
+ const sceneBox=document.createElement('div');sceneBox.className='cart-add-scene';sceneBox.style.color=scene.color;
+ const icon=document.createElement('div');icon.className='cart-add-ring';icon.textContent=scene.icon;
+ const card=document.createElement('div');card.className='cart-add-confirm-card';
+ if(product?.[5]){const image=document.createElement('img');image.src=product[5];image.alt=product[1]||'Добавленная работа';card.append(image);}
+ const copy=document.createElement('div');copy.className='cart-add-copy';
+ const title=document.createElement('strong');title.textContent=(product?.[1]||'Работа')+' добавлена в корзину';
+ const subtitle=document.createElement('span');subtitle.textContent=scene.title+' · Вы можете продолжить покупки';
+ copy.append(title,subtitle);card.append(copy);
+ sceneBox.append(icon,card);overlay.append(waves,sceneBox);document.body.append(overlay);
+ window.setTimeout(()=>{if(overlay.isConnected)overlay.remove();},1750);
+}
+function showReviewSubmitAnimation(rating,reviewText){
  document.querySelectorAll('.cart-add-splash').forEach(node=>node.remove());
  const season=getActiveSeasonForEffects();
  const scenes={
