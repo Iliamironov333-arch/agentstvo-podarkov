@@ -533,6 +533,38 @@ async function releaseExpiredOrderReservations(env) {
   }
 }
 
+async function generateSupportConversationTitle(env, firstMessage) {
+  const input=String(firstMessage||"").trim().slice(0,1800);
+  if(!input)return "Новый диалог";
+  try{
+    const response=await workersAiFetch(env,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:AGENCY_TEXT_MODEL,instructions:"Придумай короткое, ясное название для чата клиентского ИИ-помощника Агентства подарков. Проанализируй смысл первого сообщения и назови тему или задачу диалога, а не пересказывай сообщение. Не копируй фразы пользователя дословно. 2–6 слов, без кавычек, без точки, по-русски. Верни только название.",input,max_output_tokens:60})});
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error("Chat title generation failed: "+response.status);
+    let title=typeof data.output_text==="string"?data.output_text:"";
+    if(!title&&Array.isArray(data.output))title=data.output.flatMap(x=>Array.isArray(x.content)?x.content:[]).filter(x=>x.type==="output_text"&&typeof x.text==="string").map(x=>x.text).join(" ");
+    title=String(title||"").replace(/^["'«]+|["'»]+$/g,"").replace(/\s+/g," ").trim().replace(/[.!?]+$/,"").slice(0,42);
+    if(!title||title.toLowerCase()===input.toLowerCase().slice(0,42))return "Новый диалог";
+    return title;
+  }catch(error){console.error("Support chat title generation failed:",String(error).slice(0,220));return "Новый диалог";}
+}
+async function setSupportConversationTitle(env,telegramId,conversationId,firstMessage){
+  const current=await env.DB.prepare("SELECT title FROM support_conversations WHERE id=? AND telegram_id=?").bind(conversationId,String(telegramId)).first();
+  if(!current||String(current.title||"")!=="Новый диалог")return;
+  const title=await generateSupportConversationTitle(env,firstMessage);
+  if(title!=="Новый диалог")await env.DB.prepare("UPDATE support_conversations SET title=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND telegram_id=? AND title='Новый диалог'").bind(title,conversationId,String(telegramId)).run();
+}
+async function extractSelectedCustomerConcept(env,conversation){
+  const input=(Array.isArray(conversation)?conversation:[]).slice(-16).map(item=>({role:item.role==="owner"?"assistant":item.role,content:String(item.content||"").slice(0,1800)}));
+  try{
+    const response=await workersAiFetch(env,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:AGENCY_TEXT_MODEL,instructions:'Определи, какую именно концепцию индивидуальной работы выбрал покупатель в переписке. Учитывай предложения ассистента и последнее подтверждение покупателя; не путай список всех вариантов с выбранным. Верни только JSON: {"selected_concept":"краткое описание выбранной концепции"}. Если покупатель не выбрал конкретный вариант, верни пустую строку. Не включай реплики, бюджет, вопросы о доставке или текст переписки целиком.',input:JSON.stringify(input),max_output_tokens:220})});
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error("Selected concept extraction failed: "+response.status);
+    let output=typeof data.output_text==="string"?data.output_text:"";
+    if(!output&&Array.isArray(data.output))output=data.output.flatMap(x=>Array.isArray(x.content)?x.content:[]).filter(x=>x.type==="output_text"&&typeof x.text==="string").map(x=>x.text).join("\n");
+    const parsed=JSON.parse(String(output||"").trim());
+    return String(parsed.selected_concept||"").replace(/\s+/g," ").trim().slice(0,1200);
+  }catch(error){console.error("Selected concept extraction failed:",String(error).slice(0,220));return "";}
+}
 async function createOrderChatAnswer(env, history, orderContext) {
   if (!env.AI) throw new Error("ИИ-консультант временно недоступен.");
   const instructions = [
@@ -4811,8 +4843,7 @@ bundle.source="miniapp_workshop";bundle.summary=notificationBody;bundle.estimate
  }
 }
 const aiEnabled=!existing||previous.ai_enabled!==false;
-          const firstRequest=conversation.find(m=>m.role==="user")?.content||"Индивидуальная работа";
-          const subject=String(firstRequest).replace(/\s+/g," ").trim().slice(0,120)||"Индивидуальная работа";
+          const subject=String(previous.work_title||"").replace(/\s+/g," ").trim().slice(0,120);
           const ownerMessages=Array.isArray(previous.owner_messages)?previous.owner_messages:[];
           let estimatedStars=Number(existing?.estimated_stars||0);
           if(!aiEnabled){
@@ -5102,8 +5133,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
           if(!(await tableExists(env,"gift_certificates")))return json({error:"Активация сертификатов ещё не включена: требуется миграция базы данных."},503,origin);
           await env.DB.prepare("INSERT INTO support_chat_messages(telegram_id,conversation_id,assistant_type,role,content,sender_type) VALUES(?,?,?,'user',?,'buyer')")
             .bind(telegramId,conversationId,assistantType,message).run();
-          await env.DB.prepare("UPDATE support_conversations SET title=CASE WHEN title='Новый диалог' THEN ? ELSE title END,updated_at=CURRENT_TIMESTAMP WHERE id=? AND telegram_id=?")
-            .bind(message.slice(0,42),conversationId,telegramId).run();
+          await setSupportConversationTitle(env,telegramId,conversationId,message);
           if(!certificateMatch){
             const reply="🎟️ Конечно! Пришлите код подарочного сертификата одним сообщением. Я проверю его в базе Агентства и, если он действующий и ещё не использован, начислю баллы на ваш баланс ⭐.";
             await env.DB.prepare("INSERT INTO support_chat_messages(telegram_id,conversation_id,assistant_type,role,content,sender_type) VALUES(?,?,?,'assistant',?,'ai')")
@@ -5140,8 +5170,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
         const conversationControl = await env.DB.prepare("SELECT mode FROM support_conversation_controls WHERE telegram_id=?").bind(telegramId).first();
         await env.DB.prepare("INSERT INTO support_chat_messages (telegram_id,conversation_id,assistant_type,role,content,sender_type) VALUES (?,?,?,'user',?,'buyer')")
           .bind(telegramId, conversationId, assistantType, message).run();
-        await env.DB.prepare("UPDATE support_conversations SET title=CASE WHEN title='Новый диалог' THEN ? ELSE title END,updated_at=CURRENT_TIMESTAMP WHERE id=? AND telegram_id=?")
-          .bind(message.slice(0, 42), conversationId, telegramId).run();
+        await setSupportConversationTitle(env,telegramId,conversationId,message);
 
         const supportContextRows = await env.DB.prepare("SELECT role,content FROM support_chat_messages WHERE telegram_id=? AND conversation_id=? ORDER BY id DESC LIMIT 34")
           .bind(telegramId,conversationId).all();
@@ -5285,8 +5314,9 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
               try{const quote=await calculateDeliveryQuote(message,false);draftDetails.delivery_quote=quote;draftDetails.delivery_address=quote.address;draftDetails.delivery_address_pending=false;draftDetails.proposal_pending_customer=true;craftReply="Адрес проверен!\n\n"+aiDeliverySummary(draftDetails)+"\n\nЕсли всё верно, ответьте «Да, оформляем». Если нужно изменить адрес — отправьте новый.";}
               catch(error){craftReply=String(error?.message||"Не удалось рассчитать доставку.")+"\nПожалуйста, отправьте адрес ещё раз.";}
             }else if(customerAccepted){
-              craftReply="Спасибо! Ваше согласие записано. Я передал предложение владельцу Агентства для проверки описания и окончательной цены. После подтверждения Вы получите дальнейшие инструкции. ✨";
+              draftDetails.customer_wishes=await extractSelectedCustomerConcept(env,draftConversation);
               draftDetails.proposal_pending_customer=false;draftDetails.customer_accepted=true;draftDetails.customer_accepted_at=new Date().toISOString();status="review";
+              craftReply="Спасибо! Ваше согласие записано. Я передал выбранную концепцию владельцу Агентства для проверки описания и окончательной цены. После подтверждения Вы получите дальнейшие инструкции. ✨";
             }else{
               if(draftDetails.proposal_pending_customer===true)draftDetails.proposal_pending_customer=false;
               const craftResult = await createCraftAnswer(env, aiMessages);
