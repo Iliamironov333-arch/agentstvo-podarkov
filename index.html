@@ -8157,8 +8157,11 @@ async function loadAiOrders(){
    const source=details.source||'';
    const category=details.constructor_version===2?'bundle':source==='paid_surprise_pack'?'store':source==='group'?'group':'assistant';
    const card=aiAdminNode('div',undefined,'admin-user-detail');
+   const firstTitleMessage=(Array.isArray(details.conversation)?details.conversation:[]).find(m=>m&&m.role==='user'&&/(картин|рисунк|открытк|поделк|подар|букет|игруш|композиц|панно|портрет|декор)/i.test(String(m.content||'')));
+   const fallbackOrderTitle=String(firstTitleMessage?.content||'').replace(/^(?:я бы хотел(?:а)?|мне бы хотелось|мне нужно|мне нужен|мне нужна|хочу|хотел(?:а)? бы)\s*/i,'').replace(/^картину\b/i,'картина').replace(/\s+(?:хочу|мне нужно|мне бы хотелось|пожалуйста)$/i,'').replace(/[.!?]+$/,'').trim();
+   const effectiveOrderTitle=String(details.work_title||o.subject||fallbackOrderTitle||'Индивидуальная работа').trim();
    const sourceLabel=details.constructor_version===2?'🎨 Конструктор работ':source==='paid_surprise_pack'?'🛍️ Покупка через магазин · подарочный пак':source==='group'?'👥 ИИ-заказ из группы':source==='miniapp_workshop'?'🤖 ИИ-помощник · творческий диалог':'🤖 ИИ-помощник';
-   card.append(aiAdminNode('h4',sourceLabel+' · '+(details.constructor_version===2?(details.work_title||o.subject||'Авторская работа'):(o.subject||'Индивидуальный заказ'))));
+   card.append(aiAdminNode('h4',sourceLabel+' · '+effectiveOrderTitle));
    const consentLabel=o.status==='paid'||o.payment_status==='paid'?'Оплачен':o.status==='approved'?'Ожидает оплаты':o.status==='review'?'Изготавливается':o.status==='collecting'?'Сбор данных':o.status==='cancelled'?'Отменён':String(o.status||'—');
     const paymentLabel=o.payment_status==='paid'||o.status==='paid'?'Оплачен':o.status==='approved'?'Счёт отправлен':o.payment_status==='pending'?'Ожидает оплаты':'Без счёта';
     card.append(aiAdminNode('p','Клиент: '+(o.first_name||'Участник')+' · Telegram ID: '+o.telegram_id+' · '+formatDate(o.created_at)+' · Этап: '+consentLabel+' · Оплата: '+paymentLabel,'muted'));
@@ -8179,7 +8182,7 @@ async function loadAiOrders(){
    const constructorEditors={};
    const conversationForTitle=Array.isArray(details.conversation)?details.conversation:[];
    const firstWorkRequest=conversationForTitle.find(m=>m&&m.role==='user'&&/(картин|рисунк|открытк|поделк|подар|букет|игруш|композиц|панно|портрет|декор)/i.test(String(m.content||'')));
-   const fallbackTitle=String(firstWorkRequest?.content||'').replace(/^(?:я бы хотел(?:а)?|мне бы хотелось|мне нужно|мне нужен|мне нужна|хочу|хотел(?:а)? бы)\s*/i,'').replace(/^картину\b/i,'картина').replace(/[.!?]+$/,'').trim();
+    const fallbackTitle=String(firstWorkRequest?.content||'').replace(/^(?:я бы хотел(?:а)?|мне бы хотелось|мне нужно|мне нужен|мне нужна|хочу|хотел(?:а)? бы)\s*/i,'').replace(/^картину\b/i,'картина').replace(/\s+(?:хочу|мне нужно|мне бы хотелось|пожалуйста)$/i,'').replace(/[.!?]+$/,'').trim();
    const displayWorkTitle=String(details.work_title||o.subject||fallbackTitle||'Название формируется по переписке').trim();
    const infoGrid=aiAdminNode('div',undefined,'ai-order-info-grid');
    const titleInfo=aiAdminNode('div',undefined,'ai-order-info-card');
