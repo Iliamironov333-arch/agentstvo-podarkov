@@ -7063,15 +7063,15 @@ async function openSupportDestination(action) {
 
 function supportAssistantName(){return activeSupportAssistant === 'vip' ? 'Agent Pro' : 'Agent';}
 
-function showSupportThinkingBubble(){
+function showSupportThinkingBubble(statusText=''){
  const root=document.getElementById('supportChatLog');
  if(!root)return;
  const bubble=document.createElement('div');
  bubble.className='agent-thinking-bubble';
  bubble.setAttribute('role','status');
- bubble.setAttribute('aria-label',supportAssistantName()+' думает');
+ bubble.setAttribute('aria-label',statusText||supportAssistantName()+' думает');
  const label=document.createElement('strong');
- label.textContent=supportAssistantName()+' думает';
+ label.textContent=statusText||supportAssistantName()+' думает';
  const dots=document.createElement('span');
  dots.className='agent-thinking-dots';
  dots.setAttribute('aria-hidden','true');
@@ -7329,7 +7329,9 @@ async function sendSupport() {
    if (!activeSupportConversationId) throw new Error(result.textContent || 'Не удалось открыть диалог. Попробуй ещё раз.');
   }
   result.textContent = '';
-  showSupportThinkingBubble();
+  const activeChat=supportConversations.find(chat=>String(chat.id)===String(activeSupportConversationId));
+  const generatingChatTitle=!activeChat||!activeChat.title||activeChat.title==='Новый диалог';
+  showSupportThinkingBubble(generatingChatTitle?'Генерация названия чата':'');
   let imageUrl="";
   if(selectedImage){result.textContent="Загружаем фотографию для Agent…";const form=new FormData();form.append("image",selectedImage,selectedImage.name||"agent-photo");const uploaded=await apiFetch("/api/support/image-upload",{method:"POST",body:form});imageUrl=String(uploaded.image_url||"");if(!imageUrl)throw new Error("Сервер не вернул фотографию после загрузки.");result.textContent="Agent изучает фотографию…";}
   const data = await apiFetch('/api/support/chat',{method:'POST',body:JSON.stringify({message,conversation_id:activeSupportConversationId,...(imageUrl?{image_url:imageUrl}:{})})});
@@ -8136,8 +8138,8 @@ async function loadAiOrders(){
     card.append(photoArea);
    }
    const constructorEditors={};
-   const summary=aiAdminNode('textarea');summary.rows=4;summary.value=details.work_description||details.summary||(details.messages||[]).join('\n')+(details.change_requests?.length?'\n\nИзменения после согласования:\n'+details.change_requests.map(x=>x.text).join('\n'):'');summary.placeholder='Пожелания клиента';if(['approved','paid'].includes(o.status))summary.readOnly=true;if(details.constructor_version!==2)card.append(summary);
-   const subject=aiAdminNode('input');subject.value=details.constructor_version===2?(details.work_title||o.subject||''):o.subject||'';subject.placeholder='Название заказа';if(details.constructor_version===2||['approved','paid'].includes(o.status)){subject.readOnly=true;subject.title=details.constructor_version===2?'Название заполняет ИИ-помощник; редактирование через админ-панель отключено.':'После выставления счёта название заказа менять нельзя.';}card.append(subject);
+   const summary=aiAdminNode('textarea');summary.rows=4;summary.value=String(details.customer_wishes||'');summary.placeholder='Ожидание выбора концепции';if(!summary.value)summary.value='Ожидание выбора концепции';summary.readOnly=true;summary.title='Пожелание формируется автоматически из выбранной клиентом концепции и не редактируется вручную.';card.append(summary);
+   const subject=aiAdminNode('input');subject.value=String(details.work_title||o.subject||'');subject.placeholder='Название заказа';subject.readOnly=true;subject.title='Название заказа автоматически формирует ИИ-помощник по сути заказа.';card.append(subject);
    const price=aiAdminNode('input');price.type='number';price.min='280';price.max='800';price.value=o.approved_stars||o.estimated_stars||'';price.placeholder='Итоговая цена в Stars';card.append(price);
    const aiToggle=aiAdminNode('label',undefined,'admin-detail-line');aiToggle.style.cssText='display:flex;align-items:center;gap:9px;margin:8px 0';
    const aiCheck=document.createElement('input');aiCheck.type='checkbox';aiCheck.checked=details.ai_enabled!==false;aiCheck.disabled=!!o.chat_closed||details.chat_deleted===true;aiCheck.setAttribute('aria-label','Автоматические ответы ИИ по этому заказу');
@@ -8155,7 +8157,7 @@ async function loadAiOrders(){
    }
    if(o.status==='collecting'&&details.proposal_pending_customer===true)card.append(aiAdminNode('p','⏳ Предложение уже отправлено покупателю. Счёт станет доступен после явного согласия клиента и проверки владельцем.','notice'));
    if(o.status==='review'){
-    const save=aiAdminNode('button',details.constructor_version===2?'Сохранить цену':'Сохранить изменения','primary');save.addEventListener('click',async()=>{try{const payload={action:'update',id:o.id,approved_stars:Number(price.value)};if(details.constructor_version!==2){payload.subject=subject.value;payload.summary=summary.value;}await apiFetch('/api/admin/ai-orders',{method:'POST',body:JSON.stringify(payload)});toast(details.constructor_version===2?'Цена заказа сохранена.':'Заказ обновлён.');loadAiOrders();}catch(e){toast(e.message);}});card.append(save);
+    const save=aiAdminNode('button',details.constructor_version===2?'Сохранить цену':'Сохранить изменения','primary');save.addEventListener('click',async()=>{try{const payload={action:'update',id:o.id,approved_stars:Number(price.value)};await apiFetch('/api/admin/ai-orders',{method:'POST',body:JSON.stringify(payload)});toast(details.constructor_version===2?'Цена заказа сохранена.':'Заказ обновлён.');loadAiOrders();}catch(e){toast(e.message);}});card.append(save);
     if(adminSession?.root_owner&&details.customer_accepted===true){const approve=aiAdminNode('button','Отправить счёт покупателю','secondary');approve.addEventListener('click',async()=>{if(!confirm('Подтвердить заказ и отправить счёт покупателю в Telegram?'))return;try{await apiFetch('/api/admin/ai-orders',{method:'POST',body:JSON.stringify({action:'approve',id:o.id})});toast('Заказ подтверждён. Счёт отправлен покупателю в Telegram.');loadAiOrders();}catch(e){toast(e.message);}});card.append(approve);}
     const cancel=aiAdminNode('button','Отклонить заказ','secondary');cancel.addEventListener('click',()=>aiCancelOrder(o.id));card.append(cancel);
    }else if(['approved','paid'].includes(o.status)){
