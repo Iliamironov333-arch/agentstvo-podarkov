@@ -561,7 +561,10 @@ async function extractSelectedCustomerConcept(env,conversation){
     if(!response.ok)throw new Error("Selected concept extraction failed: "+response.status);
     let output=typeof data.output_text==="string"?data.output_text:"";
     if(!output&&Array.isArray(data.output))output=data.output.flatMap(x=>Array.isArray(x.content)?x.content:[]).filter(x=>x.type==="output_text"&&typeof x.text==="string").map(x=>x.text).join("\n");
-    const parsed=JSON.parse(String(output||"").trim());
+    const raw=String(output||"").trim();
+    const first=raw.indexOf("{"),last=raw.lastIndexOf("}");
+    if(first<0||last<=first)return "";
+    const parsed=JSON.parse(raw.slice(first,last+1));
     return String(parsed.selected_concept||"").replace(/\s+/g," ").trim().slice(0,1200);
   }catch(error){console.error("Selected concept extraction failed:",String(error).slice(0,220));return "";}
 }
@@ -1036,6 +1039,17 @@ async function getGlobalAiToneInstruction(env){
  // Group global_tone is read only by ai-moderator.js and never changes Agent / Agent Pro.
  return "Общий тон клиентского ИИ в Mini App: тёплый, дружелюбный, приветливый, внимательный и одновременно профессиональный. В начале нового диалога естественно поздоровайся и представься как помощник Агентства подарков; в продолжении диалога не повторяй приветствие механически. Поддерживай доброжелательный тон, используй короткие человеческие фразы («Конечно, можно!», «С удовольствием помогу», «Хорошая идея!») по смыслу, а не шаблонно. Уместно добавляй дружелюбные смайлики 😊✨💛, обычно не более одного-двух в сообщении. Не будь сухим, канцелярским или навязчиво восторженным. Всегда обращайся к покупателям на «Вы», используй вежливые формы «Вы», «Вам», «Ваш». Не используй фамильярные формы или обращение на «ты».";
 }
+function fallbackCraftWorkTitle(messages){
+ const userMessages=(Array.isArray(messages)?messages:[]).filter(m=>m&&m.role==="user").map(m=>String(m.content||"").replace(/\s+/g," ").trim()).filter(Boolean);
+ const preferred=userMessages.find(text=>/(картин|рисунк|открытк|поделк|подар|букет|игруш|композиц|панно|портрет|декор|свеч|альбом)/i.test(text));
+ let title=String(preferred||userMessages[0]||"").slice(0,220);
+ title=title.replace(/^(?:здравствуйте[,! ]*)?(?:я бы хотел(?:а)?|мне бы хотелось|мне нужно|мне нужен|мне нужна|хочу|хотел(?:а)? бы|можно ли сделать|можете сделать|можете нарисовать|пожалуйста[, ]*)\s*/i,"");
+ title=title.replace(/^(?:сделать|создать|нарисовать|изготовить)\s+/i,"");
+ title=title.replace(/[.!?]+$/,"").trim();
+ title=title.replace(/^картину\b/i,"картина").replace(/^открытку\b/i,"открытка").replace(/^поделку\b/i,"поделка");
+ if(!title)return "";
+ return (title.charAt(0).toLocaleUpperCase("ru-RU")+title.slice(1)).slice(0,120);
+}
 async function createCraftAnswer(env,messages,existingOrderContext=null){
  if(!env.AI)throw new Error("ИИ-мастерская временно не подключена.");
  const assistantTurns=messages.filter(m=>m.role==="assistant").length;
@@ -1073,7 +1087,7 @@ async function createCraftAnswer(env,messages,existingOrderContext=null){
   answer=answer.trim();const ready=answer.startsWith("[READY]");answer=answer.replace(/^\[(?:READY|ASK)\]\s*/,"");
   const titleMatch=answer.match(/\[\[WORK_TITLE:([\s\S]*?)\]\]/i);
   const descriptionMatch=answer.match(/\[\[WORK_DESCRIPTION:([\s\S]*?)\]\]/i);
-  const workTitle=String(titleMatch?.[1]||"").replace(/\s+/g," ").trim().slice(0,120);
+  const workTitle=String(titleMatch?.[1]||"").replace(/\s+/g," ").trim().slice(0,120)||fallbackCraftWorkTitle(messages);
   const workDescription=String(descriptionMatch?.[1]||"").replace(/\s+/g," ").trim().slice(0,1200);
   if(titleMatch)answer=answer.replace(titleMatch[0],"").trim();
   if(descriptionMatch)answer=answer.replace(descriptionMatch[0],"").trim();
@@ -4778,7 +4792,7 @@ bundle.source="miniapp_workshop";bundle.summary=notificationBody;bundle.estimate
             const messageId=Number(row.group_message_id||0);
             group_url="https://t.me/c/"+internal+(messageId>0?"/"+messageId:"");
           }
-          return {id:row.id,order_id:row.order_id||null,subject:"Авторская работа",source,status:row.status,created_at:row.created_at,updated_at:row.updated_at,
+          return {id:row.id,order_id:row.order_id||null,subject:String(details.work_title||row.subject||"Авторская работа"),work_title:String(details.work_title||row.subject||""),work_description:String(details.work_description||""),customer_wishes:String(details.customer_wishes||""),source,status:row.status,created_at:row.created_at,updated_at:row.updated_at,
             estimated_stars:Number(row.estimated_stars||0),approved_stars:Number(row.approved_stars||0),
             support_conversation_id:source==="miniapp_support_chat"?String(details.support_conversation_id||""):null,delivery_method:details.delivery_method||null,
             delivery_address:row.delivery_address||details.delivery_quote?.address||details.delivery_address||null,distance_km:Number(row.distance_km??details.delivery_quote?.distance_km??0),delivery_stars:Number(row.delivery_stars??details.delivery_quote?.delivery_stars??0),
