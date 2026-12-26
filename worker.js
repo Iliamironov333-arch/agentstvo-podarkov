@@ -4887,7 +4887,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
             return json({ok:true,reply:deliveryReply,ready:false,status:"collecting",draft_id:draftId,estimated_stars:estimatedStars,offer_pending:previous.proposal_pending_customer===true,conversation},200,origin);
           }
           if(existing&&previous.proposal_pending_customer===true&&await classifyCraftOrderAcceptance(env,conversation)){
-            previous.customer_wishes=await extractSelectedCustomerConcept(env,conversation);
+            if(!previous.customer_wishes)previous.customer_wishes=await extractSelectedCustomerConcept(env,conversation);
             const acceptedReply="Спасибо! Ваше согласие записано. Я передал выбранную концепцию владельцу Агентства для проверки описания и окончательной цены. После подтверждения Вы получите дальнейшие инструкции. ✨";
             conversation.push({role:"assistant",content:acceptedReply});conversation=conversation.slice(-24);
             const details={...previous,source:"miniapp_workshop",ai_enabled:true,proposal_pending_customer:false,customer_accepted:true,customer_accepted_at:new Date().toISOString(),conversation,owner_messages:ownerMessages};
@@ -4904,7 +4904,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
           let offerPending=false;
           if(result.ready){
             const estimate=await estimateCustomOrderPrice(env,{source:"miniapp_workshop",conversation:aiMessages,proposal:result.reply},200);
-            estimatedStars=estimate.price_stars;reply=buildCraftOfferReply(reply,estimatedStars);offerPending=false;previous.concept_selection_pending=true;previous.delivery_choice_pending=false;previous.proposal_pending_customer=false;
+            estimatedStars=estimate.price_stars;reply=buildCraftOfferReply(reply,estimatedStars);offerPending=true;previous.concept_selection_pending=true;previous.delivery_choice_pending=false;previous.proposal_pending_customer=false;
             previous.estimate_note=String(estimate.note||"").slice(0,180);
           }
           conversation.push({role:"assistant",content:reply.slice(0,1200)});conversation=conversation.slice(-24);
@@ -4995,7 +4995,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
           return json({ok:true,reply,conversation:details.conversation,status:"collecting",estimated_stars:draft.estimated_stars||0,delivery_method:details.delivery_method||null},200,origin);
         }
         if(draft.status==="collecting"&&details.proposal_pending_customer===true&&await classifyCraftOrderAcceptance(env,details.conversation)){
-          details.customer_wishes=await extractSelectedCustomerConcept(env,details.conversation);
+          if(!details.customer_wishes)details.customer_wishes=await extractSelectedCustomerConcept(env,details.conversation);
           reply="Спасибо! Ваше согласие записано. Я передал выбранную концепцию владельцу Агентства для проверки описания и окончательной цены. После подтверждения Вы получите дальнейшие инструкции. ✨";
           details.proposal_pending_customer=false;details.customer_accepted=true;details.customer_accepted_at=new Date().toISOString();nextStatus="review";
           await notifyOwner(env,"🎁 ПОКУПАТЕЛЬ СОГЛАСИЛСЯ ОФОРМИТЬ ИНДИВИДУАЛЬНЫЙ ЗАКАЗ\nID: "+draftId+"\nКлиент: "+telegramId+"\nПредварительная оценка: "+estimatedStars+" ⭐\n"+aiDeliverySummary(details)+"\n\nПокупатель явно согласился с предложением. Проверьте описание и цену в Админ-панели → ИИ-заказы.");
@@ -5339,7 +5339,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
               try{const quote=await calculateDeliveryQuote(message,false);draftDetails.delivery_quote=quote;draftDetails.delivery_address=quote.address;draftDetails.delivery_address_pending=false;draftDetails.proposal_pending_customer=true;craftReply="Адрес проверен!\n\n"+aiDeliverySummary(draftDetails)+"\n\nЕсли всё верно, ответьте «Да, оформляем». Если нужно изменить адрес — отправьте новый.";}
               catch(error){craftReply=String(error?.message||"Не удалось рассчитать доставку.")+"\nПожалуйста, отправьте адрес ещё раз.";}
             }else if(customerAccepted){
-              draftDetails.customer_wishes=await extractSelectedCustomerConcept(env,draftConversation);
+              if(!draftDetails.customer_wishes)draftDetails.customer_wishes=await extractSelectedCustomerConcept(env,draftConversation);
               draftDetails.proposal_pending_customer=false;draftDetails.customer_accepted=true;draftDetails.customer_accepted_at=new Date().toISOString();status="review";
               craftReply="Спасибо! Ваше согласие записано. Я передал выбранную концепцию владельцу Агентства для проверки описания и окончательной цены. После подтверждения Вы получите дальнейшие инструкции. ✨";
             }else{
