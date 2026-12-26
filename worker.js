@@ -1027,8 +1027,8 @@ async function classifyCraftOrderAcceptance(env, conversation) {
  }catch(error){console.error("Craft order intent classification failed:",String(error).slice(0,250));return false;}
 }
 function buildCraftOfferReply(reply, priceStars) {
- return String(reply||"Предлагаю этот вариант индивидуальной работы.").trim().slice(0,5000)
-  + "\n\nПредварительная оценка: " + Number(priceStars) + " ⭐. Это не окончательная цена — её проверит владелец Агентства.\nЕсли Вы хотите передать именно этот вариант владельцу на проверку, подтвердите это любыми понятными словами. Если хотите что-то изменить или уточнить, просто напишите об этом.";
+ return String(reply||"Предлагаю несколько концепций индивидуальной работы.").trim().slice(0,5000)
+  + "\n\nПредварительная оценка: " + Number(priceStars) + " ⭐. Это не окончательная цена — её проверит владелец Агентства.\nПожалуйста, выберите одну из предложенных концепций: напишите её номер или коротко опишите понравившийся вариант. Если хотите изменить детали, просто напишите об этом.";
 }
 
 async function getGlobalAiToneInstruction(env){
@@ -4854,6 +4854,15 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
             await notifyOwner(env,"💬 Новое сообщение в заказе ИИ-помощника (автоответы выключены)\nЗаказ: "+draftId+"\nПокупатель: "+telegramId+"\n\n"+String(latest.content||"").slice(0,700)+"\n\nОтветьте вручную в Админ-панели → ИИ-заказы.");
             return json({ok:true,reply:handoff,ready:false,questions_used:conversation.filter(m=>m.role==="user").length,draft_id:draftId,estimated_stars:estimatedStars,ai_enabled:false,handoff:true,conversation},200,origin);
           }
+          if(existing&&previous.concept_selection_pending===true){
+            const selectedConcept=await extractSelectedCustomerConcept(env,conversation);let conceptReply;
+            if(selectedConcept){previous.customer_wishes=selectedConcept;previous.concept_selection_pending=false;previous.delivery_choice_pending=true;conceptReply="Выбранная концепция сохранена в пожеланиях к заказу. Теперь выберите способ получения.\n\n"+aiDeliveryChoicePrompt();}
+            else conceptReply="Пожалуйста, выберите одну из предложенных концепций — укажите её номер или коротко опишите понравившийся вариант. Если ни один вариант не подходит, напишите, что изменить.";
+            conversation.push({role:"assistant",content:conceptReply});conversation=conversation.slice(-24);
+            const details={...previous,source:"miniapp_workshop",conversation,owner_messages:ownerMessages};
+            await env.DB.prepare("UPDATE ai_order_drafts SET details_json=?,updated_at=CURRENT_TIMESTAMP,last_activity_at=CURRENT_TIMESTAMP WHERE id=? AND telegram_id=? AND status='collecting'").bind(JSON.stringify(details),draftId,String(telegramId)).run();
+            return json({ok:true,reply:conceptReply,ready:false,status:"collecting",draft_id:draftId,estimated_stars:estimatedStars,offer_pending:false,conversation},200,origin);
+          }
           if(existing&&previous.delivery_choice_pending===true){
             const method=parseAiDeliveryMethod(latest.content);let deliveryReply;
             if(!method)deliveryReply="Пожалуйста, выберите способ получения.\n\n"+aiDeliveryChoicePrompt();
@@ -4895,7 +4904,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
           let offerPending=false;
           if(result.ready){
             const estimate=await estimateCustomOrderPrice(env,{source:"miniapp_workshop",conversation:aiMessages,proposal:result.reply},200);
-            estimatedStars=estimate.price_stars;reply=buildCraftOfferReply(reply,estimatedStars)+"\n\n"+aiDeliveryChoicePrompt();offerPending=true;previous.delivery_choice_pending=true;previous.proposal_pending_customer=false;
+            estimatedStars=estimate.price_stars;reply=buildCraftOfferReply(reply,estimatedStars);offerPending=false;previous.concept_selection_pending=true;previous.delivery_choice_pending=false;previous.proposal_pending_customer=false;
             previous.estimate_note=String(estimate.note||"").slice(0,180);
           }
           conversation.push({role:"assistant",content:reply.slice(0,1200)});conversation=conversation.slice(-24);
@@ -4961,6 +4970,14 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
          details.conversation.push({role:"user",content:message});details.conversation=details.conversation.slice(-24);
         details.owner_messages=Array.isArray(details.owner_messages)?details.owner_messages.slice(-12):[];
         let reply=null,handoff=false,nextStatus=draft.status,estimatedStars=Number(draft.estimated_stars||0);
+        if(draft.status==="collecting"&&details.concept_selection_pending===true){
+          const selectedConcept=await extractSelectedCustomerConcept(env,details.conversation);
+          if(selectedConcept){details.customer_wishes=selectedConcept;details.concept_selection_pending=false;details.delivery_choice_pending=true;reply="Выбранная концепция сохранена в пожеланиях к заказу. Теперь выберите способ получения.\n\n"+aiDeliveryChoicePrompt();}
+          else reply="Пожалуйста, выберите одну из предложенных концепций — укажите её номер или коротко опишите понравившийся вариант. Если ни один вариант не подходит, напишите, что изменить.";
+          details.conversation.push({role:"assistant",content:reply});details.conversation=details.conversation.slice(-24);
+          await env.DB.prepare("UPDATE ai_order_drafts SET details_json=?,updated_at=CURRENT_TIMESTAMP,last_activity_at=CURRENT_TIMESTAMP WHERE id=? AND telegram_id=? AND status='collecting'").bind(JSON.stringify(details),draftId,String(telegramId)).run();
+          return json({ok:true,reply,conversation:details.conversation,status:"collecting",estimated_stars:draft.estimated_stars||0,delivery_method:details.delivery_method||null},200,origin);
+        }
         if(draft.status==="collecting"&&details.delivery_choice_pending===true){
           const method=parseAiDeliveryMethod(message);
           if(method==="pickup"){details.delivery_method="pickup";details.delivery_address="Самовывоз — пункт выдачи: Новаторов, 8";details.delivery_quote={address:details.delivery_address,distance_km:0,delivery_stars:0,total_delivery_stars:0};details.delivery_choice_pending=false;details.proposal_pending_customer=true;reply=aiDeliverySummary(details)+"\n\nПроверьте, пожалуйста, всё ли верно. Если да, напишите «Да, оформляем».";}
@@ -4990,7 +5007,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
             const answer=await createCraftAnswer(env,aiMessages,details.constructor_version===2?details:null);if(answer.work_title)details.work_title=answer.work_title;if(answer.work_description)details.work_description=answer.work_description;reply=answer.reply;
             if(answer.ready){
               const estimate=await estimateCustomOrderPrice(env,{source:"miniapp_workshop",conversation:aiMessages,proposal:answer.reply},200);
-              estimatedStars=estimate.price_stars;reply=buildCraftOfferReply(reply,estimatedStars);details.proposal_pending_customer=true;
+              estimatedStars=estimate.price_stars;reply=buildCraftOfferReply(reply,estimatedStars);details.concept_selection_pending=true;details.delivery_choice_pending=false;details.proposal_pending_customer=false;
               details.estimate_note=String(estimate.note||"").slice(0,180);
             }else details.proposal_pending_customer=false;
           }else{
@@ -5297,13 +5314,20 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
               .slice(-24).map(item => ({ role: item.role === "owner" ? "assistant" : item.role, content: String(item.content || "").slice(0,1500) }));
             let craftReply = "";
             let offerReady = false;
+            const conceptSelectionPending=!!(activeCraftDraft&&draftDetails.concept_selection_pending===true);
             const deliveryChoicePending=!!(activeCraftDraft&&draftDetails.delivery_choice_pending===true);
             const deliveryAddressPending=!!(activeCraftDraft&&draftDetails.delivery_address_pending===true);
             const chosenDeliveryMethod=deliveryChoicePending?parseAiDeliveryMethod(message):null;
-            const customerAccepted = !!(!deliveryChoicePending&&!deliveryAddressPending&&activeCraftDraft&&draftDetails.proposal_pending_customer===true&&await classifyCraftOrderAcceptance(env,draftConversation));
+            const customerAccepted = !!(!conceptSelectionPending&&!deliveryChoicePending&&!deliveryAddressPending&&activeCraftDraft&&draftDetails.proposal_pending_customer===true&&await classifyCraftOrderAcceptance(env,draftConversation));
             let estimatedStars = Number(activeCraftDraft?.estimated_stars || 0);
             let status = "collecting";
-            if(deliveryChoicePending){
+            if(conceptSelectionPending){
+              const selectedConcept=await extractSelectedCustomerConcept(env,draftConversation);
+              if(selectedConcept){
+                draftDetails.customer_wishes=selectedConcept;draftDetails.concept_selection_pending=false;draftDetails.delivery_choice_pending=true;
+                craftReply="Выбранная концепция сохранена в пожеланиях к заказу. Теперь выберите способ получения.\n\n"+aiDeliveryChoicePrompt();
+              }else craftReply="Пожалуйста, выберите одну из предложенных концепций — укажите её номер или коротко опишите понравившийся вариант. Если ни один вариант не подходит, напишите, что изменить.";
+            }else if(deliveryChoicePending){
               if(chosenDeliveryMethod==="pickup"){
                 draftDetails.delivery_method="pickup";draftDetails.delivery_address="Самовывоз — пункт выдачи: Новаторов, 8";draftDetails.delivery_quote={address:draftDetails.delivery_address,distance_km:0,delivery_stars:0,total_delivery_stars:0};draftDetails.delivery_choice_pending=false;draftDetails.proposal_pending_customer=true;
                 craftReply=aiDeliverySummary(draftDetails)+"\n\nПроверьте, пожалуйста, всё ли верно. Если да, напишите «Да, оформляем».";
@@ -5326,7 +5350,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
               if(craftResult.ready){
                 const estimate=await estimateCustomOrderPrice(env,{source:"miniapp_support_chat",conversation:aiMessages,proposal:craftReply},200);
                 estimatedStars=estimate.price_stars;draftDetails.estimate_note=String(estimate.note||"").slice(0,180);
-                craftReply=buildCraftOfferReply(craftReply,estimatedStars)+"\n\n"+aiDeliveryChoicePrompt();offerReady=true;draftDetails.delivery_choice_pending=true;draftDetails.proposal_pending_customer=false;
+                craftReply=buildCraftOfferReply(craftReply,estimatedStars);offerReady=true;draftDetails.concept_selection_pending=true;draftDetails.delivery_choice_pending=false;draftDetails.proposal_pending_customer=false;
               }
             }
             draftConversation.push({ role: "assistant", content: craftReply.slice(0,1200) });
