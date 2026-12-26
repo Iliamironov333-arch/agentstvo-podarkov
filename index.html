@@ -8139,7 +8139,7 @@ async function loadAiOrders(){
    }
    const constructorEditors={};
    const summary=aiAdminNode('textarea');summary.rows=4;summary.value=String(details.customer_wishes||'');summary.placeholder='Ожидание выбора концепции';if(!summary.value)summary.value='Ожидание выбора концепции';summary.readOnly=true;summary.title='Пожелание формируется автоматически из выбранной клиентом концепции и не редактируется вручную.';card.append(summary);
-   const subject=aiAdminNode('input');subject.value=String(details.work_title||o.subject||'');subject.placeholder='Название заказа';subject.readOnly=true;subject.title='Название заказа автоматически формирует ИИ-помощник по сути заказа.';card.append(subject);
+   const subject=aiAdminNode('input');subject.value=String(details.work_title||((details.constructor_version===2||['miniapp_support_chat','miniapp_workshop'].includes(details.source))?'':(o.subject||'')));subject.placeholder='Название формирует ИИ-помощник';subject.readOnly=true;subject.title='Название заказа автоматически формирует ИИ-помощник по сути заказа.';card.append(subject);
    const price=aiAdminNode('input');price.type='number';price.min='280';price.max='800';price.value=o.approved_stars||o.estimated_stars||'';price.placeholder='Итоговая цена в Stars';card.append(price);
    const aiToggle=aiAdminNode('label',undefined,'admin-detail-line');aiToggle.style.cssText='display:flex;align-items:center;gap:9px;margin:8px 0';
    const aiCheck=document.createElement('input');aiCheck.type='checkbox';aiCheck.checked=details.ai_enabled!==false;aiCheck.disabled=!!o.chat_closed||details.chat_deleted===true;aiCheck.setAttribute('aria-label','Автоматические ответы ИИ по этому заказу');
