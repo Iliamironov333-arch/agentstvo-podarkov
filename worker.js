@@ -5076,7 +5076,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
           }
           details.conversation.push({role:"assistant",content:String(reply||"Конечно, помогу с Вашим заказом. 😊").slice(0,1200)});details.conversation=details.conversation.slice(-24);
           const subject=String(details.work_title||draft.subject||"Авторская работа").slice(0,120);
-          await env.DB.prepare("UPDATE ai_order_drafts SET subject=?,details_json=?,estimated_stars=?,updated_at=CURRENT_TIMESTAMP,last_activity_at=CURRENT_TIMESTAMP WHERE id=? AND telegram_id=?").bind(subject,JSON.stringify(details).slice(0,20000),estimatedStars,draftId,String(telegramId)).run();
+          await env.DB.prepare("UPDATE ai_order_drafts SET subject=?,details_json=?,estimated_stars=?,approved_stars=CASE WHEN ?=1 THEN 0 ELSE approved_stars END,updated_at=CURRENT_TIMESTAMP,last_activity_at=CURRENT_TIMESTAMP WHERE id=? AND telegram_id=?").bind(subject,JSON.stringify(details).slice(0,20000),estimatedStars,changed&&!invoiceSent?1:0,draftId,String(telegramId)).run();
           return json({ok:true,reply,conversation:details.conversation,status:draft.status,estimated_stars:estimatedStars,constructor_order:true,updated:changed,handoff},200,origin);
         }
         if(draft.status==="collecting"&&details.concept_selection_pending===true){
