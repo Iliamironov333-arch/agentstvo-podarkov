@@ -1065,6 +1065,13 @@ function fallbackCraftWorkTitle(messages){
  return (title.charAt(0).toLocaleUpperCase("ru-RU")+title.slice(1)).slice(0,120);
 }
 
+function normalizeStoredOrderConversation(messages){
+ return (Array.isArray(messages)?messages:[]).map(item=>{
+  if(!item||typeof item!=="object")return item;
+  if(typeof item.content!=="string"||item.role==="user")return item;
+  return {...item,content:item.content.replace(/\\+n/g,"\n").replace(/\\+r/g,"")};
+ });
+}
 async function createConstructorOrderEditAnswer(env,history,details){
  const instructions=[
   await getGlobalAiToneInstruction(env),
@@ -1074,7 +1081,7 @@ async function createConstructorOrderEditAnswer(env,history,details){
   "Не меняй цену, статус, оплату и идентификатор заказа. Предварительную цену пересчитает сервер только после реального изменения параметров; окончательную цену устанавливает владелец.",
   "Если счёт уже отправлен (статус approved или paid), не меняй work_title и work_description. Не выдумывай значения и не изменяй параметры, которых покупатель не просил менять.",
   "Разрешённые поля updates: work_title, work_description, palette_groups, colors, format, detail, mood, inscription, packaging, paper, ribbon, custom_ribbon, desired_date, delivery_method, delivery_address, delivery_details, delivery_note, design_notes, customer_wishes.",
-  "Для design_notes и customer_wishes записывай только конкретные новые пожелания покупателя. Для массива palette_groups используй bright,pastel,warm,cold,metallic,choice; для colors — red,burgundy,orange,yellow,green,lightblue,blue,violet,brown,turquoise,pink,white,black,gray,beige,gold,silver,choice. Формат только А2,А3,А4,А5; detail только simple,medium,detailed; mood только joyful,gentle,romantic,festive,calm,mysterious; delivery_method только pickup или delivery.",
+  "Для массивов palette_groups и colors при добавлении возвращай полный итоговый список, сохраняя прежние значения, если покупатель явно не просит убрать их. Для design_notes и customer_wishes записывай только конкретные новые пожелания покупателя. Для массива palette_groups используй bright,pastel,warm,cold,metallic,choice; для colors — red,burgundy,orange,yellow,green,lightblue,blue,violet,brown,turquoise,pink,white,black,gray,beige,gold,silver,choice. Формат только А2,А3,А4,А5; detail только simple,medium,detailed; mood только joyful,gentle,romantic,festive,calm,mysterious; delivery_method только pickup или delivery.",
   "Верни строго JSON без Markdown: {\"reply\":\"дружелюбный ответ покупателю\",\"updates\":{}}. Если изменения не нужны, верни пустой объект updates. Не задавай встречных вопросов. Если можно разумно применить пожелание как design_notes, сделай это.",
   "Текущие сохранённые данные заказа: "+JSON.stringify(details).slice(0,6500)
  ].join("\n");
@@ -4986,7 +4993,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
         const expiryBase=draft.status==="paid"?(draft.paid_at||draft.updated_at):draft.status==="cancelled"?(details.terminal_at||draft.updated_at):(draft.last_activity_at||draft.updated_at);
         const expired=!!(await env.DB.prepare("SELECT 1 AS expired WHERE datetime(?)<=datetime('now','-3 days')").bind(expiryBase).first());
         // История заказа и переписка остаются доступны после трёх дней.
-        return json({ok:true,messages:Array.isArray(details.owner_messages)?details.owner_messages:[],conversation:Array.isArray(details.conversation)?details.conversation:[],status:draft.status,closed:false,change_window_expired:expired,subject:draft.subject,estimated_stars:draft.estimated_stars,approved_stars:draft.approved_stars,ai_enabled:details.ai_enabled!==false,constructor_order:Number(details.constructor_version)===2},200,origin);
+        return json({ok:true,messages:normalizeStoredOrderConversation(details.owner_messages),conversation:normalizeStoredOrderConversation(details.conversation),status:draft.status,closed:false,change_window_expired:expired,subject:draft.subject,estimated_stars:draft.estimated_stars,approved_stars:draft.approved_stars,ai_enabled:details.ai_enabled!==false,constructor_order:Number(details.constructor_version)===2},200,origin);
       }
       if (path === "/api/craft/messages" && method === "POST") {
         const b=await readJson(request),draftId=String(b.draft_id||"").slice(0,80),message=typeof b.message==="string"?b.message.trim().slice(0,1500):"";
@@ -4998,7 +5005,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
         const expiryBase=draft.status==="paid"?(draft.paid_at||draft.updated_at):draft.status==="cancelled"?(details.terminal_at||draft.updated_at):(draft.last_activity_at||draft.updated_at);
         const changeWindowExpired=details.change_window_expired===true||!!(await env.DB.prepare("SELECT 1 AS expired WHERE datetime(?)<=datetime('now','-3 days')").bind(expiryBase).first());
         if(!["collecting","review","approved","paid"].includes(draft.status))return json({error:"Заказ завершён. Новые сообщения больше не принимаются."},410,origin);
-        details.conversation=Array.isArray(details.conversation)?details.conversation:[];
+        details.conversation=normalizeStoredOrderConversation(details.conversation);
         if(changeWindowExpired){
           details.change_window_expired=true;
           const changeIntent=/(?:поменя|измен|замени|добавь|убери|исправь|передел|другую работу|новую работу|ещ[её] одну работу|заказать ещё|заказать еще|новый заказ)/i.test(message);
