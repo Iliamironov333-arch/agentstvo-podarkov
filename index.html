@@ -8212,6 +8212,29 @@ async function loadAiOrders(){
    descriptionInfo.append(aiAdminNode('span','ОПИСАНИЕ РАБОТЫ','ai-order-info-label'));
    descriptionInfo.append(aiAdminNode('strong',String(details.work_description||details.summary||'Пока собираются пожелания'),'ai-order-info-value'));
    infoGrid.append(titleInfo,wishesInfo,descriptionInfo);card.append(infoGrid);
+   if(Number(details.constructor_version)===2){
+    const specs=aiAdminNode('div',undefined,'ai-order-info-grid');
+    const addSpec=(label,value)=>{if(value===undefined||value===null||String(value).trim()==='')return;const item=aiAdminNode('div',undefined,'ai-order-info-card');item.append(aiAdminNode('span',label,'ai-order-info-label'));item.append(aiAdminNode('strong',String(value),'ai-order-info-value'));specs.append(item);};
+    const paletteNames={bright:'Яркая',pastel:'Пастельная',warm:'Тёплая',cold:'Холодная',metallic:'Золотая и серебряная',choice:'Своя гамма'};
+    const colorNames={red:'Красный',burgundy:'Бордовый',orange:'Оранжевый',yellow:'Жёлтый',green:'Зелёный',lightblue:'Голубой',blue:'Синий',violet:'Фиолетовый',brown:'Коричневый',turquoise:'Бирюзовый',pink:'Розовый',white:'Белый',black:'Чёрный',gray:'Серый',beige:'Бежевый',gold:'Золотой',silver:'Серебряный',choice:'Свой цвет'};
+    const detailNames={simple:'Простая',medium:'Средняя',detailed:'Высокая'};
+    const moodNames={joyful:'Радостное',gentle:'Нежное',romantic:'Романтичное',festive:'Праздничное',calm:'Спокойное',mysterious:'Таинственное'};
+    const inscription=details.inscription||{};
+    addSpec('ЦВЕТОВАЯ ГАММА',(details.palette_groups||[]).map(x=>paletteNames[x]||x).join(', '));
+    addSpec('ВЫБРАННЫЕ ЦВЕТА',(details.colors||[]).map(x=>colorNames[x]||x).join(', '));
+    addSpec('ФОРМАТ',details.format);
+    addSpec('ДЕТАЛИЗАЦИЯ',detailNames[details.detail]||details.detail);
+    addSpec('НАСТРОЕНИЕ',moodNames[details.mood]||details.mood);
+    addSpec('НАДПИСЬ',[inscription.name,inscription.greeting,inscription.wish,inscription.phrase].filter(Boolean).join(' · '));
+    addSpec('УПАКОВКА',details.packaging==='premium'?'Премиум':'Базовая');
+    if(details.packaging==='premium'){addSpec('БУМАГА',details.paper);addSpec('ЛЕНТОЧКА',(details.ribbon||'')+(details.custom_ribbon?' · '+details.custom_ribbon:''));}
+    addSpec('ДАТА ГОТОВНОСТИ',details.desired_date);
+    addSpec('ПОЛУЧЕНИЕ',details.delivery_method==='pickup'?'Самовывоз · Новаторов, 8':details.delivery_quote?.address||details.delivery_address||'Доставка');
+    addSpec('ПОДЪЕЗД / ЭТАЖ / КВАРТИРА',details.delivery_details);
+    addSpec('КОММЕНТАРИЙ К ПОЛУЧЕНИЮ',details.delivery_note);
+    addSpec('ДОПОЛНИТЕЛЬНЫЕ ПОЖЕЛАНИЯ',details.customer_wishes);
+    if(specs.childElementCount)card.append(specs);
+   }
    const price=aiAdminNode('input');price.type='number';price.min='280';price.max='800';price.value=o.approved_stars||o.estimated_stars||'';price.placeholder='Итоговая цена в Stars';card.append(price);
    const aiToggle=aiAdminNode('label',undefined,'admin-detail-line');aiToggle.style.cssText='display:flex;align-items:center;gap:9px;margin:8px 0';
    const aiCheck=document.createElement('input');aiCheck.type='checkbox';aiCheck.checked=details.ai_enabled!==false;aiCheck.disabled=!!o.chat_closed||details.chat_deleted===true;aiCheck.setAttribute('aria-label','Автоматические ответы ИИ по этому заказу');
