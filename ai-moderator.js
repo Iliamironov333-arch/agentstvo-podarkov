@@ -1698,6 +1698,20 @@ async function handleAiAdminRoute(path,method,request,env,telegramId,rootOwner,p
   }
   if(path==="/api/admin/ai-orders" && method==="GET") {
     if(!has("ai_orders_view"))return aiJson({error:"Недостаточно прав."},403);
+    // Promote legacy constructor submissions: their parameters and delivery are already complete.
+    const legacyDrafts=await env.DB.prepare("SELECT id,details_json FROM ai_order_drafts WHERE status='collecting'").all();
+    for(const row of legacyDrafts.results||[]){
+      let details={};try{details=JSON.parse(row.details_json||"{}");}catch{}
+      if(Number(details.constructor_version)!==2)continue;
+      details.concept_selection_pending=false;
+      details.delivery_choice_pending=false;
+      details.delivery_address_pending=false;
+      details.proposal_pending_customer=false;
+      details.customer_accepted=true;
+      details.customer_accepted_at=details.customer_accepted_at||new Date().toISOString();
+      await env.DB.prepare("UPDATE ai_order_drafts SET status='review',details_json=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='collecting'")
+        .bind(JSON.stringify(details).slice(0,20000),row.id).run();
+    }
     const [draftRows,bundleRows]=await Promise.all([
       env.DB.prepare("SELECT d.*,o.payment_status,o.paid_at,o.total_stars AS final_total_stars,o.discount_stars AS order_discount_stars,o.promo_code AS order_promo_code,0 AS chat_closed,'ai_draft' AS record_type FROM ai_order_drafts d LEFT JOIN orders o ON o.id=d.order_id WHERE d.status IN ('collecting','review','approved','paid','cancelled') ORDER BY d.created_at DESC LIMIT 100").all(),
       env.DB.prepare("SELECT COALESCE(o.id,b.order_id,b.id) AS id,o.id AS order_id,b.telegram_id,u.first_name,u.username,COALESCE(o.product_title,b.title,'Подарочный набор') AS subject,COALESCE(o.total_stars,0) AS approved_stars,COALESCE(o.total_stars,0) AS estimated_stars,o.payment_status,o.paid_at,COALESCE(o.created_at,b.updated_at,b.created_at) AS created_at,CASE WHEN b.status='cancelled' OR o.payment_status IN ('cancelled','refunded') THEN 'cancelled' WHEN o.payment_status='paid' THEN 'paid' ELSE 'ordered' END AS status,b.bundle_json AS details_json,'gift_bundle' AS record_type FROM gift_bundles b LEFT JOIN orders o ON o.id=b.order_id AND o.telegram_id=b.telegram_id LEFT JOIN users u ON u.telegram_id=b.telegram_id WHERE b.status IN ('ordered','cancelled') ORDER BY COALESCE(o.created_at,b.updated_at,b.created_at) DESC LIMIT 100").all()
