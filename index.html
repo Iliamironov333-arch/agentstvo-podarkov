@@ -7307,6 +7307,7 @@ async function openCraftOrderDraft(id){
  if(input)input.placeholder='Напишите сообщение по этому заказу…';
  if(send){send.disabled=true;send.textContent='Загружаем заказ…';}
  if(status)status.textContent='Загружаем сохранённые параметры заказа…';
+ let loaded=false;
  try{
   const d=await apiFetch('/api/craft/messages?draft_id='+encodeURIComponent(craftDraftId));
   craftMessages=Array.isArray(d.conversation)?d.conversation:[];
@@ -7315,10 +7316,10 @@ async function openCraftOrderDraft(id){
   craftConversationReady=d.constructor_order===true||['review','approved','paid'].includes(d.status)||d.change_window_expired===true;
   if(status)status.textContent=d.constructor_order?'Это чат Вашего заказа из конструктора. Все параметры уже сохранены — здесь можно попросить внести изменения. 💬':craftConversationReady?'Продолжайте переписку по существующему заказу.':'Незавершённый заказ восстановлен. Продолжайте диалог.';
   if(send)send.textContent=craftConversationReady?'Отправить сообщение':'Отправить ответ';
-  renderCraftChat();startCraftPolling();
+  renderCraftChat();startCraftPolling();loaded=true;
  }catch(error){
   if(status)status.textContent=error.message||'Не удалось открыть чат этого заказа.';
- }finally{if(send)send.disabled=false;}
+ }finally{if(send)send.disabled=!loaded;}
 }
 async function openCraftInAssistant(){
  showSeasonalBottomMoment('order');
@@ -7493,7 +7494,7 @@ async function sendCraftMessage(){
   if(craftConversationReady){
    const d=await apiFetch('/api/craft/messages',{method:'POST',body:JSON.stringify({draft_id:craftDraftId,message})});
    craftMessages=Array.isArray(d.conversation)?d.conversation:[...craftMessages,{role:'user',content:message}];craftAiEnabled=d.ai_enabled!==false;
-   status.textContent=d.handoff?'Сообщение сохранено. Автоответы ИИ выключены — владелец сможет ответить вручную. 💬':'ИИ ответил в чате этого заказа. 💬';
+   status.textContent=d.handoff?'Сообщение сохранено. Автоответы ИИ выключены — владелец сможет ответить вручную. 💬':d.updated?'Изменения сохранены в данных заказа и отображены в админ-панели. 💛':'ИИ ответил в чате этого заказа. 💬';
    renderCraftChat();return;
   }
   craftMessages.push({role:'user',content:message});
