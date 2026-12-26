@@ -7299,6 +7299,27 @@ function isCraftOrderIntent(message){
  const text=String(message||'').toLowerCase();
  return /(?:индивидуальн\w*\s+(?:авторск\w*\s+)?работ\w*|авторск\w*\s+(?:работ\w*|подар\w*|издел\w*)|(?:заказать|оформить)\s+(?:мне\s+)?(?:индивидуальн\w*|авторск\w*|работ\w*\s+на\s+заказ)|(?:сделать|создать|изготовить)\s+(?:мне\s+)?(?:на\s+заказ|индивидуальн\w*|авторск\w*)|хочу\s+(?:заказать|создать|оформить)\s+(?:индивидуальн\w*|авторск\w*|работ\w*\s+на\s+заказ|на\s+заказ))/i.test(text);
 }
+async function openCraftOrderDraft(id){
+ activeOrderChatId='';craftModeActive=true;craftDraftId=String(id||'');craftMessages=[];craftOwnerMessages=[];craftConversationReady=false;
+ showView('supportView');setUnifiedChatContext(false);
+ const fresh=document.getElementById('supportNewCraftOrderButton');if(fresh)fresh.classList.add('hidden');
+ const input=document.getElementById('supportMessage'),send=document.getElementById('supportSendBtn'),status=document.getElementById('supportResult');
+ if(input)input.placeholder='Напишите сообщение по этому заказу…';
+ if(send){send.disabled=true;send.textContent='Загружаем заказ…';}
+ if(status)status.textContent='Загружаем сохранённые параметры заказа…';
+ try{
+  const d=await apiFetch('/api/craft/messages?draft_id='+encodeURIComponent(craftDraftId));
+  craftMessages=Array.isArray(d.conversation)?d.conversation:[];
+  craftOwnerMessages=Array.isArray(d.messages)?d.messages:[];
+  craftAiEnabled=d.ai_enabled!==false;
+  craftConversationReady=d.constructor_order===true||['review','approved','paid'].includes(d.status)||d.change_window_expired===true;
+  if(status)status.textContent=d.constructor_order?'Это чат Вашего заказа из конструктора. Все параметры уже сохранены — здесь можно попросить внести изменения. 💬':craftConversationReady?'Продолжайте переписку по существующему заказу.':'Незавершённый заказ восстановлен. Продолжайте диалог.';
+  if(send)send.textContent=craftConversationReady?'Отправить сообщение':'Отправить ответ';
+  renderCraftChat();startCraftPolling();
+ }catch(error){
+  if(status)status.textContent=error.message||'Не удалось открыть чат этого заказа.';
+ }finally{if(send)send.disabled=false;}
+}
 async function openCraftInAssistant(){
  showSeasonalBottomMoment('order');
  activeOrderChatId='';craftModeActive=true;
@@ -7410,7 +7431,7 @@ async function pollCraftMessages(){
   const next=Array.isArray(d.conversation)?d.conversation:[];
   craftAiEnabled=d.ai_enabled!==false;
   if(next.length!==craftMessages.length||next.some((m,i)=>m.role!==craftMessages[i]?.role||m.content!==craftMessages[i]?.content)){craftMessages=next;if(craftModeActive)renderCraftChat();}
-  if(['review','approved','paid'].includes(d.status)&&!craftConversationReady){
+  if((d.constructor_order===true||['review','approved','paid'].includes(d.status))&&!craftConversationReady){
    craftConversationReady=true;
     if(craftModeActive){const input=document.getElementById('supportMessage');if(input)input.placeholder='Напишите сообщение по этому заказу…';const button=document.getElementById('supportSendBtn');if(button)button.textContent='Отправить сообщение';}
   }
@@ -7424,7 +7445,7 @@ async function loadCraftConversation(){
   if(Array.isArray(d.conversation)&&d.conversation.length){
    craftMessages=d.conversation;craftOwnerMessages=Array.isArray(d.messages)?d.messages:[];
    craftQuestionCount=Math.min(16,craftMessages.filter(m=>m.role==='user').length);
-   craftConversationReady=['review','approved','paid'].includes(d.status)||d.change_window_expired===true;craftAiEnabled=d.ai_enabled!==false;
+   craftConversationReady=d.constructor_order===true||['review','approved','paid'].includes(d.status)||d.change_window_expired===true;craftAiEnabled=d.ai_enabled!==false;
    if(craftModeActive){
     const status=document.getElementById('supportResult');
     if(status)status.textContent=craftConversationReady?(d.status==='paid'?'Заказ оплачен. Можно продолжить переписку с владельцем здесь.':'Подбор отправлен владельцу. Вы можете продолжить диалог с ним здесь.'):(craftAiEnabled?'Незавершённый заказ восстановлен. Продолжайте диалог.':'Автоответы ИИ выключены. Вы можете писать — владелец ответит вручную.');
@@ -7444,7 +7465,7 @@ async function restoreCraftConversation(){
   craftDraftId=saved;craftMessages=Array.isArray(d.conversation)?d.conversation:[];craftOwnerMessages=Array.isArray(d.messages)?d.messages:[];
   if(!craftMessages.length){resetCraftConversation();return;}
   craftQuestionCount=Math.min(16,craftMessages.filter(m=>m.role==='user').length);
-  craftConversationReady=['review','approved','paid'].includes(d.status)||d.change_window_expired===true;craftAiEnabled=d.ai_enabled!==false;
+  craftConversationReady=d.constructor_order===true||['review','approved','paid'].includes(d.status)||d.change_window_expired===true;craftAiEnabled=d.ai_enabled!==false;
   const status=document.getElementById('supportResult'),input=document.getElementById('supportMessage'),button=document.getElementById('supportSendBtn');
   if(craftConversationReady){if(status)status.textContent='Предложение сохранено. Статус: '+d.status+'. Можно продолжить переписку по этому заказу.';if(input)input.placeholder='Напишите сообщение по этому заказу…';if(button)button.textContent='Отправить сообщение';}
   else{if(status)status.textContent=craftAiEnabled?'Незавершённый заказ восстановлен. Продолжайте диалог. 💬':'Автоответы ИИ выключены. Вы можете писать — владелец ответит вручную. 💬';}
@@ -7466,7 +7487,7 @@ function resetCraftConversation(persistDraftId=true){
 async function sendCraftMessage(){
  const input=document.getElementById('supportMessage'),button=document.getElementById('supportSendBtn'),status=document.getElementById('supportResult'),message=input.value.trim();
  if(!message){status.textContent='Напишите ответ, чтобы продолжить.';return;}
- if(!craftMessages.length)resetCraftConversation();
+ if(!craftMessages.length&&!craftDraftId)resetCraftConversation();
  input.value='';button.disabled=true;button.textContent=craftConversationReady?'Отправляем…':'ИИ-помощник думает…';status.textContent=(!craftAiEnabled||craftConversationReady)?'Передаём сообщение владельцу…':'Анализируем пожелания и подбираем варианты…';
  try{
   if(craftConversationReady){
@@ -7764,7 +7785,7 @@ async function loadMe() {
     const workTitle=safeAiText(x.work_title||x.subject||'Авторская работа');
     const workDescription=safeAiText(x.work_description||'');
     const wishes=safeAiText(x.customer_wishes||'');
-    return '<div class="order-card ai-draft-card"><div class="ai-draft-heading"><span class="ai-draft-icon">🎨</span><div class="ai-draft-heading-copy"><b>'+workTitle+'</b><small>'+formatDate(x.created_at)+' · '+safeAiText(state)+'</small></div><strong>'+Number(x.approved_stars||x.estimated_stars||0)+' ⭐</strong></div>'+(workDescription?'<div class="ai-draft-description">'+workDescription+'</div>':'')+'<div class="ai-draft-chips"><span>Индивидуальная работа</span>'+(wishes?'<span>Концепция выбрана</span>':'<span class="is-pending">Ожидает выбора концепции</span>')+'</div>'+(deliveryLabel?'<small class="ai-draft-delivery">Получение: '+safeAiText(deliveryLabel)+'</small>':'')+deliveryDetails+'<div class="order-actions">'+action+cancel+'</div></div>';
+    return '<div class="order-card ai-draft-card"><div class="ai-draft-heading"><span class="ai-draft-icon">🎨</span><div class="ai-draft-heading-copy"><b>'+workTitle+'</b><small>'+formatDate(x.created_at)+' · '+safeAiText(state)+'</small></div><strong>'+Number(x.approved_stars||x.estimated_stars||0)+' ⭐</strong></div>'+(workDescription?'<div class="ai-draft-description">'+workDescription+'</div>':'')+'<div class="ai-draft-chips"><span>Индивидуальная работа</span>'+(x.constructor_order?'<span>Параметры конструктора сохранены</span>':(wishes?'<span>Концепция выбрана</span>':'<span class="is-pending">Ожидает выбора концепции</span>'))+'</div>'+(deliveryLabel?'<small class="ai-draft-delivery">Получение: '+safeAiText(deliveryLabel)+'</small>':'')+deliveryDetails+'<div class="order-actions">'+action+cancel+'</div></div>';
   }).join("");
   
   orders.forEach(observeOrderMotionStatus);
@@ -7885,11 +7906,7 @@ document.addEventListener('click',event=>{
  if(aiAction){
   const id=aiAction.dataset.aiDraftId,action=aiAction.dataset.aiDraftAction;
   if(action==='cancel'){cancelAiDraftFromOrders(id);return;}
-  if(action==='craft'){
-   craftDraftId=id;craftModeActive=true;showView('supportView');setUnifiedChatContext(false);
-   const fresh=document.getElementById('supportNewCraftOrderButton');if(fresh)fresh.classList.add('hidden');
-   return;
-  }
+  if(action==='craft'){openCraftOrderDraft(id);return;}
   if(action==='support'){
    activeSupportConversationId=aiAction.dataset.aiSupportId||'';
    showView('supportView');setUnifiedChatContext(false);return;
@@ -8162,7 +8179,7 @@ async function loadAiOrders(){
    const effectiveOrderTitle=String(details.work_title||(o.subject&&o.subject!=='Авторская работа'?o.subject:'')||fallbackOrderTitle||o.subject||'Индивидуальная работа').trim();
    const sourceLabel=details.constructor_version===2?'🎨 Конструктор работ':source==='paid_surprise_pack'?'🛍️ Покупка через магазин · подарочный пак':source==='group'?'👥 ИИ-заказ из группы':source==='miniapp_workshop'?'🤖 ИИ-помощник · творческий диалог':'🤖 ИИ-помощник';
    card.append(aiAdminNode('h4',sourceLabel+' · '+effectiveOrderTitle));
-   const consentLabel=o.status==='paid'||o.payment_status==='paid'?'Оплачен':o.status==='approved'?'Ожидает оплаты':o.status==='review'?'Изготавливается':o.status==='collecting'?'Сбор данных':o.status==='cancelled'?'Отменён':String(o.status||'—');
+   const consentLabel=o.status==='paid'||o.payment_status==='paid'?'Оплачен':o.status==='approved'?'Ожидает оплаты':o.status==='review'?(Number(details.constructor_version)===2?'Ожидает проверки и счёта':'Изготавливается'):o.status==='collecting'?(Number(details.constructor_version)===2?'Заказ из конструктора':'Сбор данных'):o.status==='cancelled'?'Отменён':String(o.status||'—');
     const paymentLabel=o.payment_status==='paid'||o.status==='paid'?'Оплачен':o.status==='approved'?'Счёт отправлен':o.payment_status==='pending'?'Ожидает оплаты':'Без счёта';
     card.append(aiAdminNode('p','Клиент: '+(o.first_name||'Участник')+' · Telegram ID: '+o.telegram_id+' · '+formatDate(o.created_at)+' · Этап: '+consentLabel+' · Оплата: '+paymentLabel,'muted'));
     if(source==='paid_surprise_pack'){
@@ -8189,8 +8206,8 @@ async function loadAiOrders(){
    titleInfo.append(aiAdminNode('span','НАЗВАНИЕ РАБОТЫ','ai-order-info-label'));
    titleInfo.append(aiAdminNode('strong',displayWorkTitle,'ai-order-info-value'));
    const wishesInfo=aiAdminNode('div',undefined,'ai-order-info-card'+(details.customer_wishes?'':' is-pending'));
-   wishesInfo.append(aiAdminNode('span','ВЫБРАННАЯ КОНЦЕПЦИЯ','ai-order-info-label'));
-   wishesInfo.append(aiAdminNode('strong',String(details.customer_wishes||'Ожидает выбора концепции'),'ai-order-info-value'));
+   wishesInfo.append(aiAdminNode('span',Number(details.constructor_version)===2?'ДОПОЛНИТЕЛЬНЫЕ ПОЖЕЛАНИЯ':'ВЫБРАННАЯ КОНЦЕПЦИЯ','ai-order-info-label'));
+   wishesInfo.append(aiAdminNode('strong',String(details.customer_wishes||(Number(details.constructor_version)===2?'Параметры сохранены в конструкторе':'Ожидает выбора концепции')),'ai-order-info-value'));
    const descriptionInfo=aiAdminNode('div',undefined,'ai-order-info-card ai-order-info-wide');
    descriptionInfo.append(aiAdminNode('span','ОПИСАНИЕ РАБОТЫ','ai-order-info-label'));
    descriptionInfo.append(aiAdminNode('strong',String(details.work_description||details.summary||'Пока собираются пожелания'),'ai-order-info-value'));
