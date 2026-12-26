@@ -1064,6 +1064,31 @@ function fallbackCraftWorkTitle(messages){
  if(!title)return "";
  return (title.charAt(0).toLocaleUpperCase("ru-RU")+title.slice(1)).slice(0,120);
 }
+
+async function createConstructorOrderEditAnswer(env,history,details){
+ const instructions=[
+  await getGlobalAiToneInstruction(env),
+  "Ты — помощник Агентства подарков в чате уже оформленного заказа из конструктора работ.",
+  "Это существующий заказ. Все параметры уже собраны и сохранены. Никогда не начинай новый опрос, не спрашивай «по какому поводу», не проси описать работу заново, не предлагай концепции, не проси подтверждать оформление и не отправляй счёт.",
+  "Отвечай на вопросы о текущем заказе. Если покупатель явно просит изменить параметр, верни точечное изменение в updates, чтобы оно было сохранено непосредственно в данных заказа и отобразилось в админ-панели. Если это просто вопрос или пожелание без ясного изменения, ответь по существу и не меняй данные.",
+  "Не меняй цену, статус, оплату и идентификатор заказа. Предварительную цену пересчитает сервер только после реального изменения параметров; окончательную цену устанавливает владелец.",
+  "Если счёт уже отправлен (статус approved или paid), не меняй work_title и work_description. Не выдумывай значения и не изменяй параметры, которых покупатель не просил менять.",
+  "Разрешённые поля updates: work_title, work_description, palette_groups, colors, format, detail, mood, inscription, packaging, paper, ribbon, custom_ribbon, desired_date, delivery_method, delivery_address, delivery_details, delivery_note, design_notes, customer_wishes.",
+  "Для design_notes и customer_wishes записывай только конкретные новые пожелания покупателя. Для массива palette_groups используй bright,pastel,warm,cold,metallic,choice; для colors — red,burgundy,orange,yellow,green,lightblue,blue,violet,brown,turquoise,pink,white,black,gray,beige,gold,silver,choice. Формат только А2,А3,А4,А5; detail только simple,medium,detailed; mood только joyful,gentle,romantic,festive,calm,mysterious; delivery_method только pickup или delivery.",
+  "Верни строго JSON без Markdown: {\"reply\":\"дружелюбный ответ покупателю\",\"updates\":{}}. Если изменения не нужны, верни пустой объект updates. Не задавай встречных вопросов. Если можно разумно применить пожелание как design_notes, сделай это.",
+  "Текущие сохранённые данные заказа: "+JSON.stringify(details).slice(0,6500)
+ ].join("\n");
+ const response=await workersAiFetch(env,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:AGENCY_TEXT_MODEL,instructions,input:history.slice(-24).map(m=>({role:m.role==="owner"?"assistant":m.role,content:String(m.content||"").slice(0,1500)})),max_output_tokens:1000})});
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok)throw new Error("ИИ не смог обработать сообщение по заказу.");
+ let output=typeof data.output_text==="string"?data.output_text:"";
+ if(!output&&Array.isArray(data.output))output=data.output.flatMap(x=>Array.isArray(x.content)?x.content:[]).filter(x=>x.type==="output_text").map(x=>x.text||"").join("\n");
+ const first=output.indexOf("{"),last=output.lastIndexOf("}");
+ if(first<0||last<=first)throw new Error("ИИ вернул некорректный формат ответа.");
+ const parsed=JSON.parse(output.slice(first,last+1));
+ return {reply:String(parsed.reply||"Конечно, помогу с Вашим заказом. 😊").trim().slice(0,1800),updates:parsed.updates&&typeof parsed.updates==="object"&&!Array.isArray(parsed.updates)?parsed.updates:{}};
+}
+
 async function createCraftAnswer(env,messages,existingOrderContext=null){
  if(!env.AI)throw new Error("ИИ-мастерская временно не подключена.");
  const assistantTurns=messages.filter(m=>m.role==="assistant").length;
@@ -4380,8 +4405,8 @@ if (path === "/api/admin/packs" && method === "GET") {
         const estimate=await estimateCustomOrderPrice(env,{subject:workTitle||description,format,palette:paletteGroups.join(", "),palette_details:colors.join(", "),complexity:detail,deadline:"standard",wishes:Object.values(inscription).filter(Boolean).join(" · ")},350);
         const lines=["🎨 НОВАЯ ЗАЯВКА ИЗ КОНСТРУКТОРА РАБОТ","Номер: "+id,"Клиент: "+(user.first_name||"Покупатель")+(user.username?" (@"+user.username+")":""),"Telegram ID: "+telegramId,"","Название: "+(workTitle||"Не указано"),"Что создать: "+description,"Общая гамма: "+paletteGroups.join(", "),"Цвета: "+colors.join(", "),"Формат: "+format,"Детализация: "+detail,"Настроение: "+mood,"Надпись: "+Object.values(inscription).filter(Boolean).join(" · "),"Упаковка: "+(packaging==="premium"?"Премиум":"Базовая"),packaging==="premium"?"Бумага: "+paper:"",packaging==="premium"?"Ленточка: "+ribbon+(customRibbon?" — "+customRibbon:""):"","Желаемая дата готовности: "+desiredDate,"Способ получения: "+(deliveryMethod==="pickup"?"Самовывоз — Новаторов, 8":"Курьерская доставка"),"Адрес получения: "+deliveryQuote.address,deliveryMethod==="delivery"?"Маршрут: "+deliveryQuote.distance_km+" км · доставка "+deliveryQuote.delivery_stars+" ⭐":"",deliveryDetails?"Подъезд / этаж / квартира: "+deliveryDetails:"",deliveryNote?"Комментарий к получению: "+deliveryNote:"",promoCode?"Промокод: "+promoCode:"",priorityDelivery?"Приоритетная доставка: да · VIP":"Приоритетная доставка: нет","Фото: "+(referencePhotoUrls.length?referencePhotoUrls.join(" | "):"Фото пока нету"),"","Предварительная оценка ИИ: "+estimate.price_stars+" ⭐. "+estimate.note,"Заявка сохранена в админ-панели → ИИ-заказы → ИИ-конструктор."].filter(Boolean);
         const notificationBody=lines.join("\n");
-bundle.source="miniapp_workshop";bundle.summary=notificationBody;bundle.estimated_stars=estimate.price_stars;bundle.ai_enabled=true;bundle.delivery_choice_pending=false;bundle.proposal_pending_customer=true;bundle.conversation=[{role:"user",content:notificationBody.slice(0,2200)},{role:"assistant",content:"Спасибо! Все параметры работы и способ получения сохранены.\\n\\n"+aiDeliverySummary(bundle)+"\\n"+(deliveryDetails?"Подъезд / этаж / квартира: "+deliveryDetails+"\\n":"")+(deliveryNote?"Комментарий к получению: "+deliveryNote+"\\n":"")+"Желаемая дата готовности: "+desiredDate+".\\nПредварительная оценка — "+estimate.price_stars+" ⭐.\\n\\nПроверьте, пожалуйста, все пожелания. Если хотите что-то изменить, напишите об этом здесь. Если всё верно, ответьте «Да, оформляем». "}];bundle.owner_messages=[];
-        await env.DB.prepare("INSERT INTO ai_order_drafts(id,chat_id,telegram_id,username,first_name,subject,details_json,estimated_stars,status) VALUES(?,?,?,?,?,?,?,?, 'collecting')").bind(id,String(telegramId),String(telegramId),user.username||null,user.first_name||null,title,JSON.stringify(bundle).slice(0,16000),estimate.price_stars).run();
+bundle.source="miniapp_workshop";bundle.summary=notificationBody;bundle.estimated_stars=estimate.price_stars;bundle.ai_enabled=true;bundle.concept_selection_pending=false;bundle.delivery_choice_pending=false;bundle.proposal_pending_customer=false;bundle.customer_accepted=true;bundle.customer_accepted_at=new Date().toISOString();bundle.conversation=[{role:"user",content:notificationBody.slice(0,2200)},{role:"assistant",content:"Спасибо! Заказ из конструктора оформлен, все параметры и способ получения сохранены. 😊\\n\\n"+aiDeliverySummary(bundle)+"\\n"+(deliveryDetails?"Подъезд / этаж / квартира: "+deliveryDetails+"\\n":"")+(deliveryNote?"Комментарий к получению: "+deliveryNote+"\\n":"")+"Желаемая дата готовности: "+desiredDate+".\\nПредварительная оценка — "+estimate.price_stars+" ⭐. Владелец проверит детали и цену. Если захотите что-либо изменить, напишите об этом в чате заказа."}];bundle.owner_messages=[];
+        await env.DB.prepare("INSERT INTO ai_order_drafts(id,chat_id,telegram_id,username,first_name,subject,details_json,estimated_stars,status) VALUES(?,?,?,?,?,?,?,?, 'review')").bind(id,String(telegramId),String(telegramId),user.username||null,user.first_name||null,title,JSON.stringify(bundle).slice(0,16000),estimate.price_stars).run();
         try{await notifyOwner(env,notificationBody);}catch(error){console.error("Constructor owner notification failed:",String(error).slice(0,250));}
         return json({ok:true,order_id:id,draft_id:id,status:"collecting",estimated_stars:estimate.price_stars},200,origin);
       }
@@ -4812,7 +4837,7 @@ bundle.source="miniapp_workshop";bundle.summary=notificationBody;bundle.estimate
             support_conversation_id:source==="miniapp_support_chat"?String(details.support_conversation_id||""):null,delivery_method:details.delivery_method||null,
             delivery_address:row.delivery_address||details.delivery_quote?.address||details.delivery_address||null,distance_km:Number(row.distance_km??details.delivery_quote?.distance_km??0),delivery_stars:Number(row.delivery_stars??details.delivery_quote?.delivery_stars??0),
             payment_status:row.payment_status||null,fulfillment_status:row.fulfillment_status||null,
-            display_status:row.status==="review"?"Изготавливается":row.status==="approved"?"Ожидает оплаты":row.status==="paid"?(row.fulfillment_status==="in_transit"?"Доставляется":row.fulfillment_status==="awaiting_pickup"?"Ожидает в пункте выдачи":"Оплачен"):row.status==="collecting"?"Сбор данных":String(row.status||""),
+            display_status:row.status==="review"?(Number(details.constructor_version)===2?"Ожидает проверки и выставления счёта":"Изготавливается"):row.status==="approved"?"Ожидает оплаты":row.status==="paid"?(row.fulfillment_status==="in_transit"?"Доставляется":row.fulfillment_status==="awaiting_pickup"?"Ожидает в пункте выдачи":"Оплачен"):row.status==="collecting"?"Сбор данных":String(row.status||""),constructor_order:Number(details.constructor_version)===2,
             group_url,can_cancel:["collecting","review"].includes(String(row.status))&&!row.order_id,
             chat_deleted:details.chat_deleted===true};
         }).filter(row=>!row.chat_deleted);
@@ -4961,7 +4986,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
         const expiryBase=draft.status==="paid"?(draft.paid_at||draft.updated_at):draft.status==="cancelled"?(details.terminal_at||draft.updated_at):(draft.last_activity_at||draft.updated_at);
         const expired=!!(await env.DB.prepare("SELECT 1 AS expired WHERE datetime(?)<=datetime('now','-3 days')").bind(expiryBase).first());
         // История заказа и переписка остаются доступны после трёх дней.
-        return json({ok:true,messages:Array.isArray(details.owner_messages)?details.owner_messages:[],conversation:Array.isArray(details.conversation)?details.conversation:[],status:draft.status,closed:false,change_window_expired:expired,subject:draft.subject,estimated_stars:draft.estimated_stars,approved_stars:draft.approved_stars,ai_enabled:details.ai_enabled!==false},200,origin);
+        return json({ok:true,messages:Array.isArray(details.owner_messages)?details.owner_messages:[],conversation:Array.isArray(details.conversation)?details.conversation:[],status:draft.status,closed:false,change_window_expired:expired,subject:draft.subject,estimated_stars:draft.estimated_stars,approved_stars:draft.approved_stars,ai_enabled:details.ai_enabled!==false,constructor_order:Number(details.constructor_version)===2},200,origin);
       }
       if (path === "/api/craft/messages" && method === "POST") {
         const b=await readJson(request),draftId=String(b.draft_id||"").slice(0,80),message=typeof b.message==="string"?b.message.trim().slice(0,1500):"";
@@ -5002,6 +5027,51 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
          details.conversation.push({role:"user",content:message});details.conversation=details.conversation.slice(-24);
         details.owner_messages=Array.isArray(details.owner_messages)?details.owner_messages.slice(-12):[];
         let reply=null,handoff=false,nextStatus=draft.status,estimatedStars=Number(draft.estimated_stars||0);
+        if(Number(details.constructor_version)===2){
+          let changed=false;
+          if(details.ai_enabled===false){
+            reply="Ваше сообщение сохранено. Автоматические ответы по этому заказу выключены — владелец увидит его в админ-панели.";
+            handoff=true;
+            await notifyOwner(env,"💬 Сообщение по заказу из конструктора\nЗаказ: "+draftId+"\nКлиент: "+telegramId+"\n"+message);
+          }else{
+            const edit=await createConstructorOrderEditAnswer(env,details.conversation,details);
+            const updates=edit.updates||{};
+            const invoiceSent=["approved","paid"].includes(String(draft.status));
+            const setString=(key,max)=>{if(typeof updates[key]==="string"){if(invoiceSent&&["work_title","work_description"].includes(key))return;const value=updates[key].trim().slice(0,max);if(value&&value!==String(details[key]||"")){details[key]=value;changed=true;}}};
+            setString("work_title",120);setString("work_description",1200);
+            if(Array.isArray(updates.palette_groups)){const allowed=["bright","pastel","warm","cold","metallic","choice"];const value=[...new Set(updates.palette_groups.filter(x=>allowed.includes(String(x))))].slice(0,6);if(value.length){details.palette_groups=value;changed=true;}}
+            if(Array.isArray(updates.colors)){const allowed=["red","burgundy","orange","yellow","green","lightblue","blue","violet","brown","turquoise","pink","white","black","gray","beige","gold","silver","choice"];const value=[...new Set(updates.colors.filter(x=>allowed.includes(String(x))))].slice(0,17);if(value.length){details.colors=value;changed=true;}}
+            if(["А2","А3","А4","А5"].includes(String(updates.format||""))&&updates.format!==details.format){details.format=updates.format;changed=true;}
+            if(["simple","medium","detailed"].includes(String(updates.detail||""))&&updates.detail!==details.detail){details.detail=updates.detail;changed=true;}
+            if(["joyful","gentle","romantic","festive","calm","mysterious"].includes(String(updates.mood||""))&&updates.mood!==details.mood){details.mood=updates.mood;changed=true;}
+            if(updates.inscription&&typeof updates.inscription==="object"&&!Array.isArray(updates.inscription)){const next={...(details.inscription||{})};for(const key of ["name","greeting","wish","phrase"])if(typeof updates.inscription[key]==="string")next[key]=updates.inscription[key].trim().slice(0,key==="name"?80:key==="phrase"?120:300);if(JSON.stringify(next)!==JSON.stringify(details.inscription||{})){details.inscription=next;changed=true;}}
+            if(["basic","premium"].includes(String(updates.packaging||""))&&updates.packaging!==details.packaging){details.packaging=updates.packaging;changed=true;if(updates.packaging==="basic"){details.paper="";details.ribbon="";details.custom_ribbon="";}}
+            if(["dots","gold","random"].includes(String(updates.paper||""))&&details.packaging==="premium"&&updates.paper!==details.paper){details.paper=updates.paper;changed=true;}
+            if(["natural","green","red","blue","custom"].includes(String(updates.ribbon||""))&&details.packaging==="premium"&&updates.ribbon!==details.ribbon){details.ribbon=updates.ribbon;changed=true;}
+            if(typeof updates.custom_ribbon==="string"&&details.packaging==="premium"&&details.ribbon==="custom"){const v=updates.custom_ribbon.trim().slice(0,120);if(v!==String(details.custom_ribbon||"")){details.custom_ribbon=v;changed=true;}}
+            if(typeof updates.desired_date==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(updates.desired_date)&&!Number.isNaN(Date.parse(updates.desired_date+"T00:00:00Z"))&&updates.desired_date!==details.desired_date){details.desired_date=updates.desired_date;changed=true;}
+            if(typeof updates.delivery_method==="string"&&["pickup","delivery"].includes(updates.delivery_method)){
+              if(updates.delivery_method==="pickup"){if(details.delivery_method!=="pickup"){details.delivery_method="pickup";details.delivery_address="Самовывоз — пункт выдачи: Новаторов, 8";details.delivery_quote={address:details.delivery_address,distance_km:0,delivery_stars:0,total_delivery_stars:0};changed=true;}}
+              else{const address=String(updates.delivery_address||details.delivery_address||"").trim().slice(0,350);if(address.length>=8){const quote=await calculateDeliveryQuote(address,details.priority_delivery===true);if(details.delivery_method!=="delivery"||address!==String(details.delivery_address||""))changed=true;details.delivery_method="delivery";details.delivery_address=quote.address;details.delivery_quote=quote;}}
+            }else if(typeof updates.delivery_address==="string"&&String(details.delivery_method)==="delivery"){const address=updates.delivery_address.trim().slice(0,350);if(address.length>=8&&address!==String(details.delivery_address||"")){const quote=await calculateDeliveryQuote(address,details.priority_delivery===true);details.delivery_address=quote.address;details.delivery_quote=quote;changed=true;}}
+            for(const [key,max] of [["delivery_details",180],["delivery_note",500]])if(typeof updates[key]==="string"){const value=updates[key].trim().slice(0,max);if(value!==String(details[key]||"")){details[key]=value;changed=true;}}
+            for(const key of ["design_notes","customer_wishes"])if(typeof updates[key]==="string"&&updates[key].trim()){const value=updates[key].trim().slice(0,1000);const existing=String(details.customer_wishes||"").trim();const merged=existing&& !existing.toLowerCase().includes(value.toLowerCase())?existing+"; "+value:value;if(merged!==existing){details.customer_wishes=merged.slice(0,1200);changed=true;}}
+            reply=edit.reply;
+            if(changed){
+              details.summary=String(details.work_description||details.summary||"").slice(0,2000);
+              if(!invoiceSent){
+                const estimate=await estimateCustomOrderPrice(env,{source:"artwork_constructor",subject:details.work_title||details.work_description,description:details.work_description,format:details.format,palette:(details.palette_groups||[]).join(", "),palette_details:(details.colors||[]).join(", "),complexity:details.detail,deadline:details.desired_date,wishes:details.customer_wishes||details.design_notes||"",delivery:details.delivery_quote},estimatedStars||350);
+                estimatedStars=estimate.price_stars;details.estimated_stars=estimatedStars;details.estimate_note=String(estimate.note||"").slice(0,180);
+              }
+              reply+="\n\nГотово — я обновил данные существующего заказа. Новые параметры сохранены, и владелец увидит их в админ-панели. 😊";
+              try{await notifyOwner(env,"📝 ИЗМЕНЕНИЯ В ЗАКАЗЕ ИЗ КОНСТРУКТОРА\nЗаказ: "+draftId+"\nКлиент: "+telegramId+"\nИзменения: "+message+"\n\nОбновлённые данные сохранены в админ-панели.");}catch(error){console.error("Constructor order update notification failed:",String(error).slice(0,200));}
+            }
+          }
+          details.conversation.push({role:"assistant",content:String(reply||"Конечно, помогу с Вашим заказом. 😊").slice(0,1200)});details.conversation=details.conversation.slice(-24);
+          const subject=String(details.work_title||draft.subject||"Авторская работа").slice(0,120);
+          await env.DB.prepare("UPDATE ai_order_drafts SET subject=?,details_json=?,estimated_stars=?,updated_at=CURRENT_TIMESTAMP,last_activity_at=CURRENT_TIMESTAMP WHERE id=? AND telegram_id=?").bind(subject,JSON.stringify(details).slice(0,20000),estimatedStars,draftId,String(telegramId)).run();
+          return json({ok:true,reply,conversation:details.conversation,status:draft.status,estimated_stars:estimatedStars,constructor_order:true,updated:changed,handoff},200,origin);
+        }
         if(draft.status==="collecting"&&details.concept_selection_pending===true){
           const selectedConcept=await extractSelectedCustomerConcept(env,details.conversation);
           if(selectedConcept){details.customer_wishes=selectedConcept;details.concept_selection_pending=false;details.delivery_choice_pending=true;reply="Выбранная концепция сохранена в пожеланиях к заказу. Теперь выберите способ получения.\n\n"+aiDeliveryChoicePrompt();}
