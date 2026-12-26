@@ -4843,7 +4843,7 @@ bundle.source="miniapp_workshop";bundle.summary=notificationBody;bundle.estimate
  }
 }
 const aiEnabled=!existing||previous.ai_enabled!==false;
-          const subject=String(previous.work_title||"").replace(/\s+/g," ").trim().slice(0,120);
+          let subject=String(previous.work_title||"").replace(/\s+/g," ").trim().slice(0,120);
           const ownerMessages=Array.isArray(previous.owner_messages)?previous.owner_messages:[];
           let estimatedStars=Number(existing?.estimated_stars||0);
           if(!aiEnabled){
@@ -4878,7 +4878,8 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
             return json({ok:true,reply:deliveryReply,ready:false,status:"collecting",draft_id:draftId,estimated_stars:estimatedStars,offer_pending:previous.proposal_pending_customer===true,conversation},200,origin);
           }
           if(existing&&previous.proposal_pending_customer===true&&await classifyCraftOrderAcceptance(env,conversation)){
-            const acceptedReply="Спасибо! Ваше согласие записано. Я передал предложение владельцу Агентства для проверки описания и окончательной цены. После подтверждения Вы получите дальнейшие инструкции. ✨";
+            previous.customer_wishes=await extractSelectedCustomerConcept(env,conversation);
+            const acceptedReply="Спасибо! Ваше согласие записано. Я передал выбранную концепцию владельцу Агентства для проверки описания и окончательной цены. После подтверждения Вы получите дальнейшие инструкции. ✨";
             conversation.push({role:"assistant",content:acceptedReply});conversation=conversation.slice(-24);
             const details={...previous,source:"miniapp_workshop",ai_enabled:true,proposal_pending_customer:false,customer_accepted:true,customer_accepted_at:new Date().toISOString(),conversation,owner_messages:ownerMessages};
             await env.DB.prepare("UPDATE ai_order_drafts SET subject=?,details_json=?,status='review',updated_at=CURRENT_TIMESTAMP,last_activity_at=CURRENT_TIMESTAMP WHERE id=? AND telegram_id=? AND status='collecting'").bind(subject,JSON.stringify(details),draftId,String(telegramId)).run();
@@ -4890,7 +4891,6 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
           const result=await createCraftAnswer(env,aiMessages);
            if(result.work_title){subject=result.work_title;previous.work_title=result.work_title;}
            if(result.work_description)previous.work_description=result.work_description;
-           if(result.work_title){subject=result.work_title;previous.work_title=result.work_title;}
           let reply=String(result.reply||"").slice(0,5000);
           let offerPending=false;
           if(result.ready){
@@ -4978,7 +4978,8 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
           return json({ok:true,reply,conversation:details.conversation,status:"collecting",estimated_stars:draft.estimated_stars||0,delivery_method:details.delivery_method||null},200,origin);
         }
         if(draft.status==="collecting"&&details.proposal_pending_customer===true&&await classifyCraftOrderAcceptance(env,details.conversation)){
-          reply="Спасибо! Ваше согласие записано. Я передал предложение владельцу Агентства для проверки описания и окончательной цены. После подтверждения Вы получите дальнейшие инструкции. ✨";
+          details.customer_wishes=await extractSelectedCustomerConcept(env,details.conversation);
+          reply="Спасибо! Ваше согласие записано. Я передал выбранную концепцию владельцу Агентства для проверки описания и окончательной цены. После подтверждения Вы получите дальнейшие инструкции. ✨";
           details.proposal_pending_customer=false;details.customer_accepted=true;details.customer_accepted_at=new Date().toISOString();nextStatus="review";
           await notifyOwner(env,"🎁 ПОКУПАТЕЛЬ СОГЛАСИЛСЯ ОФОРМИТЬ ИНДИВИДУАЛЬНЫЙ ЗАКАЗ\nID: "+draftId+"\nКлиент: "+telegramId+"\nПредварительная оценка: "+estimatedStars+" ⭐\n"+aiDeliverySummary(details)+"\n\nПокупатель явно согласился с предложением. Проверьте описание и цену в Админ-панели → ИИ-заказы.");
           details.conversation.push({role:"assistant",content:reply});details.conversation=details.conversation.slice(-24);
