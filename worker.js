@@ -556,15 +556,17 @@ async function setSupportConversationTitle(env,telegramId,conversationId,firstMe
 async function extractSelectedCustomerConcept(env,conversation){
   const recent=Array.isArray(conversation)?conversation.slice(-16):[];
   const latestUser=[...recent].reverse().find(item=>item&&item.role==="user");
-  const latestAssistant=[...recent].slice(0,Math.max(0,recent.lastIndexOf(latestUser))).reverse().find(item=>item&&item.role==="assistant");
-  const selectionText=String(latestUser?.content||"").trim().toLowerCase();
-  const numberMatch=selectionText.match(/(?:вариант|концепц(?:ию|ия)|номер|№|выбираю|нравится|подходит|беру)\\s*(?:№\\s*)?([1-3])(?:\\b|[).])/)||(/^[1-3][).]?$/u.test(selectionText)?[selectionText,selectionText.match(/[1-3]/)?.[0]]:null);
+  if(!latestUser)return "";
+  const userIndex=recent.lastIndexOf(latestUser);
+  const latestAssistant=recent.slice(0,userIndex).reverse().find(item=>item&&item.role==="assistant");
+  const selectionText=String(latestUser.content||"").trim().toLowerCase();
+  const numberMatch=selectionText.match(/(?:вариант|концепц(?:ию|ия)|номер|№|выбираю|нравится|подходит|беру)\s*(?:№\s*)?([1-3])(?:\b|[).])/i)||(/^[1-3][).]?$/u.test(selectionText)?[selectionText,selectionText.match(/[1-3]/)?.[0]]:null);
   const wordNumber=/(?:перв(?:ый|ого|ому)|один|одну)/i.test(selectionText)?1:/(?:втор(?:ой|ого|ому)|два|две)/i.test(selectionText)?2:/(?:трет(?:ий|ьего|ьему)|три)/i.test(selectionText)?3:0;
   const selectedNumber=Number(numberMatch?.[1]||wordNumber||0);
   if(selectedNumber&&latestAssistant){
-    const optionLines=String(latestAssistant.content||"").split(/\\r?\\n/).map(line=>line.replace(/\\*\\*/g,"").trim()).map(line=>line.match(/^([1-3])[.)、:—-]\\s*(.+)$/)).filter(Boolean);
+    const optionLines=String(latestAssistant.content||"").split(/\r?\n/).map(line=>line.replace(/\*\*/g,"").trim()).map(line=>line.match(/^([1-3])[.)、:—-]\s*(.+)$/)).filter(Boolean);
     const chosen=optionLines.find(match=>Number(match[1])===selectedNumber)?.[2];
-    if(chosen)return String(chosen).replace(/\\s+/g," ").trim().slice(0,1200);
+    if(chosen)return String(chosen).replace(/\s+/g," ").trim().slice(0,1200);
   }
   const input=recent.map(item=>({role:item.role==="owner"?"assistant":item.role,content:String(item.content||"").slice(0,1800)}));
   try{
@@ -1057,7 +1059,7 @@ function fallbackCraftWorkTitle(messages){
  let title=String(preferred||userMessages[0]||"").slice(0,220);
  title=title.replace(/^(?:здравствуйте[,! ]*)?(?:я бы хотел(?:а)?|мне бы хотелось|мне нужно|мне нужен|мне нужна|хочу|хотел(?:а)? бы|можно ли сделать|можете сделать|можете нарисовать|пожалуйста[, ]*)\s*/i,"");
  title=title.replace(/^(?:сделать|создать|нарисовать|изготовить)\s+/i,"");
- title=title.replace(/\\s+(?:хочу|мне нужно|мне бы хотелось|пожалуйста)$/i,"").replace(/[.!?]+$/,"").trim();
+ title=title.replace(/\s+(?:хочу|мне нужно|мне бы хотелось|пожалуйста)$/i,"").replace(/[.!?]+$/,"").trim();
  title=title.replace(/^картину\b/i,"картина").replace(/^открытку\b/i,"открытка").replace(/^поделку\b/i,"поделка");
  if(!title)return "";
  return (title.charAt(0).toLocaleUpperCase("ru-RU")+title.slice(1)).slice(0,120);
