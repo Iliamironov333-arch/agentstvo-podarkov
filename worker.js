@@ -560,7 +560,7 @@ async function extractSelectedCustomerConcept(env,conversation){
   const userIndex=recent.lastIndexOf(latestUser);
   const latestAssistant=recent.slice(0,userIndex).reverse().find(item=>item&&item.role==="assistant");
   const selectionText=String(latestUser.content||"").trim().toLowerCase();
-  const numberMatch=selectionText.match(/(?:вариант|концепц(?:ию|ия)|номер|№|выбираю|нравится|подходит|беру)\s*(?:№\s*)?([1-3])(?:\b|[).])/i)||(/^[1-3][).]?$/u.test(selectionText)?[selectionText,selectionText.match(/[1-3]/)?.[0]]:null);
+  const numberMatch=selectionText.match(/(?:вариант|концепц(?:ию|ия)|номер|№|выбираю|нравится|подходит|беру)(?:\s+номер)?\s*(?:№\s*)?([1-3])(?:\b|[).])/i)||selectionText.match(/(?:номер|№)\s*(?:концепции?\s*)?([1-3])(?:\b|[).])/i)||(/^[1-3][).]?$/u.test(selectionText)?[selectionText,selectionText.match(/[1-3]/)?.[0]]:null);
   const wordNumber=/(?:перв(?:ый|ого|ому)|один|одну)/i.test(selectionText)?1:/(?:втор(?:ой|ого|ому)|два|две)/i.test(selectionText)?2:/(?:трет(?:ий|ьего|ьему)|три)/i.test(selectionText)?3:0;
   const selectedNumber=Number(numberMatch?.[1]||wordNumber||0);
   if(selectedNumber&&latestAssistant){
@@ -1018,6 +1018,19 @@ async function classifyCustomWorkOrderIntent(env, history) {
   return parsed.intent==="start_custom_order";
  }catch(error){console.error("Custom order intent classification failed:",String(error).slice(0,250));return false;}
 }
+
+function isExplicitCraftOrderConfirmation(conversation){
+ const items=Array.isArray(conversation)?conversation.slice(-8):[];
+ const userIndex=items.map(item=>item?.role).lastIndexOf("user");
+ if(userIndex<0)return false;
+ const userText=String(items[userIndex]?.content||"").trim().toLowerCase().replace(/ё/g,"е");
+ const affirmative=/^(?:да|да[.!… ]*|да[, ]+(?:оформляем|подтверждаю)|оформляем|подтверждаю|согласен|согласна|все верно)[.!… ]*$/i.test(userText);
+ if(!affirmative)return false;
+ const previousAssistant=items.slice(0,userIndex).reverse().find(item=>item?.role==="assistant");
+ const prompt=String(previousAssistant?.content||"").toLowerCase().replace(/ё/g,"е");
+ return /если\s+все\s+верно[\s\S]{0,180}(?:напишите|ответьте)[\s\S]{0,50}да|(?:напишите|ответьте)[^\n]{0,50}да[^\n]{0,30}оформляем|проверьте[^\n]{0,120}если\s+да/i.test(prompt);
+}
+
 async function classifyCraftOrderAcceptance(env, conversation) {
  if(!env.AI||!Array.isArray(conversation)||!conversation.length)return false;
  const input=conversation.slice(-12).map(item=>({role:item.role==="owner"?"assistant":item.role,content:String(item.content||"").slice(0,1200)}));
@@ -4950,7 +4963,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
             await env.DB.prepare("UPDATE ai_order_drafts SET details_json=?,updated_at=CURRENT_TIMESTAMP,last_activity_at=CURRENT_TIMESTAMP WHERE id=? AND telegram_id=? AND status='collecting'").bind(JSON.stringify(details),draftId,String(telegramId)).run();
             return json({ok:true,reply:deliveryReply,ready:false,status:"collecting",draft_id:draftId,estimated_stars:estimatedStars,offer_pending:previous.proposal_pending_customer===true,conversation},200,origin);
           }
-          if(existing&&previous.proposal_pending_customer===true&&await classifyCraftOrderAcceptance(env,conversation)){
+          if(existing&&previous.proposal_pending_customer===true&&(isExplicitCraftOrderConfirmation(conversation)||await classifyCraftOrderAcceptance(env,conversation))){
             if(!previous.customer_wishes)previous.customer_wishes=await extractSelectedCustomerConcept(env,conversation);
             const acceptedReply="Спасибо! Ваше согласие записано. Я передал выбранную концепцию владельцу Агентства для проверки описания и окончательной цены. После подтверждения Вы получите дальнейшие инструкции. ✨";
             conversation.push({role:"assistant",content:acceptedReply});conversation=conversation.slice(-24);
@@ -5103,7 +5116,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
           await env.DB.prepare("UPDATE ai_order_drafts SET details_json=?,updated_at=CURRENT_TIMESTAMP,last_activity_at=CURRENT_TIMESTAMP WHERE id=? AND telegram_id=? AND status='collecting'").bind(JSON.stringify(details),draftId,String(telegramId)).run();
           return json({ok:true,reply,conversation:details.conversation,status:"collecting",estimated_stars:draft.estimated_stars||0,delivery_method:details.delivery_method||null},200,origin);
         }
-        if(draft.status==="collecting"&&details.proposal_pending_customer===true&&await classifyCraftOrderAcceptance(env,details.conversation)){
+        if(draft.status==="collecting"&&details.proposal_pending_customer===true&&(isExplicitCraftOrderConfirmation(details.conversation)||await classifyCraftOrderAcceptance(env,details.conversation))){
           if(!details.customer_wishes)details.customer_wishes=await extractSelectedCustomerConcept(env,details.conversation);
           reply="Спасибо! Ваше согласие записано. Я передал выбранную концепцию владельцу Агентства для проверки описания и окончательной цены. После подтверждения Вы получите дальнейшие инструкции. ✨";
           details.proposal_pending_customer=false;details.customer_accepted=true;details.customer_accepted_at=new Date().toISOString();nextStatus="review";
@@ -5389,7 +5402,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
             let draftConversation = Array.isArray(draftDetails.conversation) ? draftDetails.conversation : [];
             if (!activeCraftDraft) {
               // Переносим собранную переписку обычного ИИ-помощника в черновик заказа.
-              draftConversation = supportContextHistory.slice(-24).map(item => ({
+              draftConversation = supportContextHistory.slice(-60).map(item => ({
                 role: ["user","assistant","owner"].includes(item.role) ? item.role : "user",
                 content: String(item.content || "").slice(0,1500)
               }));
@@ -5427,7 +5440,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
             const deliveryChoicePending=!!(activeCraftDraft&&draftDetails.delivery_choice_pending===true);
             const deliveryAddressPending=!!(activeCraftDraft&&draftDetails.delivery_address_pending===true);
             const chosenDeliveryMethod=deliveryChoicePending?parseAiDeliveryMethod(message):null;
-            const customerAccepted = !!(!conceptSelectionPending&&!deliveryChoicePending&&!deliveryAddressPending&&activeCraftDraft&&draftDetails.proposal_pending_customer===true&&await classifyCraftOrderAcceptance(env,draftConversation));
+            const customerAccepted = !!(!conceptSelectionPending&&!deliveryChoicePending&&!deliveryAddressPending&&activeCraftDraft&&draftDetails.proposal_pending_customer===true&&(isExplicitCraftOrderConfirmation(draftConversation)||await classifyCraftOrderAcceptance(env,draftConversation)));
             let estimatedStars = Number(activeCraftDraft?.estimated_stars || 0);
             let status = "collecting";
             if(conceptSelectionPending){
@@ -5462,10 +5475,10 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
                 craftReply=buildCraftOfferReply(craftReply,estimatedStars);offerReady=true;draftDetails.concept_selection_pending=true;draftDetails.delivery_choice_pending=false;draftDetails.proposal_pending_customer=false;
               }
             }
-            draftConversation.push({ role: "assistant", content: craftReply.slice(0,1200) });
+            draftConversation.push({ role: "assistant", content: craftReply.slice(0,3000) });
             const subject = String(draftDetails.work_title||"").replace(/\s+/g," ").trim().slice(0,120);
             draftDetails = { ...draftDetails, source: "miniapp_support_chat", support_conversation_id: conversationId,
-              ai_enabled: true, conversation: draftConversation.slice(-24), summary: String(draftDetails.work_description||draftDetails.summary||"").slice(0,2000) };
+              ai_enabled: true, conversation: draftConversation.slice(-60), summary: String(draftDetails.work_description||draftDetails.summary||"").slice(0,2000) };
             if (activeCraftDraft || createdCraftDraft) {
               await env.DB.prepare("UPDATE ai_order_drafts SET subject=?,details_json=?,estimated_stars=?,status=?,updated_at=CURRENT_TIMESTAMP,last_activity_at=CURRENT_TIMESTAMP WHERE id=? AND telegram_id=? AND status='collecting'")
                 .bind(subject,JSON.stringify(draftDetails),estimatedStars,status,draftId,String(telegramId)).run();
