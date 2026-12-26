@@ -7038,6 +7038,7 @@ function openVipPlans(){showView('vipPlansView');loadVip();}
 async function loadVip(){const el=document.getElementById('vipStatus');if(!initData)return;try{const d=await apiFetch('/api/vip'),v=d.vip;setVipUi(!!v,true);if(el)el.textContent=v?`VIP активен: ${v.plan_type==='lifetime'?'навсегда':'на 30 дней'}${v.expires_at?' · до '+formatDate(v.expires_at):''}.`:'Активной подписки нет. Выберите тариф, когда будете готовы.';const summary=document.getElementById('vipManageSummary');if(summary)summary.textContent=v?(v.plan_type==='lifetime'?'У вас постоянный VIP-доступ.':'Подписка действует до '+formatDate(v.expires_at)+'. Автопродление выключено.'):'Сейчас у вас нет активной VIP-подписки.';const buy=document.querySelector('#vipView button[onclick="openVipPlans()"]');if(buy)buy.textContent=v?'Тарифы после окончания текущей подписки':'✨ Выбрать тариф / оформить VIP';document.querySelectorAll('#vipPlansView button[onclick^="subscribeVip"]').forEach(button=>{if(!button.dataset.defaultLabel)button.dataset.defaultLabel=button.textContent;button.disabled=!!v;button.textContent=v?'Доступно после окончания VIP':button.dataset.defaultLabel;});}catch(e){if(el)el.textContent='Не удалось загрузить статус VIP: '+e.message;setVipUi(vipActive,false);}}
 
 let supportConversations = [];
+let supportTitleGeneratingConversationId=null;
 let activeSupportConversationId = null;
 let activeSupportConversationClosed = false;
 let activeSupportAssistant = 'standard';
@@ -7152,7 +7153,7 @@ function renderSupportConversations() {
     const row=document.createElement('div');row.style.cssText='display:flex;align-items:stretch;gap:8px;min-width:0';
     const button=document.createElement('button');button.type='button';button.className='secondary';button.style.cssText='flex:1;min-width:0;text-align:left;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px';
     if(chat.id===activeSupportConversationId)button.style.borderColor='var(--gold)';
-    const label=document.createElement('span');label.textContent=chat.title||'Новый диалог';label.style.cssText='overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+    const label=document.createElement('span');label.textContent=String(supportTitleGeneratingConversationId||'')===String(chat.id)?'Генерация названия чата':(chat.title||'Новый диалог');label.style.cssText='overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
     const tag=document.createElement('small');tag.textContent=chat.closed?'🔒 Только просмотр':(chat.assistant_type==='vip'?'Agent Pro':'Agent');tag.style.cssText='color:var(--muted);flex-shrink:0';
     button.append(label,tag);button.addEventListener('click',()=>openSupportConversation(chat.id));
     const remove=document.createElement('button');remove.type='button';remove.className='secondary';remove.textContent='Удалить';remove.style.cssText='flex-shrink:0;padding:10px 12px;color:var(--muted)';remove.setAttribute('aria-label','Удалить диалог '+(chat.title||'Новый диалог'));remove.addEventListener('click',()=>deleteSupportConversation(chat.id));
@@ -7223,6 +7224,10 @@ async function loadSupportHistory(conversationId, actions = null) {
   activeSupportConversationId = data.conversation_id || null;
   activeSupportConversationClosed = data.conversation_closed===true;
   activeSupportAssistant = data.assistant_type || (data.vip ? 'vip' : 'standard');
+  if(String(supportTitleGeneratingConversationId||'')===String(activeSupportConversationId||'')){
+   const activeTitle=supportConversations.find(chat=>String(chat.id)===String(activeSupportConversationId))?.title||'';
+   if(activeTitle&&activeTitle!=='Новый диалог')supportTitleGeneratingConversationId=null;
+  }
   if (!Array.isArray(actions)) supportPendingActions = Array.isArray(data.actions) ? data.actions : [];
   renderSupportConversations();
   updateSupportAssistantUi();
@@ -7233,6 +7238,7 @@ async function loadSupportHistory(conversationId, actions = null) {
 }
 
 async function openSupportConversation(id) {
+ supportTitleGeneratingConversationId=null;
  activeOrderChatId='';craftModeActive=false;
  const newOrder=document.getElementById('supportNewCraftOrderButton');if(newOrder)newOrder.classList.add('hidden');
  await loadSupportHistory(id);
@@ -7331,7 +7337,8 @@ async function sendSupport() {
   result.textContent = '';
   const activeChat=supportConversations.find(chat=>String(chat.id)===String(activeSupportConversationId));
   const generatingChatTitle=!activeChat||!activeChat.title||activeChat.title==='Новый диалог';
-  showSupportThinkingBubble(generatingChatTitle?'Генерация названия чата':'');
+  if(generatingChatTitle){supportTitleGeneratingConversationId=String(activeSupportConversationId);renderSupportConversations();}
+  showSupportThinkingBubble();
   let imageUrl="";
   if(selectedImage){result.textContent="Загружаем фотографию для Agent…";const form=new FormData();form.append("image",selectedImage,selectedImage.name||"agent-photo");const uploaded=await apiFetch("/api/support/image-upload",{method:"POST",body:form});imageUrl=String(uploaded.image_url||"");if(!imageUrl)throw new Error("Сервер не вернул фотографию после загрузки.");result.textContent="Agent изучает фотографию…";}
   const data = await apiFetch('/api/support/chat',{method:'POST',body:JSON.stringify({message,conversation_id:activeSupportConversationId,...(imageUrl?{image_url:imageUrl}:{})})});
