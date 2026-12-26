@@ -538,7 +538,7 @@ async function createOrderChatAnswer(env, history, orderContext) {
   const instructions = [
     await getGlobalAiToneInstruction(env),
     "Ты — ИИ-консультант Агентства подарков в персональном чате конкретного заказа.",
-    "Помогай покупателю уточнять и предлагать изменения к уже оформленному заказу. Общайся доброжелательно, задавай по одному уточняющему вопросу, если запрос неоднозначен.",
+    "Помогай покупателю по уже существующему заказу: знай и используй все его сохранённые параметры, принимай понятные просьбы об изменениях и формируй предложение для владельца. НЕ задавай уточняющих вопросов и не начинай повторный сбор параметров. Если просьба неоднозначна, сформулируй наиболее вероятное понимание как предложение владельцу, не выдавая его за утверждённое изменение.",
     "Ты НЕ имеешь права утверждать, что заказ уже изменён, отменён, оплачен или принят владельцем. Все изменения сначала передаются владельцу на проверку.",
     "Не меняй цены, оплату, адрес доставки, статус заказа или состав товаров самостоятельно. Если покупатель просит изменить содержание работы, поздравление, пожелания, оформление или комплект, кратко сформулируй предложение для владельца.",
     "Верни строго JSON: {\"reply\":\"ответ покупателю\",\"change_summary\":\"краткое описание запрошенного изменения или пустая строка\",\"proposed_changes\":{\"customer_request\":\"точная суть просьбы\",\"work_description\":\"новое описание, только если изменение разрешено до счёта\",\"work_title\":\"новое название, только если изменение разрешено до счёта\",\"design_notes\":\"конкретная новая деталь оформления, например цвет листьев или расположение элементов\",\"colors\":[\"цвета\"],\"palette_groups\":[\"группы гаммы\"],\"format\":\"А2/А3/А4/А5\",\"detail\":\"simple/medium/detailed\",\"mood\":\"joyful/gentle/romantic/festive/calm/mysterious\",\"desired_date\":\"ГГГГ-ММ-ДД\",\"inscription\":{\"name\":\"\",\"greeting\":\"\",\"wish\":\"\",\"phrase\":\"\"},\"postcard_text\":\"новый текст открытки\",\"postcard_wishes\":\"новое пожелание\",\"box_request\":\"изменение упаковки\"}}.",
@@ -5211,6 +5211,12 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
           return json({ok:true,reply:lockedReply,vip:!!vip,saved:true,conversation_id:conversationId,order_draft:true,draft_id:linkedCraftDraft.id,status:linkedCraftDraft.status,change_window_expired:true},200,origin);
         }
 
+        if(linkedCraftDraft&&!activeCraftDraft&&startsCustomWorkOrder){
+          const existingOrderReply="Этот диалог уже связан с Вашим заказом. Я могу продолжить помогать именно по нему и передать владельцу предложения об изменениях, но второй заказ в этом чате создать нельзя. 💬";
+          await env.DB.prepare("INSERT INTO support_chat_messages(telegram_id,conversation_id,assistant_type,role,content,sender_type) VALUES(?,?,?,'assistant',?,'ai')").bind(telegramId,conversationId,assistantType,existingOrderReply).run();
+          await env.DB.prepare("UPDATE support_conversations SET updated_at=CURRENT_TIMESTAMP WHERE id=? AND telegram_id=?").bind(conversationId,telegramId).run();
+          return json({ok:true,reply:existingOrderReply,vip:!!vip,saved:true,conversation_id:conversationId,order_draft:true,draft_id:linkedCraftDraft.id,status:linkedCraftDraft.status,second_order_blocked:true},200,origin);
+        }
         if (activeCraftDraft || startsCustomWorkOrder) {
           try {
             const draftId = activeCraftDraft?.id || makeId();
