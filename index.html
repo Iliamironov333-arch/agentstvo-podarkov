@@ -8211,7 +8211,7 @@ async function loadAiOrders(){
    wishesInfo.append(aiAdminNode('strong',String(details.selected_concept||(Number(details.constructor_version)===2?'Параметры сохранены в конструкторе':'Ожидает извлечения выбранной концепции')),'ai-order-info-value'));
    const descriptionInfo=aiAdminNode('div',undefined,'ai-order-info-card ai-order-info-wide');
    descriptionInfo.append(aiAdminNode('span','ОПИСАНИЕ РАБОТЫ','ai-order-info-label'));
-   descriptionInfo.append(aiAdminNode('strong',String(details.work_description||details.summary||'Пока собираются пожелания'),'ai-order-info-value'));
+   descriptionInfo.append(aiAdminNode('strong',String(details.work_description||'Агент ещё формирует самостоятельное описание работы'),'ai-order-info-value'));
    infoGrid.append(titleInfo,wishesInfo,descriptionInfo);card.append(infoGrid);
    if(Number(details.constructor_version)===2){
     const specs=aiAdminNode('div',undefined,'ai-order-info-grid');
