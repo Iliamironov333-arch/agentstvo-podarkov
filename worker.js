@@ -5156,11 +5156,11 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
            if(result.work_title){subject=result.work_title;previous.work_title=result.work_title;}
            if(result.work_description)previous.work_description=result.work_description;
           const customerMessageCount=conversation.filter(item=>item&&item.role==="user").length;
-          if(!String(previous.work_description||"").trim()&&customerMessageCount>=3){
+          if((!String(previous.work_description||"").trim()||!String(previous.work_advice||"").trim())&&customerMessageCount>=3){
             try{
               const generated=await generateCraftDescriptionAndAdvice(env,conversation,previous);
-              if(generated.work_description)previous.work_description=generated.work_description;
-              if(generated.work_advice)previous.work_advice=generated.work_advice;
+              if(!String(previous.work_description||"").trim()&&generated.work_description)previous.work_description=generated.work_description;
+              if(!String(previous.work_advice||"").trim()&&generated.work_advice)previous.work_advice=generated.work_advice;
             }catch(error){console.warn("Early craft description generation failed:",String(error).slice(0,220));}
           }
           let reply=String(result.reply||"").slice(0,5000);
@@ -5655,11 +5655,11 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
               const craftResult = await createCraftAnswer(env, aiMessages);
               if(craftResult.work_title)draftDetails.work_title=craftResult.work_title;if(craftResult.work_description)draftDetails.work_description=craftResult.work_description;
               const supportOrderUserCount=draftConversation.filter(item=>item&&item.role==="user").length;
-              if(!String(draftDetails.work_description||"").trim()&&supportOrderUserCount>=3){
+              if((!String(draftDetails.work_description||"").trim()||!String(draftDetails.work_advice||"").trim())&&supportOrderUserCount>=3){
                 try{
                   const generated=await generateCraftDescriptionAndAdvice(env,draftConversation,draftDetails);
-                  if(generated.work_description)draftDetails.work_description=generated.work_description;
-                  if(generated.work_advice)draftDetails.work_advice=generated.work_advice;
+                  if(!String(draftDetails.work_description||"").trim()&&generated.work_description)draftDetails.work_description=generated.work_description;
+                  if(!String(draftDetails.work_advice||"").trim()&&generated.work_advice)draftDetails.work_advice=generated.work_advice;
                 }catch(error){console.warn("Support order description generation failed:",String(error).slice(0,220));}
               }
               craftReply=String(craftResult.reply||"");
