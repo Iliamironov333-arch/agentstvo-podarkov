@@ -8199,29 +8199,6 @@ async function loadAiOrders(){
    }
    const constructorEditors={};
    const conversationForTitle=Array.isArray(details.conversation)?details.conversation:[];
-   const deriveLegacySelectedConcept=()=>{
-    if(Number(details.constructor_version)===2)return "";
-    const latestUser=[...conversationForTitle].reverse().find(item=>item&&item.role==="user");
-    if(!latestUser)return "";
-    const userText=String(latestUser.content||"").trim().toLowerCase();
-    const numberMatch=userText.match(/(?:вариант|концепц(?:ию|ия)|номер|№|выбираю|нравится|подходит|беру)(?:\s+номер)?\s*(?:№\s*)?([1-3])(?:\b|[).])/i)||userText.match(/(?:номер|№)\s*(?:концепции?\s*)?([1-3])(?:\b|[).])/i)||(/^[1-3][).]?$/u.test(userText)?[userText,userText.match(/[1-3]/)?.[0]]:null);
-    const wordNumber=/(?:перв(?:ый|ого|ому)|один|одну)/i.test(userText)?1:/(?:втор(?:ой|ого|ому)|два|две)/i.test(userText)?2:/(?:трет(?:ий|ьего|ьему)|три)/i.test(userText)?3:0;
-    const selectedNumber=Number(numberMatch?.[1]||wordNumber||0);
-    const userIndex=conversationForTitle.lastIndexOf(latestUser);
-    const assistant=[...conversationForTitle.slice(0,userIndex)].reverse().find(item=>item&&item.role==="assistant");
-    if(!selectedNumber||!assistant)return "";
-    const lines=String(assistant.content||"").split(/\r?\n/).map(line=>line.replace(/\*\*/g,"").trim());
-    const start=lines.findIndex(line=>{const match=line.match(/^(?:концепция\s*)?([1-3])(?:[.)、:—-]\s*|\s+[–—-]\s*)(.+)$/i);return match&&Number(match[1])===selectedNumber;});
-    if(start<0)return "";
-    const chosen=[];
-    for(let n=start;n<lines.length;n++){if(n>start&&/^(?:концепция\s*)?[1-3](?:[.)、:—-]\s*|\s+[–—-]\s*)/i.test(lines[n]))break;if(n===start)chosen.push(lines[n].replace(/^(?:концепция\s*)?[1-3](?:[.)、:—-]\s*|\s+[–—-]\s*)/i,""));else if(lines[n])chosen.push(lines[n]);}
-    return chosen.join("\n").trim().slice(0,1200);
-   };
-   const selectedConceptText=String(details.selected_concept||details.customer_wishes||deriveLegacySelectedConcept()).trim();
-   const rawWorkDescription=String(details.work_description||((/(?:концепц(?:ия|ии)|вариант\s*[1-3])/i.test(String(details.summary||"")))? "":(details.summary||""))).trim();
-   const descriptionText=selectedConceptText&&rawWorkDescription.replace(/\s+/g," ").trim().toLowerCase()===selectedConceptText.replace(/\s+/g," ").trim().toLowerCase()
-    ?"Описание работы будет сформировано отдельно агентом."
-    :(rawWorkDescription||"Агент пока формирует описание работы.");
    const firstWorkRequest=conversationForTitle.find(m=>m&&m.role==='user'&&/(картин|рисунк|открытк|поделк|подар|букет|игруш|композиц|панно|портрет|декор)/i.test(String(m.content||'')));
     const fallbackTitle=String(firstWorkRequest?.content||'').replace(/^(?:я бы хотел(?:а)?|мне бы хотелось|мне нужно|мне нужен|мне нужна|хочу|хотел(?:а)? бы)\s*/i,'').replace(/^картину\b/i,'картина').replace(/\s+(?:хочу|мне нужно|мне бы хотелось|пожалуйста)$/i,'').replace(/[.!?]+$/,'').trim();
    const displayWorkTitle=String(details.work_title||(o.subject&&o.subject!=='Авторская работа'?o.subject:'')||fallbackTitle||'Название формируется по переписке').trim();
@@ -8229,12 +8206,12 @@ async function loadAiOrders(){
    const titleInfo=aiAdminNode('div',undefined,'ai-order-info-card');
    titleInfo.append(aiAdminNode('span','НАЗВАНИЕ РАБОТЫ','ai-order-info-label'));
    titleInfo.append(aiAdminNode('strong',displayWorkTitle,'ai-order-info-value'));
-   const wishesInfo=aiAdminNode('div',undefined,'ai-order-info-card'+(selectedConceptText?'':' is-pending'));
+   const wishesInfo=aiAdminNode('div',undefined,'ai-order-info-card'+(details.customer_wishes?'':' is-pending'));
    wishesInfo.append(aiAdminNode('span',Number(details.constructor_version)===2?'ДОПОЛНИТЕЛЬНЫЕ ПОЖЕЛАНИЯ':'ВЫБРАННАЯ КОНЦЕПЦИЯ','ai-order-info-label'));
-   wishesInfo.append(aiAdminNode('strong',String(Number(details.constructor_version)===2?(details.customer_wishes||'Параметры сохранены в конструкторе'):(selectedConceptText||'Ожидает выбора концепции')),'ai-order-info-value'));
+   wishesInfo.append(aiAdminNode('strong',String(details.customer_wishes||(Number(details.constructor_version)===2?'Параметры сохранены в конструкторе':'Ожидает выбора концепции')),'ai-order-info-value'));
    const descriptionInfo=aiAdminNode('div',undefined,'ai-order-info-card ai-order-info-wide');
    descriptionInfo.append(aiAdminNode('span','ОПИСАНИЕ РАБОТЫ','ai-order-info-label'));
-   descriptionInfo.append(aiAdminNode('strong',String(descriptionText),'ai-order-info-value'));
+   descriptionInfo.append(aiAdminNode('strong',String(details.work_description||details.summary||'Пока собираются пожелания'),'ai-order-info-value'));
    infoGrid.append(titleInfo,wishesInfo,descriptionInfo);card.append(infoGrid);
    if(Number(details.constructor_version)===2){
     const specs=aiAdminNode('div',undefined,'ai-order-info-grid');
