@@ -4975,7 +4975,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
             return json({ok:true,reply:deliveryReply,ready:false,status:"collecting",draft_id:draftId,estimated_stars:estimatedStars,offer_pending:previous.proposal_pending_customer===true,conversation},200,origin);
           }
           if(existing&&previous.proposal_pending_customer===true&&(isExplicitCraftOrderConfirmation(conversation)||await classifyCraftOrderAcceptance(env,conversation))){
-            if(!previous.customer_wishes)previous.customer_wishes=await extractSelectedCustomerConcept(env,conversation);
+            if(!previous.selected_concept)previous.selected_concept=await extractSelectedCustomerConcept(env,conversation);
             const acceptedReply="Спасибо! Ваше согласие записано. Я передал выбранную концепцию владельцу Агентства для проверки описания и окончательной цены. После подтверждения Вы получите дальнейшие инструкции. ✨";
             conversation.push({role:"assistant",content:acceptedReply});conversation=conversation.slice(-24);
             const details={...previous,source:"miniapp_workshop",ai_enabled:true,proposal_pending_customer:false,customer_accepted:true,customer_accepted_at:new Date().toISOString(),conversation,owner_messages:ownerMessages};
@@ -5105,7 +5105,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
         }
         if(draft.status==="collecting"&&details.concept_selection_pending===true){
           const selectedConcept=await extractSelectedCustomerConcept(env,details.conversation);
-          if(selectedConcept){details.customer_wishes=selectedConcept;details.concept_selection_pending=false;details.delivery_choice_pending=true;reply="Выбранная концепция сохранена в пожеланиях к заказу. Теперь выберите способ получения.\n\n"+aiDeliveryChoicePrompt();}
+          if(selectedConcept){details.selected_concept=selectedConcept;details.concept_selection_pending=false;details.delivery_choice_pending=true;reply="Выбранная концепция сохранена в пожеланиях к заказу. Теперь выберите способ получения.\n\n"+aiDeliveryChoicePrompt();}
           else reply="Пожалуйста, выберите одну из предложенных концепций — укажите её номер или коротко опишите понравившийся вариант. Если ни один вариант не подходит, напишите, что изменить.";
           details.conversation.push({role:"assistant",content:reply});details.conversation=details.conversation.slice(-24);
           await env.DB.prepare("UPDATE ai_order_drafts SET details_json=?,updated_at=CURRENT_TIMESTAMP,last_activity_at=CURRENT_TIMESTAMP WHERE id=? AND telegram_id=? AND status='collecting'").bind(JSON.stringify(details),draftId,String(telegramId)).run();
@@ -5128,7 +5128,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
           return json({ok:true,reply,conversation:details.conversation,status:"collecting",estimated_stars:draft.estimated_stars||0,delivery_method:details.delivery_method||null},200,origin);
         }
         if(draft.status==="collecting"&&details.proposal_pending_customer===true&&(isExplicitCraftOrderConfirmation(details.conversation)||await classifyCraftOrderAcceptance(env,details.conversation))){
-          if(!details.customer_wishes)details.customer_wishes=await extractSelectedCustomerConcept(env,details.conversation);
+          if(!details.selected_concept)details.selected_concept=await extractSelectedCustomerConcept(env,details.conversation);
           reply="Спасибо! Ваше согласие записано. Я передал выбранную концепцию владельцу Агентства для проверки описания и окончательной цены. После подтверждения Вы получите дальнейшие инструкции. ✨";
           details.proposal_pending_customer=false;details.customer_accepted=true;details.customer_accepted_at=new Date().toISOString();nextStatus="review";
           await notifyOwner(env,"🎁 ПОКУПАТЕЛЬ СОГЛАСИЛСЯ ОФОРМИТЬ ИНДИВИДУАЛЬНЫЙ ЗАКАЗ\nID: "+draftId+"\nКлиент: "+telegramId+"\nПредварительная оценка: "+estimatedStars+" ⭐\n"+aiDeliverySummary(details)+"\n\nПокупатель явно согласился с предложением. Проверьте описание и цену в Админ-панели → ИИ-заказы.");
