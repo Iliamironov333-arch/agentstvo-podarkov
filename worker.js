@@ -1253,11 +1253,14 @@ async function handleOrderCashRequestCallback(update,env){
  if(!order||String(order.telegram_id)!==String(query.from?.id)||order.payment_status!=="pending"){
   await telegram(env,"answerCallbackQuery",{callback_query_id:query.id,text:"Запрос оплаты при получении недоступен для этого заказа.",show_alert:true});return;
  }
- const existing=await env.DB.prepare("SELECT confirmed_at FROM order_manual_payment_requests WHERE order_id=?").bind(orderId).first();
+ const existing=await env.DB.prepare("SELECT requested_at,confirmed_at FROM order_manual_payment_requests WHERE order_id=?").bind(orderId).first();
  if(existing?.confirmed_at){
   await telegram(env,"answerCallbackQuery",{callback_query_id:query.id,text:"Оплата уже подтверждена владельцем."});return;
  }
- await env.DB.prepare("INSERT INTO order_manual_payment_requests(order_id,telegram_id,requested_at,updated_at) VALUES(?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP) ON CONFLICT(order_id) DO UPDATE SET telegram_id=excluded.telegram_id,requested_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE order_manual_payment_requests.confirmed_at IS NULL").bind(orderId,String(order.telegram_id)).run();
+ if(existing?.requested_at){
+  await telegram(env,"answerCallbackQuery",{callback_query_id:query.id,text:"Запрос уже передан владельцу."});return;
+ }
+ await env.DB.prepare("INSERT INTO order_manual_payment_requests(order_id,telegram_id,requested_at,updated_at) VALUES(?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)").bind(orderId,String(order.telegram_id)).run();
  await telegram(env,"answerCallbackQuery",{callback_query_id:query.id,text:"Запрос передан владельцу."});
  await telegram(env,"sendMessage",{chat_id:String(order.telegram_id),text:"Ваш запрос на оплату при получении передан владельцу Агентства. Заказ пока не отмечен оплаченным — подтверждение появится после проверки владельцем."});
  await notifyOwner(env,"💳 Покупатель выбрал оплату при получении\nЗаказ: "+orderId+"\nTelegram ID: "+order.telegram_id+"\nПодтвердите оплату в карточке заказа после получения оплаты.");
