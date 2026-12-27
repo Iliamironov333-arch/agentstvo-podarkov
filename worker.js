@@ -557,8 +557,9 @@ async function extractSelectedCustomerConcept(env,conversation){
   const messages=Array.isArray(conversation)?conversation:[];
   const parseSelection=text=>{
     const value=String(text||"").replace(/[\u00a0\u202f]/g," ").trim().toLowerCase();
-    const match=value.match(/(?:концепци[яию]|вариант)\s*(?:№\s*)?([1-3])(?:\b|[).])/i)||value.match(/(?:выбираю|беру|подходит|нравится)\s*(?:вариант|концепцию|концепция)?\s*([1-3])(?:\b|[).])/i)||(/^[1-3][).]?$/u.test(value)?[value.match(/[1-3]/)?.[0]:null);
-    if(match)return Number(match[1]||match[0]);
+    const match=value.match(/(?:концепци[яию]|вариант)\s*(?:№\s*)?([1-3])(?:\b|[).])/i)||value.match(/(?:выбираю|беру|подходит|нравится)\s*(?:вариант|концепцию|концепция)?\s*([1-3])(?:\b|[).])/i);
+    if(match)return Number(match[1]);
+    if(/^[1-3][).]?$/u.test(value))return Number(value.match(/[1-3]/)?.[0]||0);
     if(/(?:втор(?:ой|ую|ого)|две?|№\s*2)/i.test(value))return 2;
     if(/(?:перв(?:ый|ую|ого)|один|одну|№\s*1)/i.test(value))return 1;
     if(/(?:трет(?:ий|ью|ьего)|три|№\s*3)/i.test(value))return 3;
