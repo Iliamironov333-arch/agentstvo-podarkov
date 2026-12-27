@@ -554,44 +554,61 @@ async function setSupportConversationTitle(env,telegramId,conversationId,firstMe
   if(title!=="Новый диалог")await env.DB.prepare("UPDATE support_conversations SET title=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND telegram_id=? AND title='Новый диалог'").bind(title,conversationId,String(telegramId)).run();
 }
 async function extractSelectedCustomerConcept(env,conversation){
-  const recent=Array.isArray(conversation)?conversation.slice(-16):[];
-  const latestUser=[...recent].reverse().find(item=>item&&item.role==="user");
-  if(!latestUser)return "";
-  const userIndex=recent.lastIndexOf(latestUser);
-  const latestAssistant=recent.slice(0,userIndex).reverse().find(item=>item&&item.role==="assistant");
-  const selectionText=String(latestUser.content||"").trim().toLowerCase().replace(/[\u00a0\u202f]/g," ");
-  const numberMatch=selectionText.match(/(?:вариант|концепц(?:ию|ия)|номер|№|выбираю|нравится|подходит|беру)(?:\s+номер)?\s*(?:№\s*)?([1-3])(?:\b|[).])/i)||selectionText.match(/(?:номер|№)\s*(?:концепции?\s*)?([1-3])(?:\b|[).])/i)||(/^[1-3][).]?$/u.test(selectionText)?[selectionText,selectionText.match(/[1-3]/)?.[0]]:null);
-  const wordNumber=/(?:перв(?:ый|ого|ому)|один|одну)/i.test(selectionText)?1:/(?:втор(?:ой|ого|ому)|два|две)/i.test(selectionText)?2:/(?:трет(?:ий|ьего|ьему)|три)/i.test(selectionText)?3:0;
-  const selectedNumber=Number(numberMatch?.[1]||wordNumber||0);
-  if(selectedNumber&&latestAssistant){
-    const lines=String(latestAssistant.content||"").replace(/[\u00a0\u202f]/g," ").split(/\r?\n/);
+  const messages=Array.isArray(conversation)?conversation:[];
+  const parseSelection=text=>{
+    const value=String(text||"").replace(/[\u00a0\u202f]/g," ").trim().toLowerCase();
+    const match=value.match(/(?:концепци[яию]|вариант)\s*(?:№\s*)?([1-3])(?:\b|[).])/i)||value.match(/(?:выбираю|беру|подходит|нравится)\s*(?:вариант|концепцию|концепция)?\s*([1-3])(?:\b|[).])/i);
+    if(match)return Number(match[1]);
+    if(/^[1-3][).]?$/u.test(value))return Number(value.match(/[1-3]/)?.[0]||0);
+    if(/(?:втор(?:ой|ую|ого)|две?|№\s*2)/i.test(value))return 2;
+    if(/(?:перв(?:ый|ую|ого)|один|одну|№\s*1)/i.test(value))return 1;
+    if(/(?:трет(?:ий|ью|ьего)|три|№\s*3)/i.test(value))return 3;
+    return 0;
+  };
+  const conceptBlock=(message,number)=>{
+    const lines=String(message||"").replace(/[\u00a0\u202f]/g," ").split(/\r?\n/);
     const parseHeading=line=>{
-      const value=String(line||"").trim();
-      let match=value.match(/^\*{0,2}(?:вариант|концепция)\s*([1-3])\s*[.)、:—–-]\s*(.+?)\*{0,2}$/i);
-      if(!match)match=value.match(/^\*{0,2}([1-3])[.)、]\s*(.+?)\*{0,2}$/);
-      return match?{number:Number(match[1]),title:match[2].replace(/\*{1,2}/g,"").trim()}:null;
+      let value=String(line||"").replace(/\*\*/g,"").replace(/__/g,"").trim();
+      value=value.replace(/\s*\([^)]*(?:рекомендован|рекомендуем)[^)]*\)\s*$/i,"").trim();
+      const match=value.match(/^(?:(?:обновл[её]нн[а-яё]*\s+)?(?:концепция|вариант))\s*([1-3])\s*[.)、:—–-]\s*(.+)$/i)||value.match(/^([1-3])[.)、]\s*(.+)$/);
+      return match?{number:Number(match[1]),title:String(match[2]||"").trim()}:null;
     };
     const headings=lines.map((line,index)=>({index,parsed:parseHeading(line)})).filter(item=>item.parsed);
-    const chosen=headings.find(item=>item.parsed.number===selectedNumber);
-    if(chosen){
-      const next=headings.find(item=>item.index>chosen.index);
-      let block=lines.slice(chosen.index,next?next.index:lines.length);
-      const closing=block.findIndex((line,index)=>index>1&&/^(?:какой вариант|какую концепцию|какой из вариантов|выберите один|если ни один вариант|напишите, какой)/i.test(line.trim()));
-      if(closing>=0)block=block.slice(0,closing);
-      block=block.map(line=>line.replace(/\*{1,2}/g,"").trim()).filter(Boolean);
-      const fullConcept=block.join("\n").trim();
-      if(fullConcept.length>20)return fullConcept.slice(0,3000);
+    const chosen=headings.find(item=>item.parsed.number===Number(number));
+    if(!chosen)return "";
+    const next=headings.find(item=>item.index>chosen.index);
+    let block=lines.slice(chosen.index,next?next.index:lines.length);
+    const stop=block.findIndex((line,index)=>index>0&&/^(?:пожалуйста,\s*подтвердите|если хотите передать|предварительная оценка|если хотите оформить|напишите, если|выберите один|какой вариант)/i.test(line.trim()));
+    if(stop>=0)block=block.slice(0,stop);
+    return block.map(line=>line.replace(/\*\*/g,"").replace(/__/g,"").replace(/^\s{0,3}[-*]\s?/,"- ").trim()).filter(Boolean).join("\n").trim().slice(0,5000);
+  };
+  let selectedNumber=0,selectedConcept="";
+  for(let i=0;i<messages.length;i++){
+    const item=messages[i]||{};
+    if(item.role==="user"){
+      const number=parseSelection(item.content);
+      if(number){
+        selectedNumber=number;
+        let prior="";
+        for(let j=i-1;j>=0;j--)if(messages[j]?.role==="assistant"){prior=String(messages[j].content||"");break;}
+        const block=conceptBlock(prior,selectedNumber);
+        if(block)selectedConcept=block;
+      }
+    }else if(item.role==="assistant"&&selectedNumber){
+      const revised=conceptBlock(item.content,selectedNumber);
+      if(revised&&/обновл[её]нн/i.test(revised.split("\n")[0]))selectedConcept=revised;
     }
   }
+  if(selectedConcept)return selectedConcept.slice(0,3000);
+  const recent=messages.slice(-16);
   const input=recent.map(item=>({role:item.role==="owner"?"assistant":item.role,content:String(item.content||"").slice(0,1800)}));
   try{
-    const response=await workersAiFetch(env,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:AGENCY_TEXT_MODEL,instructions:'Определи, какую именно концепцию индивидуальной работы выбрал покупатель в переписке. Учитывай предложения ассистента и последнее подтверждение покупателя; не путай список всех вариантов с выбранным. Верни только JSON: {"selected_concept":"полный текст выбранной концепции: название и всё описание выбранного варианта, включая его особенности; не сокращай до одного названия и не добавляй другие варианты"}. Если покупатель не выбрал конкретный вариант, верни пустую строку. Не включай реплики, бюджетные обсуждения вне выбранного варианта, вопросы о доставке или текст переписки целиком.',input:JSON.stringify(input),max_output_tokens:650})});
+    const response=await workersAiFetch(env,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:AGENCY_TEXT_MODEL,instructions:'Определи, какую именно концепцию индивидуальной работы выбрал покупатель в переписке. Учитывай предложения ассистента и последнее подтверждение покупателя; не путай список всех вариантов с выбранным. Верни только JSON: {"selected_concept":"полный текст выбранной концепции: название и всё описание выбранного варианта, включая его особенности; не сокращай до одного названия и не добавляй другие варианты"}. Если покупатель не выбрал конкретный вариант, верни пустую строку. Не включай реплики, бюджетные обсуждения вне выбранного варианта, вопросы о доставке или текст переписки целиком.',input:JSON.stringify(input),max_output_tokens:1000})});
     const data=await response.json().catch(()=>({}));
     if(!response.ok)throw new Error("Selected concept extraction failed: "+response.status);
     let output=typeof data.output_text==="string"?data.output_text:"";
     if(!output&&Array.isArray(data.output))output=data.output.flatMap(x=>Array.isArray(x.content)?x.content:[]).filter(x=>x.type==="output_text"&&typeof x.text==="string").map(x=>x.text).join("\n");
-    const raw=String(output||"").trim();
-    const first=raw.indexOf("{"),last=raw.lastIndexOf("}");
+    const raw=String(output||"").trim(),first=raw.indexOf("{"),last=raw.lastIndexOf("}");
     if(first<0||last<=first)return "";
     const parsed=JSON.parse(raw.slice(first,last+1));
     return String(parsed.selected_concept||"").trim().slice(0,3000);
@@ -4867,7 +4884,7 @@ bundle.source="miniapp_workshop";bundle.summary=notificationBody;bundle.estimate
             group_url="https://t.me/c/"+internal+(messageId>0?"/"+messageId:"");
           }
           const inferredTitle=String(details.work_title||fallbackCraftWorkTitle(details.conversation)||(row.subject&&row.subject!=="Авторская работа"?row.subject:"")).trim();
-          return {id:row.id,order_id:row.order_id||null,subject:inferredTitle,work_title:inferredTitle,work_description:String(details.work_description||details.summary||""),selected_concept:String(details.selected_concept||details.customer_wishes||""),customer_wishes:String(details.customer_wishes||""),source,status:row.status,created_at:row.created_at,updated_at:row.updated_at,
+          return {id:row.id,order_id:row.order_id||null,subject:inferredTitle,work_title:inferredTitle,work_description:String(details.work_description||""),selected_concept:String(details.selected_concept||""),customer_wishes:String(details.customer_wishes||""),source,status:row.status,created_at:row.created_at,updated_at:row.updated_at,
             estimated_stars:Number(row.estimated_stars||0),approved_stars:Number(row.approved_stars||0),
             support_conversation_id:source==="miniapp_support_chat"?String(details.support_conversation_id||""):null,delivery_method:details.delivery_method||null,
             delivery_address:row.delivery_address||details.delivery_quote?.address||details.delivery_address||null,distance_km:Number(row.distance_km??details.delivery_quote?.distance_km??0),delivery_stars:Number(row.delivery_stars??details.delivery_quote?.delivery_stars??0),
