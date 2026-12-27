@@ -57,7 +57,16 @@ const DEFAULT_AI_SETTINGS = {
 function aiJson(data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json; charset=utf-8" } });
 }
-async function aiReadJson(request) { try { return await request.json(); } catch { return {}; } }
+async function aiReadJson(request) {
+  try {
+    if(String(request.headers.get("content-type")||"").toLowerCase().includes("multipart/form-data")){
+      const form=await request.formData(),data={};
+      for(const [key,value] of form.entries())data[key]=value;
+      return data;
+    }
+    return await request.json();
+  } catch { return {}; }
+}
 
 function aiSelectedConceptNumber(text){
   const value=String(text||"").replace(/[\u00a0\u202f]/g," ").trim().toLowerCase();
@@ -157,6 +166,16 @@ async function aiTelegram(env, method, body) {
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok || !data.ok) throw new Error(data.description || ("Telegram " + method + " failed"));
+  return data.result;
+}
+async function aiTelegramDocument(env,chatId,file,caption=""){
+  if(!file||typeof file.arrayBuffer!=="function")return null;
+  if(Number(file.size||0)>20*1024*1024)throw new Error("Размер вложения не должен превышать 20 МБ.");
+  const form=new FormData();form.set("chat_id",String(chatId));form.set("document",file,String(file.name||"attachment").slice(0,120));
+  if(caption)form.set("caption",String(caption).slice(0,1024));
+  const response=await fetch("https://api.telegram.org/bot"+env.BOT_TOKEN+"/sendDocument",{method:"POST",body:form});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||!data.ok)throw new Error(data.description||"Не удалось отправить вложение в Telegram.");
   return data.result;
 }
 async function aiAdminNotification(env,type,title,body,referenceId=null){
@@ -975,7 +994,7 @@ async function aiRollbackOrderDelivery(env,{draft,id,orderId,balanceUsed,error,r
   if(realCallback)await aiTelegram(env,"answerCallbackQuery",{callback_query_id:callback.id,text:"Не удалось отправить заказ покупателю. Запрос возвращён в ИИ-заказы, баланс восстановлен.",show_alert:true});
   return false;
 }
-async function aiApproveOrder(env, callback) {
+async function aiApproveOrder(env, callback, invoiceOptions = {}) {
   const owner=String(env.ADMIN_TELEGRAM_ID||"");
   const realCallback = !String(callback.id||"").startsWith("admin_");
   if(String(callback.from?.id)!==owner) {
@@ -1111,7 +1130,17 @@ async function aiApproveOrder(env, callback) {
       return false;
     }
     try{
-      await aiTelegram(env,"sendMessage",{chat_id:String(draft.telegram_id),text:"✅ Владелец подтвердил Ваш индивидуальный заказ!\n\n"+title+"\nТовары после скидок: "+goodsAmount+" ⭐"+(deliveryStars>0?"\nДоставка: "+deliveryDistance+" км × 23 ⭐ = "+deliveryStars+" ⭐":"\nДоставка: бесплатно")+"\nИтого: "+amount+" ⭐"+discountLine+"\nСпособ получения: "+aiDeliveryMethodLabel(deliveryMethod)+".\nАдрес: "+deliveryAddress+"\nСписано с баланса: "+balanceUsed+" ⭐\nОсталось оплатить: "+due+" ⭐\nДля оплаты нажмите кнопку ниже.",reply_markup:{inline_keyboard:[[{text:"Оплатить заказ · "+due+" ⭐",url:invoiceUrl}]]}});
+      const customMessage=String(invoiceOptions.custom_message||"").trim().slice(0,2000);
+      const attachment=invoiceOptions.attachment;
+      if(attachment&&typeof attachment.arrayBuffer==="function"){
+        await aiTelegramDocument(env,String(draft.telegram_id),attachment,customMessage.length<=1024?customMessage:"");
+        if(customMessage.length>1024)await aiTelegram(env,"sendMessage",{chat_id:String(draft.telegram_id),text:customMessage});
+      }
+      const invoiceText="✅ Владелец подтвердил Ваш индивидуальный заказ!\n\n"+title+"\nТовары после скидок: "+goodsAmount+" ⭐"+(deliveryStars>0?"\nДоставка: "+deliveryDistance+" км × 23 ⭐ = "+deliveryStars+" ⭐":"\nДоставка: бесплатно")+"\nИтого: "+amount+" ⭐"+discountLine+"\nСпособ получения: "+aiDeliveryMethodLabel(deliveryMethod)+".\nАдрес: "+deliveryAddress+"\nСписано с баланса: "+balanceUsed+" ⭐\nОсталось оплатить: "+due+" ⭐\nДля оплаты нажмите кнопку ниже."+(customMessage&&!attachment?"\n\n"+customMessage:"");
+      const keyboard=[[{text:"Оплатить заказ · "+due+" ⭐",url:invoiceUrl}]];
+      if(invoiceOptions.include_support===true)keyboard.push([{text:"💬 Поддержка",url:"https://t.me/Iliya_Mironov_33"}]);
+      if(invoiceOptions.allow_cash===true)keyboard.push([{text:"Оплата при получении",callback_data:"order_cash_request:"+orderId}]);
+      await aiTelegram(env,"sendMessage",{chat_id:String(draft.telegram_id),text:invoiceText,reply_markup:{inline_keyboard:keyboard}});
     }catch(error){return await aiRollbackOrderDelivery(env,{draft,id,orderId,balanceUsed,error,realCallback,callback,isGroupOrder});}
     await aiNotifyOwner(env,"⭐ ИИ-заказ подтверждён\nID: "+orderId+"\nКлиент: "+draft.telegram_id+"\nТовары после скидок: "+goodsAmount+" ⭐\n"+aiDeliverySummary(draftDetails)+"\nИтого: "+amount+" ⭐\nСписано с баланса: "+balanceUsed+" ⭐\nСчёт: "+due+" ⭐");
   }else{
@@ -1806,7 +1835,7 @@ async function handleAiAdminRoute(path,method,request,env,telegramId,rootOwner,p
         .bind(JSON.stringify(details).slice(0,20000),row.id).run();
     }
     const [draftRows,bundleRows]=await Promise.all([
-      env.DB.prepare("SELECT d.*,o.payment_status,o.paid_at,o.total_stars AS final_total_stars,o.discount_stars AS order_discount_stars,o.promo_code AS order_promo_code,0 AS chat_closed,'ai_draft' AS record_type FROM ai_order_drafts d LEFT JOIN orders o ON o.id=d.order_id WHERE d.status IN ('collecting','review','approved','paid','cancelled') ORDER BY d.created_at DESC LIMIT 100").all(),
+      env.DB.prepare("SELECT d.*,o.payment_status,o.paid_at,o.total_stars AS final_total_stars,o.discount_stars AS order_discount_stars,o.promo_code AS order_promo_code,mr.requested_at AS manual_payment_requested_at,mr.confirmed_at AS manual_payment_confirmed_at,0 AS chat_closed,'ai_draft' AS record_type FROM ai_order_drafts d LEFT JOIN orders o ON o.id=d.order_id LEFT JOIN order_manual_payment_requests mr ON mr.order_id=o.id WHERE d.status IN ('collecting','review','approved','paid','cancelled') ORDER BY d.created_at DESC LIMIT 100").all(),
       env.DB.prepare("SELECT COALESCE(o.id,b.order_id,b.id) AS id,o.id AS order_id,b.telegram_id,u.first_name,u.username,COALESCE(o.product_title,b.title,'Подарочный набор') AS subject,COALESCE(o.total_stars,0) AS approved_stars,COALESCE(o.total_stars,0) AS estimated_stars,o.payment_status,o.paid_at,COALESCE(o.created_at,b.updated_at,b.created_at) AS created_at,CASE WHEN b.status='cancelled' OR o.payment_status IN ('cancelled','refunded') THEN 'cancelled' WHEN o.payment_status='paid' THEN 'paid' ELSE 'ordered' END AS status,b.bundle_json AS details_json,'gift_bundle' AS record_type FROM gift_bundles b LEFT JOIN orders o ON o.id=b.order_id AND o.telegram_id=b.telegram_id LEFT JOIN users u ON u.telegram_id=b.telegram_id WHERE b.status IN ('ordered','cancelled') ORDER BY COALESCE(o.created_at,b.updated_at,b.created_at) DESC LIMIT 100").all()
     ]);
     const repairCandidates=(draftRows.results||[]).filter(row=>{let details={};try{details=JSON.parse(row.details_json||"{}");}catch{}return ["miniapp_support_chat","miniapp_workshop"].includes(String(details.source||""))&&(!String(details.selected_concept||"").trim()||!String(details.work_description||"").trim());}).slice(0,12);
@@ -2003,7 +2032,7 @@ async function handleAiAdminRoute(path,method,request,env,telegramId,rootOwner,p
       if(!draft || !draft.approved_stars)return aiJson({error:"Сначала сохраните заказ и его итоговую цену."},400);
       await env.DB.prepare("UPDATE ai_order_drafts SET status='review' WHERE id=?").bind(draft.id).run();
       const callback={id:"admin_"+crypto.randomUUID(),from:{id:Number(telegramId)},data:"ai_order_approve:"+draft.id};
-      const approved=await aiApproveOrder(env,callback);
+      const approved=await aiApproveOrder(env,callback,{custom_message:String(body.custom_message||"").trim(),include_support:body.include_support===true||String(body.include_support)==="true",allow_cash:body.allow_cash===true||String(body.allow_cash)==="true",attachment:body.attachment});
       return aiJson({ok:approved===true,error:approved===true?undefined:"Не удалось подтвердить заказ. Проверьте уведомление владельца."},approved===true?200:409);
     }
     if(body.action==="cancel") {
