@@ -73,7 +73,7 @@ function aiConceptBlockFromMessage(message,number){
   const parseHeading=line=>{
     let value=String(line||"").replace(/\*\*/g,"").replace(/__/g,"").trim();
     value=value.replace(/\s*\([^)]*(?:рекомендован|рекомендуем)[^)]*\)\s*$/i,"").trim();
-    const match=value.match(/^(?:(?:обновл[её]нн\w*\s+)?(?:концепция|вариант))\s*([1-3])\s*[.)、:—–-]\s*(.+)$/i)||value.match(/^([1-3])[.)、]\s*(.+)$/);
+    const match=value.match(/^(?:(?:обновл[её]нн[а-яё]*\s+)?(?:концепция|вариант))\s*([1-3])\s*[.)、:—–-]\s*(.+)$/i)||value.match(/^([1-3])[.)、]\s*(.+)$/);
     return match?{number:Number(match[1]),title:String(match[2]||"").trim()}:null;
   };
   const headings=lines.map((line,index)=>({index,parsed:parseHeading(line)})).filter(item=>item.parsed);
@@ -108,7 +108,7 @@ function aiSelectedConceptFromConversation(conversation){
 }
 async function aiGenerateStandaloneWorkDescription(env,details,concept){
   const conversation=Array.isArray(details.conversation)?details.conversation:[];
-  const initialRequest=conversation.find(item=>item?.role==="user")?.content||"";
+  const initialRequest=conversation.find(item=>item?.role==="user"&&String(item.content||"").trim().length>20)?.content||"";
   try{
     const response=await workersAiFetch(env,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
       model:AGENCY_TEXT_MODEL,
@@ -135,7 +135,7 @@ async function aiRepairOrderConceptFields(env,row){
   const parsedConcept=aiSelectedConceptFromConversation(conversation);
   if(parsedConcept&&(!concept||concept.length<80)){concept=parsedConcept;details.selected_concept=concept;changed=true;}
   const existingDescription=String(details.work_description||"").trim();
-  const descriptionLooksLikeConcept=/^(?:обновл[её]нн\w*\s+)?концепция\s*[1-3]|^вариант\s*[1-3]|(?:^|\n)\s*-\s*(?:фон|козлик|сани|букет|огоньки|текст)\s*:/i.test(existingDescription);
+  const descriptionLooksLikeConcept=/^(?:обновл[её]нн[а-яё]*\s+)?концепция\s*[1-3]|^вариант\s*[1-3]|(?:^|\n)\s*-\s*(?:фон|козлик|сани|букет|огоньки|текст)\s*:/i.test(existingDescription);
   if(concept&&(!existingDescription||descriptionLooksLikeConcept)){
     const generated=await aiGenerateStandaloneWorkDescription(env,details,concept);
     if(generated){details.work_description=generated;details.summary=generated;changed=true;}
@@ -1808,7 +1808,8 @@ async function handleAiAdminRoute(path,method,request,env,telegramId,rootOwner,p
       env.DB.prepare("SELECT d.*,o.payment_status,o.paid_at,o.total_stars AS final_total_stars,o.discount_stars AS order_discount_stars,o.promo_code AS order_promo_code,0 AS chat_closed,'ai_draft' AS record_type FROM ai_order_drafts d LEFT JOIN orders o ON o.id=d.order_id WHERE d.status IN ('collecting','review','approved','paid','cancelled') ORDER BY d.created_at DESC LIMIT 100").all(),
       env.DB.prepare("SELECT COALESCE(o.id,b.order_id,b.id) AS id,o.id AS order_id,b.telegram_id,u.first_name,u.username,COALESCE(o.product_title,b.title,'Подарочный набор') AS subject,COALESCE(o.total_stars,0) AS approved_stars,COALESCE(o.total_stars,0) AS estimated_stars,o.payment_status,o.paid_at,COALESCE(o.created_at,b.updated_at,b.created_at) AS created_at,CASE WHEN b.status='cancelled' OR o.payment_status IN ('cancelled','refunded') THEN 'cancelled' WHEN o.payment_status='paid' THEN 'paid' ELSE 'ordered' END AS status,b.bundle_json AS details_json,'gift_bundle' AS record_type FROM gift_bundles b LEFT JOIN orders o ON o.id=b.order_id AND o.telegram_id=b.telegram_id LEFT JOIN users u ON u.telegram_id=b.telegram_id WHERE b.status IN ('ordered','cancelled') ORDER BY COALESCE(o.created_at,b.updated_at,b.created_at) DESC LIMIT 100").all()
     ]);
-    for(const row of draftRows.results||[])await aiRepairOrderConceptFields(env,row);
+    const repairCandidates=(draftRows.results||[]).filter(row=>{let details={};try{details=JSON.parse(row.details_json||"{}");}catch{}return ["miniapp_support_chat","miniapp_workshop"].includes(String(details.source||""))&&(!String(details.selected_concept||"").trim()||!String(details.work_description||"").trim());}).slice(0,12);
+    for(let i=0;i<repairCandidates.length;i+=4)await Promise.all(repairCandidates.slice(i,i+4).map(row=>aiRepairOrderConceptFields(env,row)));
     const orders=[...(draftRows.results||[]),...(bundleRows.results||[])].sort((a,b)=>String(b.created_at||'').localeCompare(String(a.created_at||''))).slice(0,150);
     return aiJson({ok:true,orders});
   }
