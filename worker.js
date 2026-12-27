@@ -565,13 +565,13 @@ async function extractSelectedCustomerConcept(env,conversation){
   const selectedNumber=Number(numberMatch?.[1]||wordNumber||0);
   if(selectedNumber&&latestAssistant){
     const optionLines=String(latestAssistant.content||"").split(/\r?\n/).map(line=>line.replace(/\*\*/g,"").trim());
-    const optionIndex=optionLines.findIndex(line=>{const match=line.match(/^([1-3])[.)、:—-]\s*(.+)$/);return match&&Number(match[1])===selectedNumber;});
+    const optionIndex=optionLines.findIndex(line=>{const match=line.match(/^(?:концепция\s*)?([1-3])(?:[.)、:—-]\s*|\s+[–—-]\s*)(.+)$/i);return match&&Number(match[1])===selectedNumber;});
     if(optionIndex>=0){
       const chosenLines=[];
       for(let index=optionIndex;index<optionLines.length;index++){
         const line=optionLines[index];
-        if(index>optionIndex&&/^([1-3])[.)、:—-]\s+/.test(line))break;
-        if(index===optionIndex)chosenLines.push(line.replace(/^([1-3])[.)、:—-]\s*/,""));
+        if(index>optionIndex&&/^(?:концепция\s*)?[1-3](?:[.)、:—-]\s*|\s+[–—-]\s*)/i.test(line))break;
+        if(index===optionIndex)chosenLines.push(line.replace(/^(?:концепция\s*)?[1-3](?:[.)、:—-]\s*|\s+[–—-]\s*)/i,""));
         else if(line)chosenLines.push(line);
         if(chosenLines.join("\n").length>=1200)break;
       }
