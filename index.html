@@ -8204,6 +8204,10 @@ async function loadAiOrders(){
     const bucket=adminOrderBucket(o);
     const paymentLabel=bucket==='paid'?'Оплачен':bucket==='cancelled'?'Отменён':'Ожидает оплаты';
     card.append(aiAdminNode('p','Клиент: '+(o.first_name||'Покупатель')+' · Telegram ID: '+o.telegram_id+' · '+formatDate(o.created_at)+' · '+paymentLabel+' · '+Number(o.approved_stars||0)+' ⭐','muted'));
+    if(o.manual_payment_requested_at){
+     card.append(aiAdminNode('p',o.manual_payment_confirmed_at?'✓ Оплата при получении подтверждена владельцем.':'Покупатель выбрал оплату при получении. Заказ пока не оплачен.','notice'));
+     if(!o.manual_payment_confirmed_at){const confirmPayment=aiAdminNode('button','Подтвердить оплату','primary');confirmPayment.addEventListener('click',async()=>{if(!confirm('Подтвердить фактически полученную оплату при получении?'))return;confirmPayment.disabled=true;try{await apiFetch('/api/admin/order-manual-payment',{method:'POST',body:JSON.stringify({order_id:String(o.order_id||'')})});toast('Оплата подтверждена.');await loadAiOrders();}catch(error){toast(error.message||'Не удалось подтвердить оплату.');confirmPayment.disabled=false;}});card.append(confirmPayment);}
+    }
     const bundleAiToggle=aiAdminNode('label',undefined,'admin-detail-line');bundleAiToggle.style.cssText='display:flex;align-items:center;gap:9px;margin:8px 0';
     const bundleAiCheck=document.createElement('input');bundleAiCheck.type='checkbox';bundleAiCheck.checked=bundle.ai_enabled!==false;bundleAiCheck.disabled=bucket==='cancelled';bundleAiCheck.setAttribute('aria-label','Автоматические ответы ИИ по этому заказу');
     const bundleAiText=aiAdminNode('span',bundleAiCheck.checked?'🤖 Автоответы ИИ включены':'⏸ Автоответы ИИ выключены');
