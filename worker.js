@@ -2911,7 +2911,8 @@ if (path === "/api/admin/packs" && method === "GET") {
           return json({ ok: true, order_id: orderId, notified: false, saved: true, delivery: "in_app_only" }, 200, origin);
         }
         if (path === "/api/admin/custom-order-price" && method === "POST") {
-          const b=await readJson(request),id=typeof b.order_id==="string"?b.order_id.trim().slice(0,100):"",originalPrice=Number(b.price_stars);
+          let b={};if(String(request.headers.get("content-type")||"").toLowerCase().includes("multipart/form-data")){const form=await request.formData();for(const [key,value] of form.entries())b[key]=value;}else b=await readJson(request);
+          const id=typeof b.order_id==="string"?b.order_id.trim().slice(0,100):"",originalPrice=Number(b.price_stars),customInvoiceMessage=String(b.custom_message||"").trim().slice(0,2000),includeSupport=String(b.include_support)==="true",allowCash=String(b.allow_cash)==="true",invoiceAttachment=b.attachment;
           if(!id||!Number.isSafeInteger(originalPrice)||originalPrice<1||originalPrice>100000)return json({error:"Укажите итоговую цену от 1 до 100 000 Stars."},400,origin);
           const c=await env.DB.prepare("SELECT id,telegram_id,subject,status FROM custom_orders WHERE id=?").bind(id).first();
           if(!c)return json({error:"Индивидуальный заказ не найден."},404,origin);
@@ -2964,14 +2965,20 @@ if (path === "/api/admin/packs" && method === "GET") {
               .bind(payload,String(c.telegram_id),id,due).run();
             try{
               invoiceUrl=await createInvoice(env,"Индивидуальный заказ","Оплата индивидуальной работы Агентства подарков",payload,due);
-              await telegram(env,"sendMessage",{chat_id:String(c.telegram_id),text:"🎨 Ваша индивидуальная работа согласована!\n\n"+c.subject+"\nЦена до скидок: "+originalPrice+" ⭐\nСкидка ранга/сезона: "+discountStars+" ⭐\nК оплате: "+finalPrice+" ⭐\nСписано с баланса: "+Number(final?.balance_applied_stars||0)+" ⭐\nОсталось оплатить: "+due+" ⭐.",reply_markup:{inline_keyboard:[[{text:"Оплатить заказ · "+due+" ⭐",url:invoiceUrl}]]}});
+              if(invoiceAttachment&&typeof invoiceAttachment.arrayBuffer==="function")await telegramSendDocument(env,String(c.telegram_id),invoiceAttachment,customInvoiceMessage.length<=1024?customInvoiceMessage:"");
+              if(customInvoiceMessage.length>1024)await telegram(env,"sendMessage",{chat_id:String(c.telegram_id),text:customInvoiceMessage});
+              const invoiceKeyboard=[[{text:"Оплатить заказ · "+due+" ⭐",url:invoiceUrl}]];
+              if(includeSupport)invoiceKeyboard.push([{text:"💬 Поддержка",url:"https://t.me/Iliya_Mironov_33"}]);
+              if(allowCash)invoiceKeyboard.push([{text:"Оплата при получении",callback_data:"order_cash_request:"+id}]);
+              await telegram(env,"sendMessage",{chat_id:String(c.telegram_id),text:"🎨 Ваша индивидуальная работа согласована!\n\n"+c.subject+"\nЦена до скидок: "+originalPrice+" ⭐\nСкидка ранга/сезона: "+discountStars+" ⭐\nК оплате: "+finalPrice+" ⭐\nСписано с баланса: "+Number(final?.balance_applied_stars||0)+" ⭐\nОсталось оплатить: "+due+" ⭐"+(customInvoiceMessage&&!invoiceAttachment?"\n\n"+customInvoiceMessage:""),reply_markup:{inline_keyboard:invoiceKeyboard}});
             }catch(error){
               await env.DB.prepare("UPDATE payment_intents SET status='failed' WHERE payload=? AND status='pending'").bind(payload).run();
               console.error("Custom order invoice delivery failed:",String(error).slice(0,250));
               throw new Error("Цена сохранена, но не удалось отправить счёт покупателю. Повторите подтверждение цены.");
             }
           } else {
-            await telegram(env,"sendMessage",{chat_id:String(c.telegram_id),text:"🎨 Ваша индивидуальная работа полностью оплачена с внутреннего баланса. Заказ передан владельцу Агентства подарков."});
+            if(invoiceAttachment&&typeof invoiceAttachment.arrayBuffer==="function")await telegramSendDocument(env,String(c.telegram_id),invoiceAttachment,customInvoiceMessage.length<=1024?customInvoiceMessage:"");
+            await telegram(env,"sendMessage",{chat_id:String(c.telegram_id),text:"🎨 Ваша индивидуальная работа полностью оплачена с внутреннего баланса. Заказ передан владельцу Агентства подарков."+(customInvoiceMessage&&!invoiceAttachment?"\n\n"+customInvoiceMessage:"")});
           }
           await notifyOwner(env,"🎨 Цена индивидуального заказа назначена\nID: "+id+"\nПокупатель: "+c.telegram_id+"\nЦена до скидок: "+originalPrice+" ⭐\nСкидка: "+discountStars+" ⭐\nК оплате: "+finalPrice+" ⭐\nСписано с баланса: "+Number(final?.balance_applied_stars||0)+" ⭐\nОсталось: "+due+" ⭐");
           return json({ok:true,order_id:id,original_price_stars:originalPrice,discount_percent:discountPercent,discount_stars:discountStars,price_stars:finalPrice,payment_status:final?.payment_status,balance_used_stars:Number(final?.balance_applied_stars||0),invoice_amount_stars:due},200,origin);
