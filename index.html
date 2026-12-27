@@ -8323,6 +8323,7 @@ async function loadAiOrders(){
     card.append(aiAdminNode('p',(o.payment_status==='paid'?'Оплачен':'Счёт отправлен')+' · заказ Mini App: '+(o.order_id||'—')+(o.paid_at?' · оплата: '+formatDate(o.paid_at):''),'muted'));
    }else if(o.order_id){card.append(aiAdminNode('p','Связанный заказ Mini App: '+o.order_id,'muted'));}
    card.append(createAdminOrderMessageComposer('ai_draft',o.id));
+   if(o.status==='approved'&&o.payment_status==='pending'&&o.order_id)card.append(createAdminOrderInvoiceComposer(o.order_id));
    if(o.manual_payment_requested_at){
     card.append(aiAdminNode('p',o.manual_payment_confirmed_at?'✓ Оплата при получении подтверждена владельцем.':'Покупатель выбрал оплату при получении. Заказ пока не оплачен.','notice'));
     if(!o.manual_payment_confirmed_at){const confirmPayment=aiAdminNode('button','Подтвердить оплату','primary');confirmPayment.addEventListener('click',async()=>{if(!confirm('Подтвердить фактически полученную оплату при получении?'))return;confirmPayment.disabled=true;try{await apiFetch('/api/admin/order-manual-payment',{method:'POST',body:JSON.stringify({order_id:String(o.order_id||'')})});toast('Оплата подтверждена.');await loadAiOrders();}catch(error){toast(error.message||'Не удалось подтвердить оплату.');confirmPayment.disabled=false;}});card.append(confirmPayment);}
