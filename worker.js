@@ -5647,6 +5647,14 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
               if(draftDetails.proposal_pending_customer===true)draftDetails.proposal_pending_customer=false;
               const craftResult = await createCraftAnswer(env, aiMessages);
               if(craftResult.work_title)draftDetails.work_title=craftResult.work_title;if(craftResult.work_description)draftDetails.work_description=craftResult.work_description;
+              const supportOrderUserCount=draftConversation.filter(item=>item&&item.role==="user").length;
+              if(!String(draftDetails.work_description||"").trim()&&supportOrderUserCount>=3){
+                try{
+                  const generated=await generateCraftDescriptionAndAdvice(env,draftConversation,draftDetails);
+                  if(generated.work_description)draftDetails.work_description=generated.work_description;
+                  if(generated.work_advice)draftDetails.work_advice=generated.work_advice;
+                }catch(error){console.warn("Support order description generation failed:",String(error).slice(0,220));}
+              }
               craftReply=String(craftResult.reply||"");
               if(craftResult.ready){
                 const estimate=await estimateCustomOrderPrice(env,{source:"miniapp_support_chat",conversation:aiMessages,proposal:craftReply},200);
