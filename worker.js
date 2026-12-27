@@ -314,6 +314,18 @@ async function telegram(env, method, body) {
   if (!response.ok || !result.ok) throw new Error(result.description || ("Telegram " + method + " failed"));
   return result.result;
 }
+async function telegramSendDocument(env, chatId, file, caption = "") {
+  if (!file || typeof file.arrayBuffer !== "function") return null;
+  if (Number(file.size || 0) > 20 * 1024 * 1024) throw new Error("Размер вложения не должен превышать 20 МБ.");
+  const form = new FormData();
+  form.set("chat_id", String(chatId));
+  form.set("document", file, String(file.name || "attachment").slice(0,120));
+  if (caption) form.set("caption", String(caption).slice(0,1024));
+  const response = await fetch("https://api.telegram.org/bot" + env.BOT_TOKEN + "/sendDocument", { method:"POST", body:form });
+  const result = await response.json().catch(()=>({}));
+  if (!response.ok || !result.ok) throw new Error(result.description || "Не удалось отправить вложение в Telegram.");
+  return result.result;
+}
 async function ensureUser(env, user) {
   await env.DB.prepare("INSERT INTO users (telegram_id, username, first_name) VALUES (?, ?, ?) ON CONFLICT(telegram_id) DO UPDATE SET username=excluded.username, first_name=excluded.first_name, updated_at=CURRENT_TIMESTAMP")
     .bind(String(user.id), user.username || null, user.first_name || null).run();
@@ -1141,6 +1153,19 @@ async function createConstructorOrderEditAnswer(env,history,details){
  return {reply:String(parsed.reply||"Конечно, помогу с Вашим заказом. 😊").trim().slice(0,1800),updates:parsed.updates&&typeof parsed.updates==="object"&&!Array.isArray(parsed.updates)?parsed.updates:{}};
 }
 
+async function generateCraftDescriptionAndAdvice(env,messages,details={}) {
+ const context={conversation:(Array.isArray(messages)?messages:[]).slice(-12).map(m=>({role:m.role,content:String(m.content||"").slice(0,1200)})),work_title:details.work_title||"",selected_concept:details.selected_concept||"",customer_wishes:details.customer_wishes||""};
+ const instructions="Ты — авторский консультант Агентства подарков. По переписке о уже начатом заказе составь для внутренней карточки заказа самостоятельное описание готовой работы и один полезный совет владельцу-мастеру. Не выдумывай факты и не копируй концепцию дословно. Если сведений достаточно, work_description должен содержать 3–4 предложения о том, что получит покупатель и как будет выглядеть результат. work_advice — один конкретный короткий совет по исполнению или оформлению, основанный на пожеланиях клиента. Не давай опасных рекомендаций. Верни только JSON: {\"work_description\":\"...\",\"work_advice\":\"...\"}. Если сведений пока недостаточно, верни обе строки пустыми.";
+ const response=await workersAiFetch(env,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:AGENCY_TEXT_MODEL,instructions,input:JSON.stringify(context),max_output_tokens:500})});
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok)throw new Error(data.error?.message||"Не удалось сформировать описание заказа.");
+ let output=typeof data.output_text==="string"?data.output_text:"";
+ if(!output&&Array.isArray(data.output))output=data.output.flatMap(x=>Array.isArray(x.content)?x.content:[]).filter(x=>x.type==="output_text"&&typeof x.text==="string").map(x=>x.text).join("\n");
+ const raw=String(output||"").trim(),first=raw.indexOf("{"),last=raw.lastIndexOf("}");
+ if(first<0||last<=first)return {work_description:"",work_advice:""};
+ const parsed=JSON.parse(raw.slice(first,last+1));
+ return {work_description:String(parsed.work_description||"").replace(/\s+/g," ").trim().slice(0,1200),work_advice:String(parsed.work_advice||"").replace(/\s+/g," ").trim().slice(0,600)};
+}
 async function createCraftAnswer(env,messages,existingOrderContext=null){
  if(!env.AI)throw new Error("ИИ-мастерская временно не подключена.");
  const assistantTurns=messages.filter(m=>m.role==="assistant").length;
@@ -1221,12 +1246,38 @@ async function syncTelegramWebhook(env) {
     .bind(secretHash).run();
 }
 
+async function handleOrderCashRequestCallback(update,env){
+ const query=update?.callback_query;if(!query)return;
+ const orderId=String(query.data||"").slice("order_cash_request:".length).trim().slice(0,100);
+ const order=await env.DB.prepare("SELECT id,telegram_id,payment_status FROM orders WHERE id=?").bind(orderId).first();
+ if(!order||String(order.telegram_id)!==String(query.from?.id)||order.payment_status!=="pending"){
+  await telegram(env,"answerCallbackQuery",{callback_query_id:query.id,text:"Запрос оплаты при получении недоступен для этого заказа.",show_alert:true});return;
+ }
+ const existing=await env.DB.prepare("SELECT requested_at,confirmed_at FROM order_manual_payment_requests WHERE order_id=?").bind(orderId).first();
+ if(existing?.confirmed_at){
+  await telegram(env,"answerCallbackQuery",{callback_query_id:query.id,text:"Оплата уже подтверждена владельцем."});return;
+ }
+ if(existing?.requested_at){
+  await telegram(env,"answerCallbackQuery",{callback_query_id:query.id,text:"Запрос уже передан владельцу."});return;
+ }
+ const inserted=await env.DB.prepare("INSERT OR IGNORE INTO order_manual_payment_requests(order_id,telegram_id,requested_at,updated_at) VALUES(?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)").bind(orderId,String(order.telegram_id)).run();
+ if(Number(inserted.meta?.changes||0)!==1){
+  await telegram(env,"answerCallbackQuery",{callback_query_id:query.id,text:"Запрос уже передан владельцу."});return;
+ }
+ await telegram(env,"answerCallbackQuery",{callback_query_id:query.id,text:"Запрос передан владельцу."});
+ await telegram(env,"sendMessage",{chat_id:String(order.telegram_id),text:"Ваш запрос на оплату при получении передан владельцу Агентства. Заказ пока не отмечен оплаченным — подтверждение появится после проверки владельцем."});
+ await notifyOwner(env,"💳 Покупатель выбрал оплату при получении\nЗаказ: "+orderId+"\nTelegram ID: "+order.telegram_id+"\nПодтвердите оплату в карточке заказа после получения оплаты.");
+}
 async function handleWebhook(request, env) {
   const supplied = request.headers.get("X-Telegram-Bot-Api-Secret-Token");
   if (!env.TELEGRAM_WEBHOOK_SECRET || !safeEqual(supplied || "", env.TELEGRAM_WEBHOOK_SECRET)) {
     return json({ ok: false, error: "Forbidden" }, 403);
   }
   const update = await readJson(request);
+  if (update.callback_query?.data?.startsWith("order_cash_request:")) {
+    await handleOrderCashRequestCallback(update, env);
+    return json({ ok: true });
+  }
   if (update.callback_query?.data?.startsWith("ai_order_approve:")) {
     await handleAiTelegramUpdate(update, env);
     return json({ ok: true });
@@ -1574,6 +1625,7 @@ function adminPermissionForPath(path, method) {
   if (path === "/api/admin/orders" || path === "/api/admin/order") return "orders_view";
   if (path === "/api/admin/order-update" || path === "/api/admin/order-notify") return "orders_manage";
   if (path === "/api/admin/order-chat") return method === "GET" ? "orders_view" : "orders_manage";
+  if (path === "/api/admin/order-message" || path === "/api/admin/order-invoice" || path === "/api/admin/order-manual-payment") return "orders_manage";
   if (path === "/api/admin/products") return "catalog_view";
   if (path === "/api/admin/packs") return method === "GET" ? "catalog_view" : "catalog_manage";
   if (path === "/api/admin/pack-save") return "catalog_manage";
@@ -2865,7 +2917,8 @@ if (path === "/api/admin/packs" && method === "GET") {
           return json({ ok: true, order_id: orderId, notified: false, saved: true, delivery: "in_app_only" }, 200, origin);
         }
         if (path === "/api/admin/custom-order-price" && method === "POST") {
-          const b=await readJson(request),id=typeof b.order_id==="string"?b.order_id.trim().slice(0,100):"",originalPrice=Number(b.price_stars);
+          let b={};if(String(request.headers.get("content-type")||"").toLowerCase().includes("multipart/form-data")){const form=await request.formData();for(const [key,value] of form.entries())b[key]=value;}else b=await readJson(request);
+          const id=typeof b.order_id==="string"?b.order_id.trim().slice(0,100):"",originalPrice=Number(b.price_stars),customInvoiceMessage=String(b.custom_message||"").trim().slice(0,2000),includeSupport=String(b.include_support)==="true",allowCash=String(b.allow_cash)==="true",invoiceAttachment=b.attachment;
           if(!id||!Number.isSafeInteger(originalPrice)||originalPrice<1||originalPrice>100000)return json({error:"Укажите итоговую цену от 1 до 100 000 Stars."},400,origin);
           const c=await env.DB.prepare("SELECT id,telegram_id,subject,status FROM custom_orders WHERE id=?").bind(id).first();
           if(!c)return json({error:"Индивидуальный заказ не найден."},404,origin);
@@ -2918,14 +2971,20 @@ if (path === "/api/admin/packs" && method === "GET") {
               .bind(payload,String(c.telegram_id),id,due).run();
             try{
               invoiceUrl=await createInvoice(env,"Индивидуальный заказ","Оплата индивидуальной работы Агентства подарков",payload,due);
-              await telegram(env,"sendMessage",{chat_id:String(c.telegram_id),text:"🎨 Ваша индивидуальная работа согласована!\n\n"+c.subject+"\nЦена до скидок: "+originalPrice+" ⭐\nСкидка ранга/сезона: "+discountStars+" ⭐\nК оплате: "+finalPrice+" ⭐\nСписано с баланса: "+Number(final?.balance_applied_stars||0)+" ⭐\nОсталось оплатить: "+due+" ⭐.",reply_markup:{inline_keyboard:[[{text:"Оплатить заказ · "+due+" ⭐",url:invoiceUrl}]]}});
+              if(invoiceAttachment&&typeof invoiceAttachment.arrayBuffer==="function")await telegramSendDocument(env,String(c.telegram_id),invoiceAttachment,customInvoiceMessage.length<=1024?customInvoiceMessage:"");
+              if(customInvoiceMessage.length>1024)await telegram(env,"sendMessage",{chat_id:String(c.telegram_id),text:customInvoiceMessage});
+              const invoiceKeyboard=[[{text:"Оплатить заказ · "+due+" ⭐",url:invoiceUrl}]];
+              if(includeSupport)invoiceKeyboard.push([{text:"💬 Поддержка",url:"https://t.me/Iliya_Mironov_33"}]);
+              if(allowCash)invoiceKeyboard.push([{text:"Оплата при получении",callback_data:"order_cash_request:"+id}]);
+              await telegram(env,"sendMessage",{chat_id:String(c.telegram_id),text:"🎨 Ваша индивидуальная работа согласована!\n\n"+c.subject+"\nЦена до скидок: "+originalPrice+" ⭐\nСкидка ранга/сезона: "+discountStars+" ⭐\nК оплате: "+finalPrice+" ⭐\nСписано с баланса: "+Number(final?.balance_applied_stars||0)+" ⭐\nОсталось оплатить: "+due+" ⭐"+(customInvoiceMessage&&!invoiceAttachment?"\n\n"+customInvoiceMessage:""),reply_markup:{inline_keyboard:invoiceKeyboard}});
             }catch(error){
               await env.DB.prepare("UPDATE payment_intents SET status='failed' WHERE payload=? AND status='pending'").bind(payload).run();
               console.error("Custom order invoice delivery failed:",String(error).slice(0,250));
               throw new Error("Цена сохранена, но не удалось отправить счёт покупателю. Повторите подтверждение цены.");
             }
           } else {
-            await telegram(env,"sendMessage",{chat_id:String(c.telegram_id),text:"🎨 Ваша индивидуальная работа полностью оплачена с внутреннего баланса. Заказ передан владельцу Агентства подарков."});
+            if(invoiceAttachment&&typeof invoiceAttachment.arrayBuffer==="function")await telegramSendDocument(env,String(c.telegram_id),invoiceAttachment,customInvoiceMessage.length<=1024?customInvoiceMessage:"");
+            await telegram(env,"sendMessage",{chat_id:String(c.telegram_id),text:"🎨 Ваша индивидуальная работа полностью оплачена с внутреннего баланса. Заказ передан владельцу Агентства подарков."+(customInvoiceMessage&&!invoiceAttachment?"\n\n"+customInvoiceMessage:"")});
           }
           await notifyOwner(env,"🎨 Цена индивидуального заказа назначена\nID: "+id+"\nПокупатель: "+c.telegram_id+"\nЦена до скидок: "+originalPrice+" ⭐\nСкидка: "+discountStars+" ⭐\nК оплате: "+finalPrice+" ⭐\nСписано с баланса: "+Number(final?.balance_applied_stars||0)+" ⭐\nОсталось: "+due+" ⭐");
           return json({ok:true,order_id:id,original_price_stars:originalPrice,discount_percent:discountPercent,discount_stars:discountStars,price_stars:finalPrice,payment_status:final?.payment_status,balance_used_stars:Number(final?.balance_applied_stars||0),invoice_amount_stars:due},200,origin);
@@ -3018,6 +3077,100 @@ if (path === "/api/admin/packs" && method === "GET") {
           const closed=!hasBuyerChat||!Number.isFinite(age)||age<0||terminal;
           const cancellations=await env.DB.prepare("SELECT id,reason,status,created_at FROM order_cancellation_requests WHERE order_id=? ORDER BY created_at DESC LIMIT 20").bind(orderId).all();
           return json({ok:true,messages:rows.results||[],changes:changes.results||[],cancellations:cancellations.results||[],closed},200,origin);
+        }
+        if (path === "/api/admin/order-message" && method === "POST") {
+          const form=await request.formData();
+          const targetType=String(form.get("target_type")||"order");
+          const orderId=String(form.get("order_id")||"").trim().slice(0,100);
+          const draftId=String(form.get("draft_id")||"").trim().slice(0,80);
+          const message=String(form.get("message")||"").trim().slice(0,3000);
+          const file=form.get("attachment");
+          if(!message&&(!file||typeof file.arrayBuffer!=="function"))return json({error:"Напишите сообщение или прикрепите файл."},400,origin);
+          if(file&&typeof file.arrayBuffer==="function"&&Number(file.size||0)>20*1024*1024)return json({error:"Размер вложения не должен превышать 20 МБ."},413,origin);
+          let targetId="",telegramId="",draft=null,order=null;
+          if(targetType==="ai_draft"){
+            draft=await env.DB.prepare("SELECT id,telegram_id,details_json,status FROM ai_order_drafts WHERE id=? AND status IN ('collecting','review','approved','paid','cancelled')").bind(draftId).first();
+            if(!draft)return json({error:"ИИ-заказ не найден."},404,origin);
+            targetId=draft.id;telegramId=String(draft.telegram_id);
+          }else{
+            order=await env.DB.prepare("SELECT id,telegram_id,payment_status FROM orders WHERE id=?").bind(orderId).first();
+            if(!order)return json({error:"Заказ не найден."},404,origin);
+            targetId=order.id;telegramId=String(order.telegram_id);
+          }
+          if(file&&typeof file.arrayBuffer==="function"){
+            const caption=message.length<=1024?message:"";
+            await telegramSendDocument(env,telegramId,file,caption);
+            if(message&&message.length>1024)await telegram(env,"sendMessage",{chat_id:telegramId,text:message});
+          }else await telegram(env,"sendMessage",{chat_id:telegramId,text:message});
+          const storedText=message||(file&&typeof file.name==="string"?"📎 Файл: "+file.name:"📎 Вложение");
+          if(draft){
+            let details={};try{details=JSON.parse(draft.details_json||"{}");}catch{}
+            details.owner_messages=Array.isArray(details.owner_messages)?details.owner_messages:[];
+            details.owner_messages.push({content:storedText,created_at:new Date().toISOString(),sender:"owner",via:"telegram_dm"});
+            details.owner_messages=details.owner_messages.slice(-20);
+            details.conversation=Array.isArray(details.conversation)?details.conversation:[];
+            details.conversation.push({role:"owner",content:storedText,via:"telegram_dm"});
+            details.conversation=details.conversation.slice(-24);
+            await env.DB.prepare("UPDATE ai_order_drafts SET details_json=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(JSON.stringify(details).slice(0,20000),targetId).run();
+          }else{
+            await env.DB.prepare("INSERT INTO order_chat_messages(order_id,telegram_id,sender_type,content) VALUES(?,?,'owner',?)").bind(targetId,telegramId,storedText.slice(0,2000)).run();
+          }
+          return json({ok:true,sent:true,telegram_id:telegramId},200,origin);
+        }
+        if (path === "/api/admin/order-invoice" && method === "POST") {
+          const form=await request.formData();
+          const orderId=String(form.get("order_id")||"").trim().slice(0,100);
+          const customMessage=String(form.get("custom_message")||"").trim().slice(0,2000);
+          const includeSupport=String(form.get("include_support")||"") === "true";
+          const allowCash=String(form.get("allow_cash")||"") === "true";
+          const file=form.get("attachment");
+          if(!orderId)return json({error:"Не указан номер заказа."},400,origin);
+          const order=await env.DB.prepare("SELECT * FROM orders WHERE id=?").bind(orderId).first();
+          if(!order)return json({error:"Заказ не найден."},404,origin);
+          if(order.payment_status==="paid")return json({error:"Заказ уже оплачен."},409,origin);
+          if(order.payment_status!=="pending")return json({error:"Счёт можно отправить только по неоплаченному заказу."},409,origin);
+          const due=Math.max(0,Number(order.total_stars||0)-Number(order.balance_applied_stars||0));
+          if(!Number.isSafeInteger(due)||due<1)return json({error:"Остаток к оплате отсутствует."},409,origin);
+          if(file&&typeof file.arrayBuffer==="function"&&Number(file.size||0)>20*1024*1024)return json({error:"Размер вложения не должен превышать 20 МБ."},413,origin);
+          const payload="admin_invoice_"+crypto.randomUUID();
+          await env.DB.prepare("INSERT INTO payment_intents(payload,telegram_id,kind,reference_id,amount_stars,bonus_points,plan_type,status) VALUES(?,?,'order',?,?,0,NULL,'pending')").bind(payload,String(order.telegram_id),orderId,due).run();
+          let invoiceUrl="";
+          try{invoiceUrl=await createInvoice(env,String(order.product_title||"Заказ Агентства").slice(0,32),"Оплата заказа Агентства подарков",payload,due);}
+          catch(error){await env.DB.prepare("UPDATE payment_intents SET status='failed' WHERE payload=?").bind(payload).run();throw error;}
+          const lines=["💳 Счёт на оплату заказа № "+orderId,"Заказ: "+String(order.product_title||"Индивидуальная работа"),"К оплате: "+due+" ⭐",customMessage&&!file?customMessage:""].filter(Boolean);
+          const keyboard=[[{text:"Оплатить заказ · "+due+" ⭐",url:invoiceUrl}]];
+          if(includeSupport)keyboard.push([{text:"💬 Поддержка",url:"https://t.me/Iliya_Mironov_33"}]);
+          if(allowCash)keyboard.push([{text:"Оплата при получении",callback_data:"order_cash_request:"+orderId}]);
+          try{
+            if(file&&typeof file.arrayBuffer==="function")await telegramSendDocument(env,String(order.telegram_id),file,customMessage.length<=1024?customMessage:"");
+            if(customMessage.length>1024)await telegram(env,"sendMessage",{chat_id:String(order.telegram_id),text:customMessage});
+            await telegram(env,"sendMessage",{chat_id:String(order.telegram_id),text:lines.join("\n\n"),reply_markup:{inline_keyboard:keyboard}});
+          }catch(error){await env.DB.prepare("UPDATE payment_intents SET status='failed' WHERE payload=? AND status='pending'").bind(payload).run();throw error;}
+          await env.DB.prepare("UPDATE payment_intents SET status='failed' WHERE kind='order' AND reference_id=? AND telegram_id=? AND status='pending' AND payload<>?").bind(orderId,String(order.telegram_id),payload).run();
+          return json({ok:true,sent:true,invoice_url:invoiceUrl,amount_stars:due},200,origin);
+        }
+        if (path === "/api/admin/order-manual-payment" && method === "POST") {
+          const body=await readJson(request),orderId=String(body.order_id||"").trim().slice(0,100);
+          if(!orderId)return json({error:"Не указан номер заказа."},400,origin);
+          if(String(telegramId)!==String(env.ADMIN_TELEGRAM_ID||""))return json({error:"Подтверждать оплату при получении может только владелец."},403,origin);
+          const requestRow=await env.DB.prepare("SELECT * FROM order_manual_payment_requests WHERE order_id=?").bind(orderId).first();
+          if(!requestRow)return json({error:"Покупатель ещё не выбирал оплату при получении."},404,origin);
+          if(requestRow.confirmed_at)return json({error:"Оплата уже подтверждена."},409,origin);
+          const order=await env.DB.prepare("SELECT id,telegram_id,payment_status,total_stars,balance_applied_stars FROM orders WHERE id=?").bind(orderId).first();
+          if(!order||order.payment_status!=="pending")return json({error:"Заказ не найден или уже имеет другой статус оплаты."},409,origin);
+          const delivery=await env.DB.prepare("SELECT address FROM order_delivery WHERE order_id=? AND telegram_id=?").bind(orderId,String(order.telegram_id)).first();
+          const fulfillment=String(delivery?.address||"").startsWith("Самовывоз")?"awaiting_pickup":"in_transit";
+          const updated=await env.DB.prepare("UPDATE orders SET payment_status='paid',paid_at=CURRENT_TIMESTAMP,fulfillment_status=? WHERE id=? AND payment_status='pending'").bind(fulfillment,orderId).run();
+          if(Number(updated.meta?.changes||0)!==1)return json({error:"Статус заказа изменился. Обновите карточку."},409,origin);
+          await env.DB.batch([
+            env.DB.prepare("UPDATE order_manual_payment_requests SET confirmed_at=CURRENT_TIMESTAMP,confirmed_by=?,updated_at=CURRENT_TIMESTAMP WHERE order_id=? AND confirmed_at IS NULL").bind(String(telegramId),orderId),
+            env.DB.prepare("UPDATE payment_intents SET status='failed' WHERE kind='order' AND reference_id=? AND telegram_id=? AND status='pending'").bind(orderId,String(order.telegram_id)),
+            env.DB.prepare("INSERT INTO payments(order_id,telegram_id,telegram_payment_charge_id,currency,amount_stars,status,confirmed_at) VALUES(?,?,NULL,'XTR',?,'paid',CURRENT_TIMESTAMP) ON CONFLICT(order_id) DO UPDATE SET telegram_payment_charge_id=NULL,currency='XTR',amount_stars=excluded.amount_stars,status='paid',confirmed_at=CURRENT_TIMESTAMP").bind(orderId,String(order.telegram_id),Math.max(1,Number(order.total_stars||0)-Number(order.balance_applied_stars||0))),
+            env.DB.prepare("UPDATE custom_orders SET status='new' WHERE id=? AND telegram_id=? AND status='pending'").bind(orderId,String(order.telegram_id)),
+            env.DB.prepare("UPDATE ai_order_drafts SET status='paid',updated_at=CURRENT_TIMESTAMP WHERE order_id=? AND status='approved'").bind(orderId)
+          ]);
+          await telegram(env,"sendMessage",{chat_id:String(order.telegram_id),text:"✅ Владелец подтвердил получение оплаты при получении. Ваш заказ отмечен оплаченным и передан в работу. Спасибо!"});
+          return json({ok:true,confirmed:true},200,origin);
         }
         if (path === "/api/admin/order-chat" && method === "POST") {
           const body=await readJson(request),orderId=String(body.order_id||"").trim().slice(0,100),action=String(body.action||"reply");
@@ -3182,12 +3335,14 @@ if (path === "/api/admin/packs" && method === "GET") {
             if (!order) return json({ error: "Заказ не найден." }, 404, origin);
             const meta = await getAdminOrderMeta(env, orderType, order);
             let giftBundle=null;try{giftBundle=bundle?JSON.parse(bundle.bundle_json||"{}"):null;}catch{giftBundle=null;}
-            return json({ ok: true, order_type: orderType, order, items: items.results || [], payment: payment || null, delivery: delivery || null, gift_bundle:giftBundle, revisions:revisions.results||[], admin_status: meta.admin_status, history: meta.history, migrations_pending: meta.migrations_pending }, 200, origin);
+            const manualPaymentRequest=await env.DB.prepare("SELECT requested_at,confirmed_at,confirmed_by FROM order_manual_payment_requests WHERE order_id=?").bind(orderId).first();
+            return json({ ok: true, order_type: orderType, order, items: items.results || [], payment: payment || null, delivery: delivery || null, gift_bundle:giftBundle, manual_payment_request:manualPaymentRequest||null, revisions:revisions.results||[], admin_status: meta.admin_status, history: meta.history, migrations_pending: meta.migrations_pending }, 200, origin);
           }
           const order = await env.DB.prepare("SELECT c.*,o.payment_status,o.balance_applied_stars,(SELECT cr.status FROM order_cancellation_requests cr WHERE cr.order_id=c.id AND cr.telegram_id=c.telegram_id ORDER BY cr.created_at DESC LIMIT 1) AS cancellation_status,(SELECT cr.reason FROM order_cancellation_requests cr WHERE cr.order_id=c.id AND cr.telegram_id=c.telegram_id ORDER BY cr.created_at DESC LIMIT 1) AS cancellation_reason FROM custom_orders c LEFT JOIN orders o ON o.id=c.id AND o.telegram_id=c.telegram_id WHERE c.id=?").bind(orderId).first();
           if (!order) return json({ error: "Индивидуальный заказ не найден." }, 404, origin);
           const meta = await getAdminOrderMeta(env, orderType, order);
-          return json({ ok: true, order_type: orderType, order, items: [], payment: null, admin_status: meta.admin_status, history: meta.history, migrations_pending: meta.migrations_pending }, 200, origin);
+          const manualPaymentRequest=await env.DB.prepare("SELECT requested_at,confirmed_at,confirmed_by FROM order_manual_payment_requests WHERE order_id=?").bind(orderId).first();
+          return json({ ok: true, order_type: orderType, order, items: [], payment: null, manual_payment_request:manualPaymentRequest||null, admin_status: meta.admin_status, history: meta.history, migrations_pending: meta.migrations_pending }, 200, origin);
         }
         if (path === "/api/admin/orders" && method === "GET") {
           const url = new URL(request.url);
@@ -5009,6 +5164,14 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
           const result=await createCraftAnswer(env,aiMessages);
            if(result.work_title){subject=result.work_title;previous.work_title=result.work_title;}
            if(result.work_description)previous.work_description=result.work_description;
+          const customerMessageCount=conversation.filter(item=>item&&item.role==="user").length;
+          if((!String(previous.work_description||"").trim()||!String(previous.work_advice||"").trim())&&customerMessageCount>=3){
+            try{
+              const generated=await generateCraftDescriptionAndAdvice(env,conversation,previous);
+              if(!String(previous.work_description||"").trim()&&generated.work_description)previous.work_description=generated.work_description;
+              if(!String(previous.work_advice||"").trim()&&generated.work_advice)previous.work_advice=generated.work_advice;
+            }catch(error){console.warn("Early craft description generation failed:",String(error).slice(0,220));}
+          }
           let reply=String(result.reply||"").slice(0,5000);
           let offerPending=false;
           if(result.ready){
@@ -5438,6 +5601,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
                 role: ["user","assistant","owner"].includes(item.role) ? item.role : "user",
                 content: String(item.content || "").slice(0,1500)
               }));
+              draftDetails.order_started_conversation_index=draftConversation.length;
             }
             if(activeCraftDraft){
  const promoResult=await aiApplyPromoToDraft(env,draftId,telegramId,message,draftDetails,activeCraftDraft.estimated_stars||0);
@@ -5506,6 +5670,15 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
                 estimatedStars=estimate.price_stars;draftDetails.estimate_note=String(estimate.note||"").slice(0,180);
                 craftReply=buildCraftOfferReply(craftReply,estimatedStars);offerReady=true;draftDetails.concept_selection_pending=true;draftDetails.delivery_choice_pending=false;draftDetails.proposal_pending_customer=false;
               }
+            }
+            const orderConversationStart=Math.max(0,Math.min(draftConversation.length,Number(draftDetails.order_started_conversation_index||0)));
+            const supportOrderUserCount=draftConversation.slice(orderConversationStart).filter(item=>item&&item.role==="user").length;
+            if((!String(draftDetails.work_description||"").trim()||!String(draftDetails.work_advice||"").trim())&&supportOrderUserCount>=3){
+              try{
+                const generated=await generateCraftDescriptionAndAdvice(env,draftConversation,draftDetails);
+                if(!String(draftDetails.work_description||"").trim()&&generated.work_description)draftDetails.work_description=generated.work_description;
+                if(!String(draftDetails.work_advice||"").trim()&&generated.work_advice)draftDetails.work_advice=generated.work_advice;
+              }catch(error){console.warn("Support order description generation failed:",String(error).slice(0,220));}
             }
             draftConversation.push({ role: "assistant", content: craftReply.slice(0,3000) });
             const subject = String(draftDetails.work_title||"").replace(/\s+/g," ").trim().slice(0,120);
