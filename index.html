@@ -8211,14 +8211,14 @@ async function loadAiOrders(){
     const assistant=[...conversationForTitle.slice(0,userIndex)].reverse().find(item=>item&&item.role==="assistant");
     if(!selectedNumber||!assistant)return "";
     const lines=String(assistant.content||"").split(/\r?\n/).map(line=>line.replace(/\*\*/g,"").trim());
-    const start=lines.findIndex(line=>{const match=line.match(/^([1-3])[.)、:—-]\s*(.+)$/);return match&&Number(match[1])===selectedNumber;});
+    const start=lines.findIndex(line=>{const match=line.match(/^(?:концепция\s*)?([1-3])(?:[.)、:—-]\s*|\s+[–—-]\s*)(.+)$/i);return match&&Number(match[1])===selectedNumber;});
     if(start<0)return "";
     const chosen=[];
-    for(let n=start;n<lines.length;n++){if(n>start&&/^([1-3])[.)、:—-]\s+/.test(lines[n]))break;if(n===start)chosen.push(lines[n].replace(/^([1-3])[.)、:—-]\s*/,""));else if(lines[n])chosen.push(lines[n]);}
+    for(let n=start;n<lines.length;n++){if(n>start&&/^(?:концепция\s*)?[1-3](?:[.)、:—-]\s*|\s+[–—-]\s*)/i.test(lines[n]))break;if(n===start)chosen.push(lines[n].replace(/^(?:концепция\s*)?[1-3](?:[.)、:—-]\s*|\s+[–—-]\s*)/i,""));else if(lines[n])chosen.push(lines[n]);}
     return chosen.join("\n").trim().slice(0,1200);
    };
    const selectedConceptText=String(details.selected_concept||details.customer_wishes||deriveLegacySelectedConcept()).trim();
-   const rawWorkDescription=String(details.work_description||details.summary||"").trim();
+   const rawWorkDescription=String(details.work_description||((/(?:концепц(?:ия|ии)|вариант\s*[1-3])/i.test(String(details.summary||"")))? "":(details.summary||""))).trim();
    const descriptionText=selectedConceptText&&rawWorkDescription.replace(/\s+/g," ").trim().toLowerCase()===selectedConceptText.replace(/\s+/g," ").trim().toLowerCase()
     ?"Описание работы будет сформировано отдельно агентом."
     :(rawWorkDescription||"Агент пока формирует описание работы.");
