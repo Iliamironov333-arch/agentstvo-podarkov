@@ -1260,7 +1260,10 @@ async function handleOrderCashRequestCallback(update,env){
  if(existing?.requested_at){
   await telegram(env,"answerCallbackQuery",{callback_query_id:query.id,text:"Запрос уже передан владельцу."});return;
  }
- await env.DB.prepare("INSERT INTO order_manual_payment_requests(order_id,telegram_id,requested_at,updated_at) VALUES(?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)").bind(orderId,String(order.telegram_id)).run();
+ const inserted=await env.DB.prepare("INSERT OR IGNORE INTO order_manual_payment_requests(order_id,telegram_id,requested_at,updated_at) VALUES(?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)").bind(orderId,String(order.telegram_id)).run();
+ if(Number(inserted.meta?.changes||0)!==1){
+  await telegram(env,"answerCallbackQuery",{callback_query_id:query.id,text:"Запрос уже передан владельцу."});return;
+ }
  await telegram(env,"answerCallbackQuery",{callback_query_id:query.id,text:"Запрос передан владельцу."});
  await telegram(env,"sendMessage",{chat_id:String(order.telegram_id),text:"Ваш запрос на оплату при получении передан владельцу Агентства. Заказ пока не отмечен оплаченным — подтверждение появится после проверки владельцем."});
  await notifyOwner(env,"💳 Покупатель выбрал оплату при получении\nЗаказ: "+orderId+"\nTelegram ID: "+order.telegram_id+"\nПодтвердите оплату в карточке заказа после получения оплаты.");
