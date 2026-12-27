@@ -5787,6 +5787,52 @@ async function loadAdminDashboard() {
  }
 }
 
+function createAdminOrderMessageComposer(targetType,id){
+ const panel=document.createElement('div');panel.className='admin-user-detail ai-order-composer';
+ const heading=document.createElement('h4');heading.textContent='📨 Сообщение покупателю в личный чат бота';panel.append(heading);
+ const message=document.createElement('textarea');message.rows=3;message.maxLength=3000;message.placeholder='Напишите сообщение покупателю…';panel.append(message);
+ const fileLabel=document.createElement('label');fileLabel.textContent='Прикрепить файл';const file=document.createElement('input');file.type='file';file.accept='*/*';fileLabel.append(file);panel.append(fileLabel);
+ const status=document.createElement('small');status.className='muted';status.textContent='Сообщение и вложение будут отправлены напрямую в личный чат Telegram.';panel.append(status);
+ const send=document.createElement('button');send.type='button';send.className='primary';send.textContent='Отправить сообщение';send.addEventListener('click',async()=>{
+  if(!message.value.trim()&&!file.files?.[0]){toast('Напишите сообщение или прикрепите файл.');return;}
+  const form=new FormData();form.set('target_type',targetType);if(targetType==='ai_draft')form.set('draft_id',String(id));else form.set('order_id',String(id));form.set('message',message.value.trim());if(file.files?.[0])form.set('attachment',file.files[0]);
+  send.disabled=true;send.textContent='Отправляем…';
+  try{await apiFetch('/api/admin/order-message',{method:'POST',body:form});message.value='';file.value='';status.textContent='✓ Сообщение отправлено покупателю в Telegram.';toast('Сообщение отправлено в личный чат покупателя.');}
+  catch(error){status.textContent=error.message||'Не удалось отправить сообщение.';toast(error.message||'Не удалось отправить сообщение.');}
+  finally{send.disabled=false;send.textContent='Отправить сообщение';}
+ });panel.append(send);return panel;
+}
+function createAdminOrderInvoiceComposer(orderId){
+ const panel=document.createElement('div');panel.className='admin-user-detail ai-order-composer';
+ const heading=document.createElement('h4');heading.textContent='💳 Отправить счёт покупателю';panel.append(heading);
+ const message=document.createElement('textarea');message.rows=3;message.maxLength=2000;message.placeholder='Ваше сообщение к счёту (необязательно)…';panel.append(message);
+ const fileLabel=document.createElement('label');fileLabel.textContent='Вложение к счёту';const file=document.createElement('input');file.type='file';file.accept='*/*';fileLabel.append(file);panel.append(fileLabel);
+ const supportLabel=document.createElement('label');supportLabel.className='ai-invoice-option';const support=document.createElement('input');support.type='checkbox';supportLabel.append(support,document.createTextNode(' Добавить кнопку «Поддержка» → личный чат владельца'));panel.append(supportLabel);
+ const cashLabel=document.createElement('label');cashLabel.className='ai-invoice-option';const cash=document.createElement('input');cash.type='checkbox';cashLabel.append(cash,document.createTextNode(' Разрешить «Оплату при получении» (оплата подтвердится только владельцем)'));panel.append(cashLabel);
+ const send=document.createElement('button');send.type='button';send.className='primary';send.textContent='Отправить счёт';send.addEventListener('click',async()=>{
+  const form=new FormData();form.set('order_id',String(orderId));form.set('custom_message',message.value.trim());form.set('include_support',String(support.checked));form.set('allow_cash',String(cash.checked));if(file.files?.[0])form.set('attachment',file.files[0]);
+  send.disabled=true;send.textContent='Формируем счёт…';
+  try{const result=await apiFetch('/api/admin/order-invoice',{method:'POST',body:form});toast('Счёт отправлен покупателю · '+result.amount_stars+' ⭐');message.value='';file.value='';await loadAdminOrders();}
+  catch(error){toast(error.message||'Не удалось отправить счёт.');}
+  finally{send.disabled=false;send.textContent='Отправить счёт';}
+ });panel.append(send);return panel;
+}
+function createAiDraftInvoiceComposer(draftId){
+ const panel=document.createElement('div');panel.className='admin-user-detail ai-order-composer';
+ const heading=document.createElement('h4');heading.textContent='💳 Счёт и сообщение покупателю';panel.append(heading);
+ const message=document.createElement('textarea');message.rows=3;message.maxLength=2000;message.placeholder='Ваше сообщение к счёту (необязательно)…';panel.append(message);
+ const fileLabel=document.createElement('label');fileLabel.textContent='Вложение к счёту';const file=document.createElement('input');file.type='file';file.accept='*/*';fileLabel.append(file);panel.append(fileLabel);
+ const supportLabel=document.createElement('label');supportLabel.className='ai-invoice-option';const support=document.createElement('input');support.type='checkbox';supportLabel.append(support,document.createTextNode(' Добавить кнопку «Поддержка» → личный чат владельца'));panel.append(supportLabel);
+ const cashLabel=document.createElement('label');cashLabel.className='ai-invoice-option';const cash=document.createElement('input');cash.type='checkbox';cashLabel.append(cash,document.createTextNode(' Разрешить «Оплату при получении» (подтверждение только владельцем)'));panel.append(cashLabel);
+ const send=document.createElement('button');send.type='button';send.className='primary';send.textContent='Подтвердить заказ и отправить счёт';send.addEventListener('click',async()=>{
+  if(!confirm('Подтвердить заказ и отправить покупателю счёт с выбранными параметрами?'))return;
+  const form=new FormData();form.set('action','approve');form.set('id',String(draftId));form.set('custom_message',message.value.trim());form.set('include_support',String(support.checked));form.set('allow_cash',String(cash.checked));if(file.files?.[0])form.set('attachment',file.files[0]);
+  send.disabled=true;send.textContent='Отправляем…';
+  try{await apiFetch('/api/admin/ai-orders',{method:'POST',body:form});toast('Заказ подтверждён, сообщение и счёт отправлены.');await loadAiOrders();}
+  catch(error){toast(error.message||'Не удалось отправить счёт.');}
+  finally{send.disabled=false;send.textContent='Подтвердить заказ и отправить счёт';}
+ });panel.append(send);return panel;
+}
 async function openAdminOrder(orderId,orderType,targetBox) {
  const box=targetBox||document.getElementById('adminOrderDetail');if(!box)return;
  box.classList.remove('hidden');box.textContent='Загружаем заказ…';
@@ -5866,6 +5912,12 @@ async function openAdminOrder(orderId,orderType,targetBox) {
    const set=document.createElement('button');set.type='button';set.className='primary';set.textContent='Назначить цену и открыть оплату';
    set.addEventListener('click',async()=>{const value=Number(input.value);if(!Number.isSafeInteger(value)||value<1||value>100000){toast('Введите цену от 1 до 100 000 Stars.');return;}if(!confirm('Назначить итоговую цену '+value+' ⭐? Сервер проверит баланс клиента.'))return;set.disabled=true;try{const result=await apiFetch('/api/admin/custom-order-price',{method:'POST',body:JSON.stringify({order_id:String(order.id),price_stars:value})});toast(result.invoice_amount_stars===0?'Цена назначена, заказ оплачен с баланса.':'Цена назначена. Остаток: '+result.invoice_amount_stars+' ⭐');await openAdminOrder(orderId,orderType);await loadAdminOrders();}catch(e){toast(e.message||'Не удалось назначить цену.');}finally{set.disabled=false;}});p.append(set);box.append(p);
   }
+  if(data.manual_payment_request?.requested_at){
+   const manualStatus=document.createElement('p');manualStatus.className='notice';manualStatus.textContent=data.manual_payment_request.confirmed_at?'✓ Оплата при получении подтверждена владельцем.':'Покупатель запросил оплату при получении. Заказ пока НЕ отмечен оплаченным.';box.append(manualStatus);
+   if(!data.manual_payment_request.confirmed_at){const confirmPayment=document.createElement('button');confirmPayment.type='button';confirmPayment.className='primary';confirmPayment.textContent='Подтвердить оплату';confirmPayment.addEventListener('click',async()=>{if(!confirm('Подтвердить, что оплата при получении фактически получена? Заказ будет отмечен оплаченным.'))return;confirmPayment.disabled=true;try{await apiFetch('/api/admin/order-manual-payment',{method:'POST',body:JSON.stringify({order_id:String(order.id)})});toast('Оплата подтверждена. Заказ отмечен оплаченным.');await openAdminOrder(orderId,orderType);await loadAdminOrders();}catch(error){toast(error.message||'Не удалось подтвердить оплату.');confirmPayment.disabled=false;}});box.append(confirmPayment);}
+  }
+  if(order.payment_status==='pending')box.append(createAdminOrderInvoiceComposer(order.id));
+  box.append(createAdminOrderMessageComposer('order',order.id));
   const section=document.createElement('div');section.className='admin-order-actions';
   const heading=document.createElement('h4');heading.textContent='Управление заказом';section.append(heading);
   const statusLabel=document.createElement('label');statusLabel.textContent='Статус';
@@ -8146,7 +8198,7 @@ async function loadAiOrders(){
   }
   orders.forEach(o=>{
    if(o.record_type==='gift_bundle'){
-    const card=aiAdminNode('div',undefined,'admin-user-detail');
+    const card=aiAdminNode('div',undefined,'admin-user-detail ai-order-admin-card');
     const bundle=(()=>{try{return JSON.parse(o.details_json||'{}')}catch{return {}}})();
     card.append(aiAdminNode('h4','🎁 '+(o.subject||'Подарочный набор')));
     const bucket=adminOrderBucket(o);
@@ -8160,6 +8212,7 @@ async function loadAiOrders(){
     const items=(bundle.items||[]).map(x=>(adminProductsCache.find(p=>String(p.id)===String(x.id))?.title||('Товар '+x.id))+' × '+x.qty).join('\n');
     const desc=[items,bundle.postcard_text?'Открытка: '+bundle.postcard_text:'',bundle.postcard_wishes?'Пожелания: '+bundle.postcard_wishes:'',bundle.box_request?'Коробка: '+bundle.box_request:'','Наполнитель: '+(bundle.filler_level||'—'),'Стикеры: '+(bundle.sticker_qty||0),'Секретный подарок: '+((bundle.seasonal_extras||[]).includes('secret_seasonal')?'да':'нет'),bundle.priority_order?'⚡ Приоритет VIP-заказа':''].filter(Boolean).join('\n');
     const detailsBox=aiAdminNode('div',desc,'muted');detailsBox.style.cssText='white-space:pre-wrap;line-height:1.5;padding:10px;border:1px solid var(--line);border-radius:10px;margin:8px 0';card.append(detailsBox);
+    if(o.order_id){card.append(createAdminOrderMessageComposer('order',o.order_id));if(o.payment_status==='pending')card.append(createAdminOrderInvoiceComposer(o.order_id));}
     if(o.order_id){
      const disclosure=aiAdminNode('details');disclosure.className='admin-detail-line';const summary=aiAdminNode('summary','💬 ИИ-чат заказа · открыть переписку');summary.style.cssText='cursor:pointer;font-weight:700;padding:8px 0';disclosure.append(summary);
      const chatLog=aiAdminNode('div');chatLog.style.cssText='display:flex;flex-direction:column;gap:7px;max-height:260px;overflow:auto;padding:8px 0';
@@ -8174,7 +8227,7 @@ async function loadAiOrders(){
    const details=(()=>{try{return JSON.parse(o.details_json||'{}')}catch{return {}}})();
    const source=details.source||'';
    const category=details.constructor_version===2?'bundle':source==='paid_surprise_pack'?'store':source==='group'?'group':'assistant';
-   const card=aiAdminNode('div',undefined,'admin-user-detail');
+   const card=aiAdminNode('div',undefined,'admin-user-detail ai-order-admin-card');
    const firstTitleMessage=(Array.isArray(details.conversation)?details.conversation:[]).find(m=>m&&m.role==='user'&&/(картин|рисунк|открытк|поделк|подар|букет|игруш|композиц|панно|портрет|декор)/i.test(String(m.content||'')));
    const fallbackOrderTitle=String(firstTitleMessage?.content||'').replace(/^(?:я бы хотел(?:а)?|мне бы хотелось|мне нужно|мне нужен|мне нужна|хочу|хотел(?:а)? бы)\s*/i,'').replace(/^картину\b/i,'картина').replace(/\s+(?:хочу|мне нужно|мне бы хотелось|пожалуйста)$/i,'').replace(/[.!?]+$/,'').trim();
    const effectiveOrderTitle=String(details.work_title||(o.subject&&o.subject!=='Авторская работа'?o.subject:'')||fallbackOrderTitle||o.subject||'Индивидуальная работа').trim();
@@ -8211,7 +8264,8 @@ async function loadAiOrders(){
    wishesInfo.append(aiAdminNode('strong',String(details.selected_concept||(Number(details.constructor_version)===2?'Параметры сохранены в конструкторе':'Ожидает извлечения выбранной концепции')),'ai-order-info-value'));
    const descriptionInfo=aiAdminNode('div',undefined,'ai-order-info-card ai-order-info-wide');
    descriptionInfo.append(aiAdminNode('span','ОПИСАНИЕ РАБОТЫ','ai-order-info-label'));
-   descriptionInfo.append(aiAdminNode('strong',String(details.work_description||'Агент ещё формирует самостоятельное описание работы'),'ai-order-info-value'));
+   descriptionInfo.append(aiAdminNode('strong',String(details.work_description||'Описание появится после нескольких сообщений по заказу'),'ai-order-info-value'));
+   if(details.work_advice)descriptionInfo.append(aiAdminNode('p','Совет агента: '+String(details.work_advice),'ai-order-advice'));
    infoGrid.append(titleInfo,wishesInfo,descriptionInfo);card.append(infoGrid);
    if(Number(details.constructor_version)===2){
     const specs=aiAdminNode('div',undefined,'ai-order-info-grid');
@@ -8237,6 +8291,8 @@ async function loadAiOrders(){
     if(specs.childElementCount)card.append(specs);
    }
    const price=aiAdminNode('input');price.type='number';price.min='280';price.max='800';price.value=o.approved_stars||o.estimated_stars||'';price.placeholder='Итоговая цена в Stars';card.append(price);
+   const priceStatus=aiAdminNode('small','Цена сохраняется автоматически после изменения поля.','muted');card.append(priceStatus);
+   price.addEventListener('change',async()=>{const value=Number(price.value);if(!Number.isSafeInteger(value)||value<280||value>800){priceStatus.textContent='Введите цену от 280 до 800 Stars.';return;}if(String(o.approved_stars||'')===String(value)){priceStatus.textContent='✓ Цена уже сохранена.';return;}price.disabled=true;priceStatus.textContent='Сохраняем цену…';try{await apiFetch('/api/admin/ai-orders',{method:'POST',body:JSON.stringify({action:'update',id:o.id,approved_stars:value})});o.approved_stars=value;priceStatus.textContent='✓ Цена сохранена автоматически.';toast('Цена заказа сохранена.');}catch(error){priceStatus.textContent=error.message||'Не удалось сохранить цену.';toast(error.message||'Не удалось сохранить цену.');}finally{price.disabled=false;}});
    const aiToggle=aiAdminNode('label',undefined,'admin-detail-line');aiToggle.style.cssText='display:flex;align-items:center;gap:9px;margin:8px 0';
    const aiCheck=document.createElement('input');aiCheck.type='checkbox';aiCheck.checked=details.ai_enabled!==false;aiCheck.disabled=!!o.chat_closed||details.chat_deleted===true;aiCheck.setAttribute('aria-label','Автоматические ответы ИИ по этому заказу');
    const aiText=aiAdminNode('span',aiCheck.checked?'🤖 Автоответы ИИ включены':'⏸ Автоответы ИИ выключены');
@@ -8253,12 +8309,16 @@ async function loadAiOrders(){
    }
    if(o.status==='collecting'&&details.proposal_pending_customer===true)card.append(aiAdminNode('p','⏳ Предложение уже отправлено покупателю. Счёт станет доступен после явного согласия клиента и проверки владельцем.','notice'));
    if(o.status==='review'){
-    const save=aiAdminNode('button',details.constructor_version===2?'Сохранить цену':'Сохранить изменения','primary');save.addEventListener('click',async()=>{try{const payload={action:'update',id:o.id,approved_stars:Number(price.value)};await apiFetch('/api/admin/ai-orders',{method:'POST',body:JSON.stringify(payload)});toast('Цена заказа сохранена.');loadAiOrders();}catch(e){toast(e.message);}});card.append(save);
-    if(adminSession?.root_owner&&details.customer_accepted===true){const approve=aiAdminNode('button','Отправить счёт покупателю','secondary');approve.addEventListener('click',async()=>{if(!confirm('Подтвердить заказ и отправить счёт покупателю в Telegram?'))return;try{await apiFetch('/api/admin/ai-orders',{method:'POST',body:JSON.stringify({action:'approve',id:o.id})});toast('Заказ подтверждён. Счёт отправлен покупателю в Telegram.');loadAiOrders();}catch(e){toast(e.message);}});card.append(approve);}
+    if(adminSession?.root_owner&&details.customer_accepted===true){card.append(createAiDraftInvoiceComposer(o.id));}
     const cancel=aiAdminNode('button','Отклонить заказ','secondary');cancel.addEventListener('click',()=>aiCancelOrder(o.id));card.append(cancel);
    }else if(['approved','paid'].includes(o.status)){
     card.append(aiAdminNode('p',(o.payment_status==='paid'?'Оплачен':'Счёт отправлен')+' · заказ Mini App: '+(o.order_id||'—')+(o.paid_at?' · оплата: '+formatDate(o.paid_at):''),'muted'));
    }else if(o.order_id){card.append(aiAdminNode('p','Связанный заказ Mini App: '+o.order_id,'muted'));}
+   card.append(createAdminOrderMessageComposer('ai_draft',o.id));
+   if(o.manual_payment_requested_at){
+    card.append(aiAdminNode('p',o.manual_payment_confirmed_at?'✓ Оплата при получении подтверждена владельцем.':'Покупатель выбрал оплату при получении. Заказ пока не оплачен.','notice'));
+    if(!o.manual_payment_confirmed_at){const confirmPayment=aiAdminNode('button','Подтвердить оплату','primary');confirmPayment.addEventListener('click',async()=>{if(!confirm('Подтвердить фактически полученную оплату при получении?'))return;confirmPayment.disabled=true;try{await apiFetch('/api/admin/order-manual-payment',{method:'POST',body:JSON.stringify({order_id:String(o.order_id||'')})});toast('Оплата подтверждена.');await loadAiOrders();}catch(error){toast(error.message||'Не удалось подтвердить оплату.');confirmPayment.disabled=false;}});card.append(confirmPayment);}
+   }
    if(details.chat_deleted!==true){
     const deleteChat=aiAdminNode('button','Удалить чат','secondary');
     deleteChat.addEventListener('click',async()=>{if(!confirm('Закрыть и удалить переписку покупателя? История чата исчезнет, но заказ, его статус и оплата останутся без изменений. Покупатель не сможет продолжить именно этот диалог.'))return;deleteChat.disabled=true;try{await apiFetch('/api/admin/ai-orders',{method:'POST',body:JSON.stringify({action:'delete_chat',id:o.id})});toast('Чат закрыт и удалён. Данные заказа сохранены.');await loadAiOrders();}catch(e){toast(e.message||'Не удалось удалить чат.');deleteChat.disabled=false;}});
@@ -8562,6 +8622,17 @@ html[data-modern-glass="true"] .admin-category-section select {
  position:absolute!important;z-index:3!important;right:6px!important;bottom:6px!important;left:auto!important;max-width:calc(100% - 12px)!important
 }
 @media(min-width:600px){.builder-card-grid>.builder-card,#cartView .builder-card-grid>.builder-card{padding:9px!important}}
+</style>
+<style id="ai-order-admin-workflow-spacing">
+.ai-order-admin-card{display:flex;flex-direction:column;gap:12px}
+.ai-order-admin-card>button{display:block;width:100%;margin-top:4px}
+.ai-order-composer{display:flex;flex-direction:column;gap:10px;margin:12px 0;padding:12px}
+.ai-order-composer h4{margin:0}
+.ai-order-composer textarea,.ai-order-composer input[type="file"]{width:100%;box-sizing:border-box}
+.ai-order-composer>button{width:100%;margin-top:4px}
+.ai-invoice-option{display:flex!important;align-items:flex-start;gap:8px;margin:0!important}
+.ai-invoice-option input{flex:0 0 auto;margin-top:3px}
+.ai-order-advice{margin:8px 0 0;color:var(--muted);line-height:1.45}
 </style>
 </body>
 </html>
