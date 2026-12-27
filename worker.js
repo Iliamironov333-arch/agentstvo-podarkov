@@ -3129,19 +3129,21 @@ if (path === "/api/admin/packs" && method === "GET") {
           const due=Math.max(0,Number(order.total_stars||0)-Number(order.balance_applied_stars||0));
           if(!Number.isSafeInteger(due)||due<1)return json({error:"Остаток к оплате отсутствует."},409,origin);
           if(file&&typeof file.arrayBuffer==="function"&&Number(file.size||0)>20*1024*1024)return json({error:"Размер вложения не должен превышать 20 МБ."},413,origin);
-          await env.DB.prepare("UPDATE payment_intents SET status='failed' WHERE kind='order' AND reference_id=? AND telegram_id=? AND status='pending'").bind(orderId,String(order.telegram_id)).run();
           const payload="admin_invoice_"+crypto.randomUUID();
           await env.DB.prepare("INSERT INTO payment_intents(payload,telegram_id,kind,reference_id,amount_stars,bonus_points,plan_type,status) VALUES(?,?,'order',?,?,0,NULL,'pending')").bind(payload,String(order.telegram_id),orderId,due).run();
           let invoiceUrl="";
           try{invoiceUrl=await createInvoice(env,String(order.product_title||"Заказ Агентства").slice(0,32),"Оплата заказа Агентства подарков",payload,due);}
           catch(error){await env.DB.prepare("UPDATE payment_intents SET status='failed' WHERE payload=?").bind(payload).run();throw error;}
-          if(file&&typeof file.arrayBuffer==="function")await telegramSendDocument(env,String(order.telegram_id),file,customMessage.length<=1024?customMessage:"");
-          if(customMessage.length>1024)await telegram(env,"sendMessage",{chat_id:String(order.telegram_id),text:customMessage});
           const lines=["💳 Счёт на оплату заказа № "+orderId,"Заказ: "+String(order.product_title||"Индивидуальная работа"),"К оплате: "+due+" ⭐",customMessage&&!file?customMessage:""].filter(Boolean);
           const keyboard=[[{text:"Оплатить заказ · "+due+" ⭐",url:invoiceUrl}]];
           if(includeSupport)keyboard.push([{text:"💬 Поддержка",url:"https://t.me/Iliya_Mironov_33"}]);
           if(allowCash)keyboard.push([{text:"Оплата при получении",callback_data:"order_cash_request:"+orderId}]);
-          await telegram(env,"sendMessage",{chat_id:String(order.telegram_id),text:lines.join("\n\n"),reply_markup:{inline_keyboard:keyboard}});
+          try{
+            if(file&&typeof file.arrayBuffer==="function")await telegramSendDocument(env,String(order.telegram_id),file,customMessage.length<=1024?customMessage:"");
+            if(customMessage.length>1024)await telegram(env,"sendMessage",{chat_id:String(order.telegram_id),text:customMessage});
+            await telegram(env,"sendMessage",{chat_id:String(order.telegram_id),text:lines.join("\n\n"),reply_markup:{inline_keyboard:keyboard}});
+          }catch(error){await env.DB.prepare("UPDATE payment_intents SET status='failed' WHERE payload=? AND status='pending'").bind(payload).run();throw error;}
+          await env.DB.prepare("UPDATE payment_intents SET status='failed' WHERE kind='order' AND reference_id=? AND telegram_id=? AND status='pending' AND payload<>?").bind(orderId,String(order.telegram_id),payload).run();
           return json({ok:true,sent:true,invoice_url:invoiceUrl,amount_stars:due},200,origin);
         }
         if (path === "/api/admin/order-manual-payment" && method === "POST") {
