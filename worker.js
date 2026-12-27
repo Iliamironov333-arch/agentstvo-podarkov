@@ -559,27 +559,42 @@ async function extractSelectedCustomerConcept(env,conversation){
   if(!latestUser)return "";
   const userIndex=recent.lastIndexOf(latestUser);
   const latestAssistant=recent.slice(0,userIndex).reverse().find(item=>item&&item.role==="assistant");
-  const selectionText=String(latestUser.content||"").trim().toLowerCase();
-  const numberMatch=selectionText.match(/(?:вариант|концепц(?:ию|ия)|номер|№|выбираю|нравится|подходит|беру)(?:\s+номер)?\s*(?:№\s*)?([1-3])(?:\b|[).])/i)||selectionText.match(/(?:номер|№)\s*(?:концепции?\s*)?([1-3])(?:\b|[).])/i)||(/^[1-3][).]?$/u.test(selectionText)?[selectionText,selectionText.match(/[1-3]/)?.[0]]:null);
+  const selectionText=String(latestUser.content||"").trim().toLowerCase().replace(/[\\u00a0\\u202f]/g," ");
+  const numberMatch=selectionText.match(/(?:вариант|концепц(?:ию|ия)|номер|№|выбираю|нравится|подходит|беру)(?:\\s+номер)?\\s*(?:№\\s*)?([1-3])(?:\\b|[).])/i)||selectionText.match(/(?:номер|№)\\s*(?:концепции?\\s*)?([1-3])(?:\\b|[).])/i)||(/^[1-3][).]?$/u.test(selectionText)?[selectionText,selectionText.match(/[1-3]/)?.[0]]:null);
   const wordNumber=/(?:перв(?:ый|ого|ому)|один|одну)/i.test(selectionText)?1:/(?:втор(?:ой|ого|ому)|два|две)/i.test(selectionText)?2:/(?:трет(?:ий|ьего|ьему)|три)/i.test(selectionText)?3:0;
   const selectedNumber=Number(numberMatch?.[1]||wordNumber||0);
   if(selectedNumber&&latestAssistant){
-    const optionLines=String(latestAssistant.content||"").split(/\r?\n/).map(line=>line.replace(/\*\*/g,"").trim()).map(line=>line.match(/^([1-3])[.)、:—-]\s*(.+)$/)).filter(Boolean);
-    const chosen=optionLines.find(match=>Number(match[1])===selectedNumber)?.[2];
-    if(chosen)return String(chosen).replace(/\s+/g," ").trim().slice(0,1200);
+    const lines=String(latestAssistant.content||"").replace(/[\\u00a0\\u202f]/g," ").split(/\\r?\\n/);
+    const parseHeading=line=>{
+      const value=String(line||"").trim();
+      let match=value.match(/^\\*{0,2}(?:вариант|концепция)\\s*([1-3])\\s*[.)、:—–-]\\s*(.+?)\\*{0,2}$/i);
+      if(!match)match=value.match(/^\\*{0,2}([1-3])[.)、]\\s*(.+?)\\*{0,2}$/);
+      return match?{number:Number(match[1]),title:match[2].replace(/\\*{1,2}/g,"").trim()}:null;
+    };
+    const headings=lines.map((line,index)=>({index,parsed:parseHeading(line)})).filter(item=>item.parsed);
+    const chosen=headings.find(item=>item.parsed.number===selectedNumber);
+    if(chosen){
+      const next=headings.find(item=>item.index>chosen.index);
+      let block=lines.slice(chosen.index,next?next.index:lines.length);
+      const closing=block.findIndex((line,index)=>index>1&&/^(?:какой вариант|какую концепцию|какой из вариантов|выберите один|если ни один вариант|напишите, какой)/i.test(line.trim()));
+      if(closing>=0)block=block.slice(0,closing);
+      block=block.map((line,index)=>index===0?line.replace(/\\*{1,2}/g,"").trim():line.replace(/\\*{1,2}/g,"").trim()).filter(Boolean);
+      const fullConcept=block.join("\\n").trim();
+      if(fullConcept.length>20)return fullConcept.slice(0,3000);
+    }
   }
   const input=recent.map(item=>({role:item.role==="owner"?"assistant":item.role,content:String(item.content||"").slice(0,1800)}));
   try{
-    const response=await workersAiFetch(env,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:AGENCY_TEXT_MODEL,instructions:'Определи, какую именно концепцию индивидуальной работы выбрал покупатель в переписке. Учитывай предложения ассистента и последнее подтверждение покупателя; не путай список всех вариантов с выбранным. Верни только JSON: {"selected_concept":"краткое описание выбранной концепции"}. Если покупатель не выбрал конкретный вариант, верни пустую строку. Не включай реплики, бюджет, вопросы о доставке или текст переписки целиком.',input:JSON.stringify(input),max_output_tokens:220})});
+    const response=await workersAiFetch(env,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:AGENCY_TEXT_MODEL,instructions:'Определи, какую именно концепцию индивидуальной работы выбрал покупатель в переписке. Учитывай предложения ассистента и последнее подтверждение покупателя; не путай список всех вариантов с выбранным. Верни только JSON: {"selected_concept":"полный текст выбранной концепции: название и всё описание выбранного варианта, включая его особенности; не сокращай до одного названия и не добавляй другие варианты"}. Если покупатель не выбрал конкретный вариант, верни пустую строку. Не включай реплики, бюджетные обсуждения вне выбранного варианта, вопросы о доставке или текст переписки целиком.',input:JSON.stringify(input),max_output_tokens:650})});
     const data=await response.json().catch(()=>({}));
     if(!response.ok)throw new Error("Selected concept extraction failed: "+response.status);
     let output=typeof data.output_text==="string"?data.output_text:"";
-    if(!output&&Array.isArray(data.output))output=data.output.flatMap(x=>Array.isArray(x.content)?x.content:[]).filter(x=>x.type==="output_text"&&typeof x.text==="string").map(x=>x.text).join("\n");
+    if(!output&&Array.isArray(data.output))output=data.output.flatMap(x=>Array.isArray(x.content)?x.content:[]).filter(x=>x.type==="output_text"&&typeof x.text==="string").map(x=>x.text).join("\\n");
     const raw=String(output||"").trim();
     const first=raw.indexOf("{"),last=raw.lastIndexOf("}");
     if(first<0||last<=first)return "";
     const parsed=JSON.parse(raw.slice(first,last+1));
-    return String(parsed.selected_concept||"").replace(/\s+/g," ").trim().slice(0,1200);
+    return String(parsed.selected_concept||"").replace(/\\s+/g," ").trim().slice(0,3000);
   }catch(error){console.error("Selected concept extraction failed:",String(error).slice(0,220));return "";}
 }
 async function createOrderChatAnswer(env, history, orderContext) {
@@ -1136,7 +1151,7 @@ async function createCraftAnswer(env,messages,existingOrderContext=null){
   "Не пиши мастер-классы, инструкции по изготовлению или советы «сделай сам». Описывай только готовый результат и то, что получит заказчик.",
   "Не дави на клиента и не торопи с покупкой. Согласие на оформление должно быть добровольным и явным.",
   "Учитывай безопасность: не предлагай опасные материалы, огонь, токсичные вещества, опасные конструкции или рискованные действия.",
-    "В конце каждого ответа добавляй отдельные технические строки [[WORK_TITLE:...]] и [[WORK_DESCRIPTION:...]]. Укажи короткое название и ясное краткое описание работы только когда они уже понятны из переписки; если соответствующее поле ещё неясно, оставь его пустым. Не используй первое сообщение целиком как название или описание.",
+    "В конце каждого ответа добавляй отдельные технические строки [[WORK_TITLE:...]] и [[WORK_DESCRIPTION:...]]. Укажи короткое название и самостоятельное дополнительное описание готовой работы из 3–4 предложений, только когда они уже понятны из переписки; если соответствующее поле ещё неясно, оставь его пустым. Описание должно быть отдельным кратким представлением результата для карточки заказа: не копируй выбранную концепцию, не перечисляй варианты, не повторяй название концепции и не включай её пошаговое содержание. Не используй первое сообщение целиком как название или описание.",
    "Если клиент жалуется на прежний ответ, повторение или отказ, сначала коротко извинись и признай ошибку. Не копируй прежнюю фразу, не спорь и не отправляй клиента в каталог или другой раздел. Используй уже собранные сведения и продолжай оформление с того места, где остановились. Пиши по-русски, дружелюбно, конкретно и аккуратно. Не обещай, что заказ принят или оплачен."
  ].join("\n");
  const input=messages.map(m=>({role:m.role==="assistant"?"assistant":"user",content:String(m.content||"").slice(0,1500)}));
@@ -4852,7 +4867,7 @@ bundle.source="miniapp_workshop";bundle.summary=notificationBody;bundle.estimate
             group_url="https://t.me/c/"+internal+(messageId>0?"/"+messageId:"");
           }
           const inferredTitle=String(details.work_title||fallbackCraftWorkTitle(details.conversation)||(row.subject&&row.subject!=="Авторская работа"?row.subject:"")).trim();
-          return {id:row.id,order_id:row.order_id||null,subject:inferredTitle,work_title:inferredTitle,work_description:String(details.work_description||details.summary||""),customer_wishes:String(details.customer_wishes||""),source,status:row.status,created_at:row.created_at,updated_at:row.updated_at,
+          return {id:row.id,order_id:row.order_id||null,subject:inferredTitle,work_title:inferredTitle,work_description:String(details.work_description||details.summary||""),selected_concept:String(details.selected_concept||details.customer_wishes||""),customer_wishes:String(details.customer_wishes||""),source,status:row.status,created_at:row.created_at,updated_at:row.updated_at,
             estimated_stars:Number(row.estimated_stars||0),approved_stars:Number(row.approved_stars||0),
             support_conversation_id:source==="miniapp_support_chat"?String(details.support_conversation_id||""):null,delivery_method:details.delivery_method||null,
             delivery_address:row.delivery_address||details.delivery_quote?.address||details.delivery_address||null,distance_km:Number(row.distance_km??details.delivery_quote?.distance_km??0),delivery_stars:Number(row.delivery_stars??details.delivery_quote?.delivery_stars??0),
@@ -4933,7 +4948,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
           }
           if(existing&&previous.concept_selection_pending===true){
             const selectedConcept=await extractSelectedCustomerConcept(env,conversation);let conceptReply;
-            if(selectedConcept){previous.customer_wishes=selectedConcept;previous.concept_selection_pending=false;previous.delivery_choice_pending=true;conceptReply="Выбранная концепция сохранена в пожеланиях к заказу. Теперь выберите способ получения.\n\n"+aiDeliveryChoicePrompt();}
+            if(selectedConcept){previous.selected_concept=selectedConcept;previous.concept_selection_pending=false;previous.delivery_choice_pending=true;conceptReply="Выбранная концепция сохранена в пожеланиях к заказу. Теперь выберите способ получения.\n\n"+aiDeliveryChoicePrompt();}
             else conceptReply="Пожалуйста, выберите одну из предложенных концепций — укажите её номер или коротко опишите понравившийся вариант. Если ни один вариант не подходит, напишите, что изменить.";
             conversation.push({role:"assistant",content:conceptReply});conversation=conversation.slice(-24);
             const details={...previous,source:"miniapp_workshop",conversation,owner_messages:ownerMessages};
@@ -4964,7 +4979,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
             return json({ok:true,reply:deliveryReply,ready:false,status:"collecting",draft_id:draftId,estimated_stars:estimatedStars,offer_pending:previous.proposal_pending_customer===true,conversation},200,origin);
           }
           if(existing&&previous.proposal_pending_customer===true&&(isExplicitCraftOrderConfirmation(conversation)||await classifyCraftOrderAcceptance(env,conversation))){
-            if(!previous.customer_wishes)previous.customer_wishes=await extractSelectedCustomerConcept(env,conversation);
+            if(!previous.selected_concept)previous.selected_concept=await extractSelectedCustomerConcept(env,conversation);
             const acceptedReply="Спасибо! Ваше согласие записано. Я передал выбранную концепцию владельцу Агентства для проверки описания и окончательной цены. После подтверждения Вы получите дальнейшие инструкции. ✨";
             conversation.push({role:"assistant",content:acceptedReply});conversation=conversation.slice(-24);
             const details={...previous,source:"miniapp_workshop",ai_enabled:true,proposal_pending_customer:false,customer_accepted:true,customer_accepted_at:new Date().toISOString(),conversation,owner_messages:ownerMessages};
@@ -5094,7 +5109,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
         }
         if(draft.status==="collecting"&&details.concept_selection_pending===true){
           const selectedConcept=await extractSelectedCustomerConcept(env,details.conversation);
-          if(selectedConcept){details.customer_wishes=selectedConcept;details.concept_selection_pending=false;details.delivery_choice_pending=true;reply="Выбранная концепция сохранена в пожеланиях к заказу. Теперь выберите способ получения.\n\n"+aiDeliveryChoicePrompt();}
+          if(selectedConcept){details.selected_concept=selectedConcept;details.concept_selection_pending=false;details.delivery_choice_pending=true;reply="Выбранная концепция сохранена в пожеланиях к заказу. Теперь выберите способ получения.\n\n"+aiDeliveryChoicePrompt();}
           else reply="Пожалуйста, выберите одну из предложенных концепций — укажите её номер или коротко опишите понравившийся вариант. Если ни один вариант не подходит, напишите, что изменить.";
           details.conversation.push({role:"assistant",content:reply});details.conversation=details.conversation.slice(-24);
           await env.DB.prepare("UPDATE ai_order_drafts SET details_json=?,updated_at=CURRENT_TIMESTAMP,last_activity_at=CURRENT_TIMESTAMP WHERE id=? AND telegram_id=? AND status='collecting'").bind(JSON.stringify(details),draftId,String(telegramId)).run();
@@ -5117,7 +5132,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
           return json({ok:true,reply,conversation:details.conversation,status:"collecting",estimated_stars:draft.estimated_stars||0,delivery_method:details.delivery_method||null},200,origin);
         }
         if(draft.status==="collecting"&&details.proposal_pending_customer===true&&(isExplicitCraftOrderConfirmation(details.conversation)||await classifyCraftOrderAcceptance(env,details.conversation))){
-          if(!details.customer_wishes)details.customer_wishes=await extractSelectedCustomerConcept(env,details.conversation);
+          if(!details.selected_concept)details.selected_concept=await extractSelectedCustomerConcept(env,details.conversation);
           reply="Спасибо! Ваше согласие записано. Я передал выбранную концепцию владельцу Агентства для проверки описания и окончательной цены. После подтверждения Вы получите дальнейшие инструкции. ✨";
           details.proposal_pending_customer=false;details.customer_accepted=true;details.customer_accepted_at=new Date().toISOString();nextStatus="review";
           await notifyOwner(env,"🎁 ПОКУПАТЕЛЬ СОГЛАСИЛСЯ ОФОРМИТЬ ИНДИВИДУАЛЬНЫЙ ЗАКАЗ\nID: "+draftId+"\nКлиент: "+telegramId+"\nПредварительная оценка: "+estimatedStars+" ⭐\n"+aiDeliverySummary(details)+"\n\nПокупатель явно согласился с предложением. Проверьте описание и цену в Админ-панели → ИИ-заказы.");
@@ -5446,7 +5461,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
             if(conceptSelectionPending){
               const selectedConcept=await extractSelectedCustomerConcept(env,draftConversation);
               if(selectedConcept){
-                draftDetails.customer_wishes=selectedConcept;draftDetails.concept_selection_pending=false;draftDetails.delivery_choice_pending=true;
+                draftDetails.selected_concept=selectedConcept;draftDetails.concept_selection_pending=false;draftDetails.delivery_choice_pending=true;
                 craftReply="Выбранная концепция сохранена в пожеланиях к заказу. Теперь выберите способ получения.\n\n"+aiDeliveryChoicePrompt();
               }else craftReply="Пожалуйста, выберите одну из предложенных концепций — укажите её номер или коротко опишите понравившийся вариант. Если ни один вариант не подходит, напишите, что изменить.";
             }else if(deliveryChoicePending){
@@ -5461,7 +5476,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
               try{const quote=await calculateDeliveryQuote(message,false);draftDetails.delivery_quote=quote;draftDetails.delivery_address=quote.address;draftDetails.delivery_address_pending=false;draftDetails.proposal_pending_customer=true;craftReply="Адрес проверен!\n\n"+aiDeliverySummary(draftDetails)+"\n\nЕсли всё верно, ответьте «Да, оформляем». Если нужно изменить адрес — отправьте новый.";}
               catch(error){craftReply=String(error?.message||"Не удалось рассчитать доставку.")+"\nПожалуйста, отправьте адрес ещё раз.";}
             }else if(customerAccepted){
-              if(!draftDetails.customer_wishes)draftDetails.customer_wishes=await extractSelectedCustomerConcept(env,draftConversation);
+              if(!draftDetails.selected_concept)draftDetails.selected_concept=await extractSelectedCustomerConcept(env,draftConversation);
               draftDetails.proposal_pending_customer=false;draftDetails.customer_accepted=true;draftDetails.customer_accepted_at=new Date().toISOString();status="review";
               craftReply="Спасибо! Ваше согласие записано. Я передал выбранную концепцию владельцу Агентства для проверки описания и окончательной цены. После подтверждения Вы получите дальнейшие инструкции. ✨";
             }else{
