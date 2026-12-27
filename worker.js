@@ -4948,7 +4948,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
           }
           if(existing&&previous.concept_selection_pending===true){
             const selectedConcept=await extractSelectedCustomerConcept(env,conversation);let conceptReply;
-            if(selectedConcept){previous.selected_concept=selectedConcept;previous.concept_selection_pending=false;previous.delivery_choice_pending=true;conceptReply="Выбранная концепция сохранена в пожеланиях к заказу. Теперь выберите способ получения.\n\n"+aiDeliveryChoicePrompt();}
+            if(selectedConcept){previous.selected_concept=selectedConcept;previous.concept_selection_pending=false;previous.delivery_choice_pending=true;conceptReply="Полная концепция сохранена в разделе «Концепция». Теперь выберите способ получения.\n\n"+aiDeliveryChoicePrompt();}
             else conceptReply="Пожалуйста, выберите одну из предложенных концепций — укажите её номер или коротко опишите понравившийся вариант. Если ни один вариант не подходит, напишите, что изменить.";
             conversation.push({role:"assistant",content:conceptReply});conversation=conversation.slice(-24);
             const details={...previous,source:"miniapp_workshop",conversation,owner_messages:ownerMessages};
@@ -5109,7 +5109,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
         }
         if(draft.status==="collecting"&&details.concept_selection_pending===true){
           const selectedConcept=await extractSelectedCustomerConcept(env,details.conversation);
-          if(selectedConcept){details.selected_concept=selectedConcept;details.concept_selection_pending=false;details.delivery_choice_pending=true;reply="Выбранная концепция сохранена в пожеланиях к заказу. Теперь выберите способ получения.\n\n"+aiDeliveryChoicePrompt();}
+          if(selectedConcept){details.selected_concept=selectedConcept;details.concept_selection_pending=false;details.delivery_choice_pending=true;reply="Полная концепция сохранена в разделе «Концепция». Теперь выберите способ получения.\n\n"+aiDeliveryChoicePrompt();}
           else reply="Пожалуйста, выберите одну из предложенных концепций — укажите её номер или коротко опишите понравившийся вариант. Если ни один вариант не подходит, напишите, что изменить.";
           details.conversation.push({role:"assistant",content:reply});details.conversation=details.conversation.slice(-24);
           await env.DB.prepare("UPDATE ai_order_drafts SET details_json=?,updated_at=CURRENT_TIMESTAMP,last_activity_at=CURRENT_TIMESTAMP WHERE id=? AND telegram_id=? AND status='collecting'").bind(JSON.stringify(details),draftId,String(telegramId)).run();
@@ -5462,7 +5462,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
               const selectedConcept=await extractSelectedCustomerConcept(env,draftConversation);
               if(selectedConcept){
                 draftDetails.selected_concept=selectedConcept;draftDetails.concept_selection_pending=false;draftDetails.delivery_choice_pending=true;
-                craftReply="Выбранная концепция сохранена в пожеланиях к заказу. Теперь выберите способ получения.\n\n"+aiDeliveryChoicePrompt();
+                craftReply="Полная концепция сохранена в разделе «Концепция». Теперь выберите способ получения.\n\n"+aiDeliveryChoicePrompt();
               }else craftReply="Пожалуйста, выберите одну из предложенных концепций — укажите её номер или коротко опишите понравившийся вариант. Если ни один вариант не подходит, напишите, что изменить.";
             }else if(deliveryChoicePending){
               if(chosenDeliveryMethod==="pickup"){
