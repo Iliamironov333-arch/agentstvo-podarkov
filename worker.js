@@ -3156,7 +3156,7 @@ if (path === "/api/admin/packs" && method === "GET") {
           const requestRow=await env.DB.prepare("SELECT * FROM order_manual_payment_requests WHERE order_id=?").bind(orderId).first();
           if(!requestRow)return json({error:"Покупатель ещё не выбирал оплату при получении."},404,origin);
           if(requestRow.confirmed_at)return json({error:"Оплата уже подтверждена."},409,origin);
-          const order=await env.DB.prepare("SELECT id,telegram_id,payment_status FROM orders WHERE id=?").bind(orderId).first();
+          const order=await env.DB.prepare("SELECT id,telegram_id,payment_status,total_stars,balance_applied_stars FROM orders WHERE id=?").bind(orderId).first();
           if(!order||order.payment_status!=="pending")return json({error:"Заказ не найден или уже имеет другой статус оплаты."},409,origin);
           const delivery=await env.DB.prepare("SELECT address FROM order_delivery WHERE order_id=? AND telegram_id=?").bind(orderId,String(order.telegram_id)).first();
           const fulfillment=String(delivery?.address||"").startsWith("Самовывоз")?"awaiting_pickup":"in_transit";
@@ -3165,6 +3165,7 @@ if (path === "/api/admin/packs" && method === "GET") {
           await env.DB.batch([
             env.DB.prepare("UPDATE order_manual_payment_requests SET confirmed_at=CURRENT_TIMESTAMP,confirmed_by=?,updated_at=CURRENT_TIMESTAMP WHERE order_id=? AND confirmed_at IS NULL").bind(String(telegramId),orderId),
             env.DB.prepare("UPDATE payment_intents SET status='failed' WHERE kind='order' AND reference_id=? AND telegram_id=? AND status='pending'").bind(orderId,String(order.telegram_id)),
+            env.DB.prepare("INSERT INTO payments(order_id,telegram_id,telegram_payment_charge_id,currency,amount_stars,status,confirmed_at) VALUES(?,?,NULL,'XTR',?,'paid',CURRENT_TIMESTAMP) ON CONFLICT(order_id) DO UPDATE SET telegram_payment_charge_id=NULL,currency='XTR',amount_stars=excluded.amount_stars,status='paid',confirmed_at=CURRENT_TIMESTAMP").bind(orderId,String(order.telegram_id),Math.max(1,Number(order.total_stars||0)-Number(order.balance_applied_stars||0))),
             env.DB.prepare("UPDATE custom_orders SET status='new' WHERE id=? AND telegram_id=? AND status='pending'").bind(orderId,String(order.telegram_id)),
             env.DB.prepare("UPDATE ai_order_drafts SET status='paid',updated_at=CURRENT_TIMESTAMP WHERE order_id=? AND status='approved'").bind(orderId)
           ]);
