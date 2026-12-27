@@ -5601,6 +5601,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
                 role: ["user","assistant","owner"].includes(item.role) ? item.role : "user",
                 content: String(item.content || "").slice(0,1500)
               }));
+              draftDetails.order_started_conversation_index=draftConversation.length;
             }
             if(activeCraftDraft){
  const promoResult=await aiApplyPromoToDraft(env,draftId,telegramId,message,draftDetails,activeCraftDraft.estimated_stars||0);
@@ -5663,20 +5664,21 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
               if(draftDetails.proposal_pending_customer===true)draftDetails.proposal_pending_customer=false;
               const craftResult = await createCraftAnswer(env, aiMessages);
               if(craftResult.work_title)draftDetails.work_title=craftResult.work_title;if(craftResult.work_description)draftDetails.work_description=craftResult.work_description;
-              const supportOrderUserCount=draftConversation.filter(item=>item&&item.role==="user").length;
-              if((!String(draftDetails.work_description||"").trim()||!String(draftDetails.work_advice||"").trim())&&supportOrderUserCount>=3){
-                try{
-                  const generated=await generateCraftDescriptionAndAdvice(env,draftConversation,draftDetails);
-                  if(!String(draftDetails.work_description||"").trim()&&generated.work_description)draftDetails.work_description=generated.work_description;
-                  if(!String(draftDetails.work_advice||"").trim()&&generated.work_advice)draftDetails.work_advice=generated.work_advice;
-                }catch(error){console.warn("Support order description generation failed:",String(error).slice(0,220));}
-              }
               craftReply=String(craftResult.reply||"");
               if(craftResult.ready){
                 const estimate=await estimateCustomOrderPrice(env,{source:"miniapp_support_chat",conversation:aiMessages,proposal:craftReply},200);
                 estimatedStars=estimate.price_stars;draftDetails.estimate_note=String(estimate.note||"").slice(0,180);
                 craftReply=buildCraftOfferReply(craftReply,estimatedStars);offerReady=true;draftDetails.concept_selection_pending=true;draftDetails.delivery_choice_pending=false;draftDetails.proposal_pending_customer=false;
               }
+            }
+            const orderConversationStart=Math.max(0,Math.min(draftConversation.length,Number(draftDetails.order_started_conversation_index||0)));
+            const supportOrderUserCount=draftConversation.slice(orderConversationStart).filter(item=>item&&item.role==="user").length;
+            if((!String(draftDetails.work_description||"").trim()||!String(draftDetails.work_advice||"").trim())&&supportOrderUserCount>=3){
+              try{
+                const generated=await generateCraftDescriptionAndAdvice(env,draftConversation,draftDetails);
+                if(!String(draftDetails.work_description||"").trim()&&generated.work_description)draftDetails.work_description=generated.work_description;
+                if(!String(draftDetails.work_advice||"").trim()&&generated.work_advice)draftDetails.work_advice=generated.work_advice;
+              }catch(error){console.warn("Support order description generation failed:",String(error).slice(0,220));}
             }
             draftConversation.push({ role: "assistant", content: craftReply.slice(0,3000) });
             const subject = String(draftDetails.work_title||"").replace(/\s+/g," ").trim().slice(0,120);
