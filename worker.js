@@ -564,13 +564,24 @@ async function extractSelectedCustomerConcept(env,conversation){
   const wordNumber=/(?:перв(?:ый|ого|ому)|один|одну)/i.test(selectionText)?1:/(?:втор(?:ой|ого|ому)|два|две)/i.test(selectionText)?2:/(?:трет(?:ий|ьего|ьему)|три)/i.test(selectionText)?3:0;
   const selectedNumber=Number(numberMatch?.[1]||wordNumber||0);
   if(selectedNumber&&latestAssistant){
-    const optionLines=String(latestAssistant.content||"").split(/\r?\n/).map(line=>line.replace(/\*\*/g,"").trim()).map(line=>line.match(/^([1-3])[.)、:—-]\s*(.+)$/)).filter(Boolean);
-    const chosen=optionLines.find(match=>Number(match[1])===selectedNumber)?.[2];
-    if(chosen)return String(chosen).replace(/\s+/g," ").trim().slice(0,1200);
+    const optionLines=String(latestAssistant.content||"").split(/\r?\n/).map(line=>line.replace(/\*\*/g,"").trim());
+    const optionIndex=optionLines.findIndex(line=>{const match=line.match(/^([1-3])[.)、:—-]\s*(.+)$/);return match&&Number(match[1])===selectedNumber;});
+    if(optionIndex>=0){
+      const chosenLines=[];
+      for(let index=optionIndex;index<optionLines.length;index++){
+        const line=optionLines[index];
+        if(index>optionIndex&&/^([1-3])[.)、:—-]\s+/.test(line))break;
+        if(index===optionIndex)chosenLines.push(line.replace(/^([1-3])[.)、:—-]\s*/,""));
+        else if(line)chosenLines.push(line);
+        if(chosenLines.join("\n").length>=1200)break;
+      }
+      const chosen=chosenLines.join("\n").trim();
+      if(chosen)return chosen.slice(0,1200);
+    }
   }
   const input=recent.map(item=>({role:item.role==="owner"?"assistant":item.role,content:String(item.content||"").slice(0,1800)}));
   try{
-    const response=await workersAiFetch(env,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:AGENCY_TEXT_MODEL,instructions:'Определи, какую именно концепцию индивидуальной работы выбрал покупатель в переписке. Учитывай предложения ассистента и последнее подтверждение покупателя; не путай список всех вариантов с выбранным. Верни только JSON: {"selected_concept":"краткое описание выбранной концепции"}. Если покупатель не выбрал конкретный вариант, верни пустую строку. Не включай реплики, бюджет, вопросы о доставке или текст переписки целиком.',input:JSON.stringify(input),max_output_tokens:220})});
+    const response=await workersAiFetch(env,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:AGENCY_TEXT_MODEL,instructions:'Определи, какую именно концепцию индивидуальной работы выбрал покупатель в переписке. Учитывай предложения ассистента и последнее подтверждение покупателя; не путай список всех вариантов с выбранным. Верни только JSON: {"selected_concept":"полное название и всё содержательное описание выбранной концепции"}. Сохрани ключевые детали и последовательность описания, не сокращай до одного заголовка. Если покупатель не выбрал конкретный вариант, верни пустую строку. Не включай реплики, бюджет, вопросы о доставке или текст переписки целиком.',input:JSON.stringify(input),max_output_tokens:220})});
     const data=await response.json().catch(()=>({}));
     if(!response.ok)throw new Error("Selected concept extraction failed: "+response.status);
     let output=typeof data.output_text==="string"?data.output_text:"";
@@ -1136,7 +1147,7 @@ async function createCraftAnswer(env,messages,existingOrderContext=null){
   "Не пиши мастер-классы, инструкции по изготовлению или советы «сделай сам». Описывай только готовый результат и то, что получит заказчик.",
   "Не дави на клиента и не торопи с покупкой. Согласие на оформление должно быть добровольным и явным.",
   "Учитывай безопасность: не предлагай опасные материалы, огонь, токсичные вещества, опасные конструкции или рискованные действия.",
-    "В конце каждого ответа добавляй отдельные технические строки [[WORK_TITLE:...]] и [[WORK_DESCRIPTION:...]]. Укажи короткое название и ясное краткое описание работы только когда они уже понятны из переписки; если соответствующее поле ещё неясно, оставь его пустым. Не используй первое сообщение целиком как название или описание.",
+    "В конце каждого ответа добавляй отдельные технические строки [[WORK_TITLE:...]] и [[WORK_DESCRIPTION:...]]. Название — короткое и конкретное. Описание работы — отдельное от концепции самостоятельное описание именно готового изделия в 3–4 полноценных предложениях: что представляет собой работа, как она выглядит, какие основные элементы и оформление получит заказчик. Не копируй название или текст выбранной концепции вместо описания, не перечисляй варианты концепций и не пиши инструкцию по изготовлению. Если работа ещё не определена, оставь поле пустым. Не используй первое сообщение целиком как название или описание.",
    "Если клиент жалуется на прежний ответ, повторение или отказ, сначала коротко извинись и признай ошибку. Не копируй прежнюю фразу, не спорь и не отправляй клиента в каталог или другой раздел. Используй уже собранные сведения и продолжай оформление с того места, где остановились. Пиши по-русски, дружелюбно, конкретно и аккуратно. Не обещай, что заказ принят или оплачен."
  ].join("\n");
  const input=messages.map(m=>({role:m.role==="assistant"?"assistant":"user",content:String(m.content||"").slice(0,1500)}));
@@ -4852,7 +4863,7 @@ bundle.source="miniapp_workshop";bundle.summary=notificationBody;bundle.estimate
             group_url="https://t.me/c/"+internal+(messageId>0?"/"+messageId:"");
           }
           const inferredTitle=String(details.work_title||fallbackCraftWorkTitle(details.conversation)||(row.subject&&row.subject!=="Авторская работа"?row.subject:"")).trim();
-          return {id:row.id,order_id:row.order_id||null,subject:inferredTitle,work_title:inferredTitle,work_description:String(details.work_description||details.summary||""),customer_wishes:String(details.customer_wishes||""),source,status:row.status,created_at:row.created_at,updated_at:row.updated_at,
+          return {id:row.id,order_id:row.order_id||null,subject:inferredTitle,work_title:inferredTitle,work_description:String(details.work_description||details.summary||""),selected_concept:String(details.selected_concept||details.customer_wishes||""),customer_wishes:String(details.customer_wishes||""),source,status:row.status,created_at:row.created_at,updated_at:row.updated_at,
             estimated_stars:Number(row.estimated_stars||0),approved_stars:Number(row.approved_stars||0),
             support_conversation_id:source==="miniapp_support_chat"?String(details.support_conversation_id||""):null,delivery_method:details.delivery_method||null,
             delivery_address:row.delivery_address||details.delivery_quote?.address||details.delivery_address||null,distance_km:Number(row.distance_km??details.delivery_quote?.distance_km??0),delivery_stars:Number(row.delivery_stars??details.delivery_quote?.delivery_stars??0),
@@ -4933,7 +4944,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
           }
           if(existing&&previous.concept_selection_pending===true){
             const selectedConcept=await extractSelectedCustomerConcept(env,conversation);let conceptReply;
-            if(selectedConcept){previous.customer_wishes=selectedConcept;previous.concept_selection_pending=false;previous.delivery_choice_pending=true;conceptReply="Выбранная концепция сохранена в пожеланиях к заказу. Теперь выберите способ получения.\n\n"+aiDeliveryChoicePrompt();}
+            if(selectedConcept){previous.selected_concept=selectedConcept;previous.concept_selection_pending=false;previous.delivery_choice_pending=true;conceptReply="Выбранная концепция сохранена в пожеланиях к заказу. Теперь выберите способ получения.\n\n"+aiDeliveryChoicePrompt();}
             else conceptReply="Пожалуйста, выберите одну из предложенных концепций — укажите её номер или коротко опишите понравившийся вариант. Если ни один вариант не подходит, напишите, что изменить.";
             conversation.push({role:"assistant",content:conceptReply});conversation=conversation.slice(-24);
             const details={...previous,source:"miniapp_workshop",conversation,owner_messages:ownerMessages};
@@ -5446,7 +5457,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
             if(conceptSelectionPending){
               const selectedConcept=await extractSelectedCustomerConcept(env,draftConversation);
               if(selectedConcept){
-                draftDetails.customer_wishes=selectedConcept;draftDetails.concept_selection_pending=false;draftDetails.delivery_choice_pending=true;
+                draftDetails.selected_concept=selectedConcept;draftDetails.concept_selection_pending=false;draftDetails.delivery_choice_pending=true;
                 craftReply="Выбранная концепция сохранена в пожеланиях к заказу. Теперь выберите способ получения.\n\n"+aiDeliveryChoicePrompt();
               }else craftReply="Пожалуйста, выберите одну из предложенных концепций — укажите её номер или коротко опишите понравившийся вариант. Если ни один вариант не подходит, напишите, что изменить.";
             }else if(deliveryChoicePending){
@@ -5461,7 +5472,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
               try{const quote=await calculateDeliveryQuote(message,false);draftDetails.delivery_quote=quote;draftDetails.delivery_address=quote.address;draftDetails.delivery_address_pending=false;draftDetails.proposal_pending_customer=true;craftReply="Адрес проверен!\n\n"+aiDeliverySummary(draftDetails)+"\n\nЕсли всё верно, ответьте «Да, оформляем». Если нужно изменить адрес — отправьте новый.";}
               catch(error){craftReply=String(error?.message||"Не удалось рассчитать доставку.")+"\nПожалуйста, отправьте адрес ещё раз.";}
             }else if(customerAccepted){
-              if(!draftDetails.customer_wishes)draftDetails.customer_wishes=await extractSelectedCustomerConcept(env,draftConversation);
+              if(!draftDetails.selected_concept)draftDetails.selected_concept=await extractSelectedCustomerConcept(env,draftConversation);
               draftDetails.proposal_pending_customer=false;draftDetails.customer_accepted=true;draftDetails.customer_accepted_at=new Date().toISOString();status="review";
               craftReply="Спасибо! Ваше согласие записано. Я передал выбранную концепцию владельцу Агентства для проверки описания и окончательной цены. После подтверждения Вы получите дальнейшие инструкции. ✨";
             }else{
