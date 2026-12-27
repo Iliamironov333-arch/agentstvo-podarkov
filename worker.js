@@ -559,17 +559,17 @@ async function extractSelectedCustomerConcept(env,conversation){
   if(!latestUser)return "";
   const userIndex=recent.lastIndexOf(latestUser);
   const latestAssistant=recent.slice(0,userIndex).reverse().find(item=>item&&item.role==="assistant");
-  const selectionText=String(latestUser.content||"").trim().toLowerCase().replace(/[\\u00a0\\u202f]/g," ");
-  const numberMatch=selectionText.match(/(?:вариант|концепц(?:ию|ия)|номер|№|выбираю|нравится|подходит|беру)(?:\\s+номер)?\\s*(?:№\\s*)?([1-3])(?:\\b|[).])/i)||selectionText.match(/(?:номер|№)\\s*(?:концепции?\\s*)?([1-3])(?:\\b|[).])/i)||(/^[1-3][).]?$/u.test(selectionText)?[selectionText,selectionText.match(/[1-3]/)?.[0]]:null);
+  const selectionText=String(latestUser.content||"").trim().toLowerCase().replace(/[\u00a0\u202f]/g," ");
+  const numberMatch=selectionText.match(/(?:вариант|концепц(?:ию|ия)|номер|№|выбираю|нравится|подходит|беру)(?:\s+номер)?\s*(?:№\s*)?([1-3])(?:\b|[).])/i)||selectionText.match(/(?:номер|№)\s*(?:концепции?\s*)?([1-3])(?:\b|[).])/i)||(/^[1-3][).]?$/u.test(selectionText)?[selectionText,selectionText.match(/[1-3]/)?.[0]]:null);
   const wordNumber=/(?:перв(?:ый|ого|ому)|один|одну)/i.test(selectionText)?1:/(?:втор(?:ой|ого|ому)|два|две)/i.test(selectionText)?2:/(?:трет(?:ий|ьего|ьему)|три)/i.test(selectionText)?3:0;
   const selectedNumber=Number(numberMatch?.[1]||wordNumber||0);
   if(selectedNumber&&latestAssistant){
-    const lines=String(latestAssistant.content||"").replace(/[\\u00a0\\u202f]/g," ").split(/\\r?\\n/);
+    const lines=String(latestAssistant.content||"").replace(/[\u00a0\u202f]/g," ").split(/\r?\n/);
     const parseHeading=line=>{
       const value=String(line||"").trim();
-      let match=value.match(/^\\*{0,2}(?:вариант|концепция)\\s*([1-3])\\s*[.)、:—–-]\\s*(.+?)\\*{0,2}$/i);
-      if(!match)match=value.match(/^\\*{0,2}([1-3])[.)、]\\s*(.+?)\\*{0,2}$/);
-      return match?{number:Number(match[1]),title:match[2].replace(/\\*{1,2}/g,"").trim()}:null;
+      let match=value.match(/^\*{0,2}(?:вариант|концепция)\s*([1-3])\s*[.)、:—–-]\s*(.+?)\*{0,2}$/i);
+      if(!match)match=value.match(/^\*{0,2}([1-3])[.)、]\s*(.+?)\*{0,2}$/);
+      return match?{number:Number(match[1]),title:match[2].replace(/\*{1,2}/g,"").trim()}:null;
     };
     const headings=lines.map((line,index)=>({index,parsed:parseHeading(line)})).filter(item=>item.parsed);
     const chosen=headings.find(item=>item.parsed.number===selectedNumber);
@@ -578,8 +578,8 @@ async function extractSelectedCustomerConcept(env,conversation){
       let block=lines.slice(chosen.index,next?next.index:lines.length);
       const closing=block.findIndex((line,index)=>index>1&&/^(?:какой вариант|какую концепцию|какой из вариантов|выберите один|если ни один вариант|напишите, какой)/i.test(line.trim()));
       if(closing>=0)block=block.slice(0,closing);
-      block=block.map((line,index)=>index===0?line.replace(/\\*{1,2}/g,"").trim():line.replace(/\\*{1,2}/g,"").trim()).filter(Boolean);
-      const fullConcept=block.join("\\n").trim();
+      block=block.map(line=>line.replace(/\*{1,2}/g,"").trim()).filter(Boolean);
+      const fullConcept=block.join("\n").trim();
       if(fullConcept.length>20)return fullConcept.slice(0,3000);
     }
   }
@@ -589,12 +589,12 @@ async function extractSelectedCustomerConcept(env,conversation){
     const data=await response.json().catch(()=>({}));
     if(!response.ok)throw new Error("Selected concept extraction failed: "+response.status);
     let output=typeof data.output_text==="string"?data.output_text:"";
-    if(!output&&Array.isArray(data.output))output=data.output.flatMap(x=>Array.isArray(x.content)?x.content:[]).filter(x=>x.type==="output_text"&&typeof x.text==="string").map(x=>x.text).join("\\n");
+    if(!output&&Array.isArray(data.output))output=data.output.flatMap(x=>Array.isArray(x.content)?x.content:[]).filter(x=>x.type==="output_text"&&typeof x.text==="string").map(x=>x.text).join("\n");
     const raw=String(output||"").trim();
     const first=raw.indexOf("{"),last=raw.lastIndexOf("}");
     if(first<0||last<=first)return "";
     const parsed=JSON.parse(raw.slice(first,last+1));
-    return String(parsed.selected_concept||"").replace(/\\s+/g," ").trim().slice(0,3000);
+    return String(parsed.selected_concept||"").trim().slice(0,3000);
   }catch(error){console.error("Selected concept extraction failed:",String(error).slice(0,220));return "";}
 }
 async function createOrderChatAnswer(env, history, orderContext) {
