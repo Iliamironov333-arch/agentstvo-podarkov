@@ -1264,8 +1264,13 @@ async function handleOrderCashRequestCallback(update,env){
  if(Number(inserted.meta?.changes||0)!==1){
   await telegram(env,"answerCallbackQuery",{callback_query_id:query.id,text:"Запрос уже передан владельцу."});return;
  }
- await telegram(env,"answerCallbackQuery",{callback_query_id:query.id,text:"Запрос передан владельцу."});
- await telegram(env,"sendMessage",{chat_id:String(order.telegram_id),text:"Ваш запрос на оплату при получении передан владельцу Агентства. Заказ пока не отмечен оплаченным — подтверждение появится после проверки владельцем."});
+ await env.DB.prepare("UPDATE payment_intents SET status='failed' WHERE kind='order' AND reference_id=? AND telegram_id=? AND status='pending'").bind(orderId,String(order.telegram_id)).run();
+ try{
+  const message=query.message,rows=(message?.reply_markup?.inline_keyboard||[]).filter(row=>row.some(button=>/поддержка/i.test(String(button.text||""))));
+  if(message?.chat?.id&&message?.message_id)await telegram(env,"editMessageReplyMarkup",{chat_id:message.chat.id,message_id:message.message_id,reply_markup:{inline_keyboard:rows}});
+ }catch(error){console.warn("Could not disable the online invoice after cash request:",String(error).slice(0,180));}
+ await telegram(env,"answerCallbackQuery",{callback_query_id:query.id,text:"Запрос передан владельцу. Онлайн-счёт приостановлен."});
+ await telegram(env,"sendMessage",{chat_id:String(order.telegram_id),text:"Ваш запрос на оплату при получении передан владельцу Агентства. Онлайн-счёт временно отключён, чтобы не произошло двойной оплаты. Заказ пока не отмечен оплаченным — подтверждение появится только после проверки владельцем."});
  await notifyOwner(env,"💳 Покупатель выбрал оплату при получении\nЗаказ: "+orderId+"\nTelegram ID: "+order.telegram_id+"\nПодтвердите оплату в карточке заказа после получения оплаты.");
 }
 async function handleWebhook(request, env) {
