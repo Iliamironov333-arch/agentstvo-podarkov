@@ -1676,6 +1676,32 @@ async function handleAiAdminRoute(path,method,request,env,telegramId,rootOwner,p
       action_label:configuredAction==="warning"?"Предупреждение":configuredAction==="mute"?"Мут":"Ограничение",
       escalation,read_only:true,settings_snapshot:{profanity:!!settings.profanity,spam:!!settings.spam,advertising:!!settings.advertising,suspicious_links:!!settings.suspicious_links,repeated_messages:!!settings.repeated_messages,media_checks:!!settings.media_checks,night_mode:!!settings.night_mode,moderation_enabled:!!settings.moderation_enabled}});
   }
+  if(path==="/api/admin/ai-manual-restrictions" && method==="GET") {
+    if(!has("ai_bot_manage"))return aiJson({error:"Недостаточно прав."},403);
+    const settings=await aiSettings(env);
+    if(!settings.group_chat_id)return aiJson({ok:true,members:[],group_ready:false});
+    const rows=await env.DB.prepare("SELECT telegram_id,username,first_name,last_name,last_seen_at FROM ai_group_members WHERE chat_id=? ORDER BY COALESCE(first_name,username,telegram_id) COLLATE NOCASE LIMIT 500")
+      .bind(String(settings.group_chat_id)).all();
+    return aiJson({ok:true,group_ready:true,members:rows.results||[]});
+  }
+  if(path==="/api/admin/ai-manual-restrictions" && method==="POST") {
+    if(!has("ai_bot_manage"))return aiJson({error:"Недостаточно прав."},403);
+    const body=await aiReadJson(request);
+    const target=String(body.telegram_id||"").trim();
+    const minutes=Number(body.minutes);
+    if(!/^\\d{5,20}$/.test(target))return aiJson({error:"Выберите участника группы."},400);
+    if(!Number.isSafeInteger(minutes)||minutes<1||minutes>43200)return aiJson({error:"Выберите срок от 1 минуты до 30 дней."},400);
+    const settings=await aiSettings(env),chatId=String(settings.group_chat_id||"");
+    if(!chatId)return aiJson({error:"Бот ещё не определил группу. Сначала отправьте сообщение в группу."},409);
+    const member=await env.DB.prepare("SELECT telegram_id FROM ai_group_members WHERE chat_id=? AND telegram_id=?").bind(chatId,target).first();
+    if(!member)return aiJson({error:"Участник не найден среди известных участников этой группы. Обновите список после его сообщения в группе."},404);
+    const until=Math.floor(Date.now()/1000)+minutes*60;
+    const permissions={can_send_messages:false,can_send_audios:false,can_send_documents:false,can_send_photos:false,can_send_videos:false,can_send_video_notes:false,can_send_voice_notes:false,can_send_polls:false,can_send_other_messages:false,can_add_web_page_previews:false,can_change_info:false,can_invite_users:false,can_pin_messages:false};
+    try{await aiTelegram(env,"restrictChatMember",{chat_id:chatId,user_id:Number(target),until_date:until,permissions});}
+    catch(error){return aiJson({error:"Не удалось ограничить участника. Проверьте, что бот — администратор группы и у него есть право блокировать участников. "+String(error.message||error).slice(0,180)},502);}
+    await aiLog(env,{chat_id:chatId,actor:telegramId,target,type:"manual_mute",severity:"warning",details:{minutes,until_date:until,reason:"Ручное ограничение владельцем или модератором"}});
+    return aiJson({ok:true,telegram_id:target,minutes,until_date:until});
+  }
   if(path==="/api/admin/ai-bot/settings" && method==="GET") {
     const settings=await aiSettings(env);
     return aiJson({ok:true,settings});
