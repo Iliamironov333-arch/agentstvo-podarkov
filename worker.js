@@ -55,6 +55,10 @@ function isValidOrderDateAtLeast(dateValue, daysAhead) {
   const minimum=new Date();minimum.setUTCHours(0,0,0,0);minimum.setUTCDate(minimum.getUTCDate()+Math.max(0,Number(daysAhead)||0));
   return requested>=minimum;
 }
+function earliestOrderDateIso(daysAhead) {
+  const minimum=new Date();minimum.setUTCHours(0,0,0,0);minimum.setUTCDate(minimum.getUTCDate()+Math.max(0,Number(daysAhead)||0));
+  return minimum.toISOString().slice(0,10);
+}
 async function hasActiveVipSubscription(env,telegramId) {
   return !!(await env.DB.prepare("SELECT 1 AS active FROM vip_subscriptions WHERE telegram_id=? AND status='active' AND (expires_at IS NULL OR expires_at>CURRENT_TIMESTAMP) LIMIT 1").bind(String(telegramId)).first());
 }
@@ -863,6 +867,7 @@ async function createSupportAnswer(env, history, isVip, customerContext = {}, na
   const questionsUsed = history.reduce((total, item) => total + (item.role === "assistant" ? (String(item.content || "").match(/\?/g) || []).length : 0), 0);
   const forceFinal = questionsUsed >= 16;
   const lastUserMessage = [...history].reverse().find(item => item.role === "user")?.content || "";
+  const minimumLeadDays=isVip?3:5,earliestAllowedDate=earliestOrderDateIso(minimumLeadDays);
   const matchedProduct = catalogContext.matchedProduct || null;
   const catalog = Array.isArray(catalogContext.catalog) ? catalogContext.catalog : [];
   const instructions = [
@@ -874,6 +879,7 @@ async function createSupportAnswer(env, history, isVip, customerContext = {}, na
     customerContext.change_window_expired===true ? "Это переписка по существующему заказу после окончания трёхдневного срока изменений. Отвечай на вопросы о текущем заказе, но не принимай новые пожелания, не меняй параметры, не обещай изменения и не начинай новую работу. Если просят изменить или заказать новую работу, объясни, что срок изменений завершён." : "",
     "Если в истории есть визуальное описание фотографии, считай, что пользователь показал тебе эту фотографию. Внимательно расскажи, что именно видно на поделке или работе: форма, предметы, цвета, композиция, детали, оформление, надписи и заметные особенности. Отвечай на вопросы о конкретных элементах фотографии, объясняй впечатление и предлагай подходящие варианты или похожие работы из реального каталога. Если пользователь просто прикрепил фото без вопроса, сам начни с понятного описания работы и предложи, чем можешь помочь дальше. Не говори, что не видишь фотографию, если визуальное описание передано в истории. Не выдумывай материал, технику, размеры или назначение, если этого нельзя достоверно определить по изображению или каталогу.",
     "Если клиент обсуждает свою будущую работу или индивидуальный заказ, проведи консультацию максимум из 16 вопросов за весь диалог: задавай по одному вопросу, не повторяй уже известное, выясни задумку, получателя, повод, бюджет, размер, стиль, цвета, материалы/технику, детализацию и срок.",
+    "Обязательное правило сроков индивидуальной работы: текущая дата "+new Date().toISOString().slice(0,10)+", минимальный срок "+minimumLeadDays+" дней, самая ранняя допустимая дата "+earliestAllowedDate+". Не соглашайся на дату раньше допустимой, не сохраняй и не обещай такой срок; объясни ограничение и предложи самую раннюю допустимую дату. Для VIP минимум 3 дня, без VIP минимум 5 дней. Окончательный срок подтверждает владелец Агентства.",
     "Для индивидуального заказа уточняй бюджет только в рублях. Никогда не спрашивай, предпочитает ли клиент рубли или Telegram Stars, и не предлагай выбор валюты/способа оплаты в ходе консультации. Не путай бюджет в рублях с оплатой товаров каталога через Telegram Stars.",
     "Если клиент ищет готовую работу, сначала проверь реальный каталог и не выдавай придуманные варианты за существующие товары. Если клиент хочет индивидуальную работу на заказ, можешь предложить 2–3 концепции только как идеи будущей работы, прямо обозначая, что это не готовые товары каталога. Предварительная цена индивидуальной работы не является окончательной и подтверждается владельцем.",
     "Не превращай консультацию в мастер-класс: не объясняй, как самостоятельно изготовить работу, и не выдавай пошаговые инструкции. Помогай выбрать и заказать готовую работу Агентства.",
@@ -1186,6 +1192,7 @@ async function generateCraftDescriptionAndAdvice(env,messages,details={}) {
 }
 async function createCraftAnswer(env,messages,existingOrderContext=null,isVip=false){
  if(!env.AI)throw new Error("ИИ-мастерская временно не подключена.");
+ const minimumLeadDays=isVip?3:5,earliestAllowedDate=earliestOrderDateIso(minimumLeadDays);
  const assistantTurns=messages.filter(m=>m.role==="assistant").length;
  const questionsUsed=Math.max(0,assistantTurns-1);
  const instructions=[
@@ -1210,6 +1217,9 @@ async function createCraftAnswer(env,messages,existingOrderContext=null,isVip=fa
    ]),
   ...(!existingOrderContext&&isVip?[
     "У клиента активен VIP Агентства. Когда информация для концепций уже собрана, предложи особенно интересные, оригинальные и продуманные идеи авторских поделок: варианты должны заметно отличаться композицией, художественным решением и персональными деталями, а не быть тремя почти одинаковыми названиями. Используй необычные, но реалистичные сочетания цветов, выразительные детали, аккуратные премиальные элементы оформления и индивидуальную связь с поводом или получателем. Дай 2–3 полноценных концепции с ясным описанием готового результата и объясни, чем они отличаются. Не обещай невозможное и не выдавай идеи за готовые товары."
+  ]:[]),
+  ...(!existingOrderContext?[
+    "Обязательное правило сроков: текущая дата "+new Date().toISOString().slice(0,10)+", минимальный срок выполнения "+minimumLeadDays+" дней, самая ранняя допустимая дата "+earliestAllowedDate+". Если клиент просит раньше этой даты, не соглашайся, не записывай такой срок как принятый и спокойно объясни минимальный срок; предложи самую раннюю допустимую дату и попроси подтвердить её. Для VIP минимум 3 дня, для обычного клиента 5 дней. Не обещай, что заказ обязательно будет готов к этой дате: окончательную возможность и срок подтверждает владелец."
   ]:[]),
   "Не пиши мастер-классы, инструкции по изготовлению или советы «сделай сам». Описывай только готовый результат и то, что получит заказчик.",
   "Не дави на клиента и не торопи с покупкой. Согласие на оформление должно быть добровольным и явным.",
@@ -4767,8 +4777,8 @@ bundle.source="miniapp_workshop";bundle.summary=notificationBody;bundle.estimate
         const checkoutDate=String(checkoutPrefs.desired_date||"").slice(0,10);
         const activeVipForOrder=await hasActiveVipSubscription(env,telegramId);
         const minimumCheckoutDays=activeVipForOrder?3:5;
+        if(!isValidOrderDateAtLeast(checkoutDate,minimumCheckoutDays))return json({error:"Желаемая дата готовности должна быть не раньше чем через "+minimumCheckoutDays+(minimumCheckoutDays===3?" дня.":" дней.")},400,origin);
         if(body.checkout_packaging&&typeof body.checkout_packaging==="object"){
-          if(!isValidOrderDateAtLeast(checkoutDate,minimumCheckoutDays))return json({error:"Желаемая дата готовности должна быть не раньше чем через "+minimumCheckoutDays+(minimumCheckoutDays===3?" дня.":" дней.")},400,origin);
           if(checkoutPackaging==="premium"&&(!["dots","gold","random"].includes(checkoutPaper)||!["natural","green","red","blue","custom"].includes(checkoutRibbon)||(checkoutRibbon==="custom"&&!checkoutCustomRibbon)))return json({error:"Выберите бумагу и ленточку для премиум-упаковки."},400,origin);
         }
         const checkoutNote=[baseDeliveryNote,body.checkout_packaging&&typeof body.checkout_packaging==="object"?"Упаковка: "+(checkoutPackaging==="premium"?"Премиум":"Базовая")+(checkoutPackaging==="premium"?" · бумага: "+checkoutPaper+" · ленточка: "+checkoutRibbon+(checkoutCustomRibbon?" — "+checkoutCustomRibbon:""):""):"",checkoutDate?"Желаемая дата готовности: "+checkoutDate:""].filter(Boolean).join("\n");
