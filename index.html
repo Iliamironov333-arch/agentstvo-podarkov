@@ -8804,7 +8804,9 @@ html[data-modern-glass="true"] .admin-category-section select {
 (function(){
  const root=document.getElementById('agencyVipEntryCampaign'),close=document.getElementById('agencyVipCampaignClose'),count=document.getElementById('agencyVipCampaignCount'),open=document.getElementById('agencyVipCampaignOpenVip');
  if(!root||!close||!count||!open)return;
- const key='agency-vip-entry-campaign-started-v1',duration=10*24*60*60*1000;
+ let campaignUser='guest';
+ try{const id=window.Telegram?.WebApp?.initDataUnsafe?.user?.id;if(id)campaignUser=String(id);}catch{}
+ const key='agency-vip-entry-campaign-started-v1:'+campaignUser,duration=10*24*60*60*1000;
  let started=0;
  try{started=Number(localStorage.getItem(key)||0);if(!Number.isFinite(started)||started<=0){started=Date.now();localStorage.setItem(key,String(started));}}catch{started=Date.now();}
  const active=()=>Date.now()-started<duration;
