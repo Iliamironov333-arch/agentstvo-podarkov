@@ -4342,7 +4342,7 @@ function giftBuilderSubNext(){
  }
 }
 function giftBuilderFinishStep(){
- if(giftBuilderStep===3){const data=giftBuilderExtras();if(!data.desired_date||data.desired_date<(document.getElementById('giftBuilderDueDate')?.min||''))return toast('Выберите дату не раньше чем через '+orderMinimumDays()+' дней.');if(data.packaging==='premium'&&!data.paper)return toast('Выберите бумагу для премиум-упаковки.');if(data.packaging==='premium'&&!data.ribbon)return toast('Выберите ленточку для премиум-упаковки.');if(data.packaging==='premium'&&data.ribbon==='custom'&&!data.custom_ribbon)return toast('Опишите свой вариант ленточки.');giftBuilderStep=4;window.giftBuilderQuestion=0;window.giftBuilderCanForward=false;giftBuilderDeliveryMethodChanged();giftBuilderUpdateStep();window.scrollTo({top:0,behavior:'smooth'});return;}
+ if(giftBuilderStep===3){const data=giftBuilderExtras();if(!data.desired_date||data.desired_date<(document.getElementById('giftBuilderDueDate')?.min||''))return toast('Выберите дату не раньше чем через '+(orderMinimumDays()===3?'3 дня.':'5 дней.'));if(data.packaging==='premium'&&!data.paper)return toast('Выберите бумагу для премиум-упаковки.');if(data.packaging==='premium'&&!data.ribbon)return toast('Выберите ленточку для премиум-упаковки.');if(data.packaging==='premium'&&data.ribbon==='custom'&&!data.custom_ribbon)return toast('Опишите свой вариант ленточки.');giftBuilderStep=4;window.giftBuilderQuestion=0;window.giftBuilderCanForward=false;giftBuilderDeliveryMethodChanged();giftBuilderUpdateStep();window.scrollTo({top:0,behavior:'smooth'});return;}
  if(giftBuilderStep===1){if(!window.giftBuilderSelections.format)return toast('Выберите формат работы.');giftBuilderStep=2;window.giftBuilderQuestion=0;window.giftBuilderCanForward=false;giftBuilderShowQuestion(0);giftBuilderUpdateStep();window.scrollTo({top:0,behavior:'smooth'});return;}
  if(giftBuilderStep===2){if(!window.giftBuilderSelections.mood)return toast('Выберите настроение работы.');giftBuilderStep=3;window.giftBuilderQuestion=0;window.giftBuilderCanForward=false;giftBuilderUpdateStep();window.scrollTo({top:0,behavior:'smooth'});}
 }
@@ -4427,7 +4427,7 @@ async function submitGiftBuilderOrder(){
  if(data.work_description.length<3)return toast('Опишите, что нужно создать.');
  if(!data.palette_groups.length||!data.colors.length)return toast('Выберите общую гамму и хотя бы один цвет.');
  if(!data.format||!data.detail||!data.mood)return toast('Проверьте формат, детализацию и настроение.');
- const due=document.getElementById('giftBuilderDueDate');if(!data.desired_date||data.desired_date<(due?.min||''))return toast('Выберите дату не раньше чем через '+orderMinimumDays()+' дней.');
+ const due=document.getElementById('giftBuilderDueDate');if(!data.desired_date||data.desired_date<(due?.min||''))return toast('Выберите дату не раньше чем через '+(orderMinimumDays()===3?'3 дня.':'5 дней.'));
  if(data.packaging==='premium'&&!data.paper)return toast('Выберите бумагу для премиум-упаковки.');
  if(data.packaging==='premium'&&!data.ribbon)return toast('Выберите ленточку для премиум-упаковки.');
  if(data.packaging==='premium'&&data.ribbon==='custom'&&!data.custom_ribbon)return toast('Опишите свой вариант ленточки.');
@@ -7744,7 +7744,7 @@ function cartChooseRibbon(value){cartCheckoutPrefs.ribbon=value;document.querySe
 function cartCheckoutGetPreferences(){return {...cartCheckoutPrefs,custom_ribbon:cartCheckoutPrefs.ribbon==='custom'?(document.getElementById('cartCustomRibbon')?.value.trim()||''):'',desired_date:document.getElementById('cartDesiredDate')?.value||''};}
 function cartCheckoutContinue(){
  const prefs=cartCheckoutGetPreferences(),date=document.getElementById('cartDesiredDate');
- if(!prefs.desired_date||prefs.desired_date<(date?.min||''))return toast('Выберите дату не раньше чем через '+orderMinimumDays()+' дней.');
+ if(!prefs.desired_date||prefs.desired_date<(date?.min||''))return toast('Выберите дату не раньше чем через '+(orderMinimumDays()===3?'3 дня.':'5 дней.'));
  if(prefs.packaging==='premium'&&!prefs.paper)return toast('Выберите бумагу для премиум-упаковки.');
  if(prefs.packaging==='premium'&&!prefs.ribbon)return toast('Выберите ленточку для премиум-упаковки.');
  if(prefs.packaging==='premium'&&prefs.ribbon==='custom'&&!prefs.custom_ribbon)return toast('Опишите свой вариант ленточки.');
