@@ -2,7 +2,7 @@ import { handleAiTelegramUpdate, handleAiScheduled, handleAiAdminRoute, aiApplyP
 import { workersAiFetch, AGENCY_TEXT_MODEL, AGENCY_VISION_MODEL } from "./workers-ai-client.js";
 
 const SITE_ORIGIN = "https://iliamironov333-arch.github.io";
-const DISCOUNT_PERCENT = 10;
+const DISCOUNT_PERCENT = 0;
 const UI_MOTION_DEFAULTS = {
   enabled:true, intensity:70, speed:100, easing:"soft", pageTransition:"fade", pageDuration:320,
   buttonEffect:"ios", buttonOpacity:0.76, buttonScale:0.975, buttonDuration:180,
@@ -140,6 +140,13 @@ function promoScopeValues(value) {
     } catch { items = value.split(","); }
   }
   return [...new Set(items.map(item => String(item || "").trim().slice(0,100)).filter(Boolean))].slice(0,100);
+}
+async function getCatalogDiscountCampaign(env,includeInactive=false){
+ try{const row=await env.DB.prepare("SELECT value FROM app_settings WHERE key='catalog_discount_campaign'").first();if(!row?.value)return null;const c=JSON.parse(row.value);if(!c||typeof c!=="object")return null;
+  const now=Date.now(),start=c.starts_at?Date.parse(String(c.starts_at)):0,end=c.ends_at?Date.parse(String(c.ends_at)):0;
+  if(!includeInactive&&(!c.is_active||!Number.isFinite(start)||!Number.isFinite(end)||now>=end))return null;
+  return {...c,product_ids:promoScopeValues(c.product_ids),category_ids:promoScopeValues(c.category_ids)};
+ }catch{return null;}
 }
 function promoEligibleSubtotal(catalog, quantities, promo) {
   const productIds = promoScopeValues(promo.product_ids);
@@ -1986,6 +1993,11 @@ export default {
         return json({ok:true,month:monthKey,leaderboard},200,origin);
       }
 
+      if(path==="/api/catalog-discount"&&method==="GET"){
+        const campaign=await getCatalogDiscountCampaign(env,false);
+        return json({ok:true,campaign},200,origin);
+      }
+
       // Административный доступ определяется сервером по подписанному Telegram initData
       // и активной записи сотрудника в D1. Назначение роли само по себе не обходит разрешения.
       if (path.startsWith("/api/admin/")) {
@@ -2336,6 +2348,26 @@ if(path==="/api/admin/gift-certificates"&&method==="GET"){
           const body=await readJson(request),code=String(body.code||"").trim().toUpperCase();
           const result=await env.DB.prepare("UPDATE gift_certificates SET is_active=0 WHERE code=? AND redeemed_by IS NULL").bind(code).run();
           return json({ok:true,disabled:!!result.meta?.changes},200,origin);
+        }
+        if(path==="/api/admin/catalog-discount"&&method==="GET"){
+          const campaign=await getCatalogDiscountCampaign(env,true);
+          return json({ok:true,campaign},200,origin);
+        }
+        if(path==="/api/admin/catalog-discount"&&method==="POST"){
+          const body=await readJson(request),name=String(body.name||"").trim().slice(0,100),percent=Number(body.discount_percent);
+          const startMs=typeof body.starts_at==="string"&&body.starts_at.trim()?Date.parse(body.starts_at):NaN,endMs=typeof body.ends_at==="string"&&body.ends_at.trim()?Date.parse(body.ends_at):NaN;
+          const starts=Number.isFinite(startMs)?new Date(startMs).toISOString():"",ends=Number.isFinite(endMs)?new Date(endMs).toISOString():"";
+          const productIds=promoScopeValues(body.product_ids),categoryIds=promoScopeValues(body.category_ids),active=body.is_active===true?1:0;
+          if(name.length<2||!Number.isSafeInteger(percent)||percent<1||percent>90)return json({error:"Укажите название акции и скидку от 1 до 90%."},400,origin);
+          if(!starts||!ends||!Number.isFinite(Date.parse(starts))||!Number.isFinite(Date.parse(ends))||Date.parse(starts)>=Date.parse(ends))return json({error:"Укажите корректные даты начала и окончания; окончание должно быть позже начала."},400,origin);
+          if(productIds.length||categoryIds.length){
+            const rows=await env.DB.prepare("SELECT id,category,category_ids FROM products").all(),knownIds=new Set((rows.results||[]).map(x=>String(x.id))),knownCats=new Set();for(const row of rows.results||[]){if(row.category)knownCats.add(String(row.category));try{const cats=JSON.parse(row.category_ids||"[]");if(Array.isArray(cats))cats.forEach(cat=>knownCats.add(String(cat)));}catch{}}
+            if(productIds.some(id=>!knownIds.has(id))||categoryIds.some(cat=>!knownCats.has(cat)))return json({error:"В списке есть ID товара или категория, которых нет в каталоге."},400,origin);
+          }
+          const campaign={name,discount_percent:percent,product_ids:productIds,category_ids:categoryIds,starts_at:starts,ends_at:ends,is_active:active};
+          await env.DB.prepare("INSERT INTO app_settings(key,value,updated_at) VALUES('catalog_discount_campaign',?,CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=CURRENT_TIMESTAMP").bind(JSON.stringify(campaign)).run();
+          if(await tableExists(env,"admin_action_log"))await env.DB.prepare("INSERT INTO admin_action_log(actor_telegram_id,action_type,details) VALUES(?,?,?)").bind(telegramId,"catalog_discount_saved",JSON.stringify(campaign)).run();
+          return json({ok:true,campaign},200,origin);
         }
                 if(path==="/api/admin/promos"&&method==="GET"){
           if(!(await tableExists(env,"promo_codes")))return json({ok:true,promos:[],migration_pending:true,scope_migration_pending:true},200,origin);
@@ -4795,18 +4827,19 @@ bundle.source="miniapp_workshop";bundle.summary=notificationBody;bundle.estimate
           promoCode=promo.code;promoPercent=Number(promo.discount_percent);
         }
         const discountBase=subtotal+builderExtraTotal;
+        const catalogCampaign=await getCatalogDiscountCampaign(env,false);
+        const catalogEligibleOriginal=catalogCampaign?promoEligibleSubtotal(catalog,quantities,catalogCampaign):0;
+        const catalogDiscount=catalogCampaign?Math.min(subtotal,Math.floor(catalogEligibleOriginal*Number(catalogCampaign.discount_percent||0)/100)):0;
         const rankRow=await env.DB.prepare("SELECT rank_code FROM reputation_profiles WHERE telegram_id=?").bind(telegramId).first().catch(()=>null);
         const rankPercent=reputationRank(rankRow?.rank_code).discount;
-        const saleEndsAt=Date.parse('2027-01-01T00:00:00+05:00');
-        const sale85Active=Date.now()<saleEndsAt;
-        const seasonalDiscount=Math.floor(discountBase*(sale85Active?85:Math.max(0,Math.min(90,DISCOUNT_PERCENT)))/100);
-        const rankDiscount=sale85Active?0:Math.floor((discountBase-seasonalDiscount)*rankPercent/100);
-        const afterGlobalDiscounts=discountBase-seasonalDiscount-rankDiscount;
-        const vipDiscount=!sale85Active&&activeVipForOrder?Math.floor(afterGlobalDiscounts*0.05):0;
+        const afterCatalogDiscount=discountBase-catalogDiscount;
+        const rankDiscount=Math.floor(afterCatalogDiscount*rankPercent/100);
+        const afterGlobalDiscounts=afterCatalogDiscount-rankDiscount;
+        const vipDiscount=activeVipForOrder?Math.floor(afterGlobalDiscounts*0.05):0;
         const afterVipDiscount=afterGlobalDiscounts-vipDiscount;
         const promoEligibleAfterGlobal=promoEligibleOriginal>0&&discountBase>0?Math.floor(promoEligibleOriginal*afterVipDiscount/discountBase):0;
-        const promoDiscount=!sale85Active&&promoPercent>0?Math.min(Math.max(0,promoEligibleAfterGlobal-1),Math.floor(promoEligibleAfterGlobal*promoPercent/100)):0;
-        const discount=seasonalDiscount+rankDiscount+vipDiscount+promoDiscount;
+        const promoDiscount=promoPercent>0?Math.min(Math.max(0,promoEligibleAfterGlobal-1),Math.floor(promoEligibleAfterGlobal*promoPercent/100)):0;
+        const discount=catalogDiscount+rankDiscount+vipDiscount+promoDiscount;
         const discountPercent=discountBase>0?Math.round(discount*100/discountBase):0;
         let delivery;
         if (deliveryMethod === "pickup") {
