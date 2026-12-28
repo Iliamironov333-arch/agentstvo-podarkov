@@ -2648,6 +2648,7 @@ html[data-modern-glass="true"] .announcement-carousel-dots span.active{
    <div class="home-vip-benefit-card"><span class="home-vip-benefit-icon">💸</span><strong>Кэшбэк 5%</strong><small>Возвращаем баллы на внутренний баланс после оплаты заказа.</small></div>
    <div class="home-vip-benefit-card"><span class="home-vip-benefit-icon">🏷️</span><strong>Скидка VIP −5%</strong><small>Дополнительная скидка на покупки — поверх обычных скидок.</small></div>
    <div class="home-vip-benefit-card"><span class="home-vip-benefit-icon">⚡</span><strong>Приоритетная доставка</strong><small>VIP-опция при оформлении заказа.</small></div>
+   <div class="home-vip-benefit-card"><span class="home-vip-benefit-icon">🎀</span><strong>Премиум-упаковка</strong><small>Особенное оформление подарков доступно с активной VIP-подпиской.</small></div>
    <div class="home-vip-benefit-card"><span class="home-vip-benefit-icon">🤖</span><strong>Agent Pro</strong><small>Расширенный ИИ-помощник и до 5 активных диалогов.</small></div>
    <div class="home-vip-benefit-card"><span class="home-vip-benefit-icon">✍️</span><strong>Имя профиля</strong><small>Можно настроить собственное имя в Агентстве.</small></div>
    <div class="home-vip-benefit-card"><span class="home-vip-benefit-icon">👑</span><strong>VIP-значок</strong><small>Особая отметка участника в профиле.</small></div>
@@ -3081,7 +3082,7 @@ html[data-modern-glass="true"] .announcement-carousel-dots span.active{
   <div class="builder-divider"></div><h3>Упаковка</h3><p class="muted">Выберите оформление готовой работы.</p>
   <div id="giftBuilderPackaging" class="builder-card-grid">
    <button type="button" class="builder-card" data-packaging="basic" onclick="giftBuilderChoosePackaging('basic')"><div class="builder-photo-placeholder" data-constructor-image-key="packaging:basic"></div><b>Базовая упаковка</b></button>
-   <button type="button" class="builder-card" data-packaging="premium" onclick="giftBuilderChoosePackaging('premium')"><div class="builder-photo-placeholder" data-constructor-image-key="packaging:premium"></div><b>Премиум упаковка</b></button>
+   <button type="button" class="builder-card" data-packaging="premium" onclick="giftBuilderChoosePackaging('premium')"><div class="builder-photo-placeholder" data-constructor-image-key="packaging:premium"></div><b>Премиум упаковка</b><small>🔒 Только для подписчиков VIP</small></button>
   </div>
   <div id="giftBuilderPremiumOptions" class="builder-premium-panel hidden"><h4>Бумага</h4><div id="giftBuilderPaperOptions" class="builder-card-grid">
    <button type="button" class="builder-card" data-paper="dots" onclick="giftBuilderChoosePaper('dots')"><div class="builder-photo-placeholder" data-constructor-image-key="paper:dots"></div><b>В горошек</b></button>
@@ -3121,10 +3122,11 @@ html[data-modern-glass="true"] .announcement-carousel-dots span.active{
 <section id="cartView" class="hidden">
  <div class="sectionhead"><h2>🛒 Корзина</h2><span id="cartCount">0 товаров</span></div> 
  <div class="panel cart-checkout-step" id="cartCheckoutStep1">
+  <h3>🛒 Ваши товары</h3><div class="panel" id="cartItems"></div>
   <h3>🎁 Упаковка и сроки</h3><p class="muted">Выберите оформление заказа и желаемую дату готовности.</p>
   <div class="builder-card-grid" id="cartPackagingOptions">
    <button type="button" class="builder-card selected" data-cart-packaging="basic" onclick="cartChoosePackaging('basic')"><div class="builder-photo-placeholder" data-constructor-image-key="packaging:basic"></div><b>Базовая упаковка</b></button>
-   <button type="button" class="builder-card" data-cart-packaging="premium" onclick="cartChoosePackaging('premium')"><div class="builder-photo-placeholder" data-constructor-image-key="packaging:premium"></div><b>Премиум упаковка</b></button>
+   <button type="button" class="builder-card" data-cart-packaging="premium" onclick="cartChoosePackaging('premium')"><div class="builder-photo-placeholder" data-constructor-image-key="packaging:premium"></div><b>Премиум упаковка</b><small>🔒 Только для подписчиков VIP</small></button>
   </div>
   <div id="cartPremiumPackaging" class="builder-premium-panel hidden"><h4>Бумага</h4><div class="builder-card-grid">
    <button type="button" class="builder-card" data-cart-paper="dots" onclick="cartChoosePaper('dots')"><div class="builder-photo-placeholder" data-constructor-image-key="paper:dots"></div><b>В горошек</b></button>
@@ -3144,11 +3146,10 @@ html[data-modern-glass="true"] .announcement-carousel-dots span.active{
  <div class="cart-checkout-step hidden" id="cartCheckoutStep2">
   <div class="sectionhead"><h3>Оформление заказа · шаг 2 из 2</h3><button class="secondary" type="button" onclick="cartCheckoutBack()">← Назад</button></div>
 
- <div class="panel" id="cartItems"></div>
  <div class="panel">
   <h3>🚚 Способ получения</h3>
   <label for="deliveryMethod">Как удобнее получить заказ?
-   <select id="deliveryMethod" onchange="updateDeliveryMethodUI()">
+   <select id="deliveryMethod" onchange="updateDeliveryMethodUI();refreshDeliveryQuote()">
     <option value="courier">Курьером по Екатеринбургу</option>
     <option value="pickup">Самовывоз — пункт выдачи: Новаторов, 8 · бесплатно</option>
    </select>
@@ -3163,7 +3164,7 @@ html[data-modern-glass="true"] .announcement-carousel-dots span.active{
     <button class="primary" id="confirmDeliveryPointBtn" type="button" onclick="confirmDeliveryPoint()">Подтвердить точку</button>
    </div>
    <label for="deliveryAddress">Адрес выбранной точки
-    <input id="deliveryAddress" maxlength="350" autocomplete="street-address" placeholder="Выберите точку на карте или введите адрес">
+    <input id="deliveryAddress" maxlength="350" autocomplete="street-address" placeholder="Выберите точку на карте или введите адрес" onblur="refreshDeliveryQuote()">
    </label>
    <label for="deliveryDetails">Подъезд, этаж и квартира (необязательно)
     <input id="deliveryDetails" maxlength="180" placeholder="Подъезд, этаж, квартира">
@@ -3176,14 +3177,14 @@ html[data-modern-glass="true"] .announcement-carousel-dots span.active{
    <input id="priorityDelivery" type="checkbox" style="width:auto">
    <span>⚡ Приоритетная доставка — включена в VIP</span>
   </label>
-  <p id="deliveryCalcStatus" class="notice" aria-live="polite">Точную стоимость рассчитаем по адресу при оформлении.</p>
+  <p id="deliveryCalcStatus" class="notice" aria-live="polite">После выбора адреса построим автомобильный маршрут от Новаторов, 8 и покажем расстояние и стоимость доставки.</p>
  </div>
  <div class="panel">
   <label>Промокод<input id="promoCodeInput" maxlength="32" autocomplete="off" placeholder="Введите код" oninput="activePromo=null;document.getElementById('promoStatus').textContent='Код изменён. Нажмите «Применить промокод» снова.';drawCart()"></label>
   <button class="secondary" id="applyPromoButton" type="button" onclick="applyPromoCode()">Применить промокод</button>
-  <p class="notice" id="promoStatus" aria-live="polite">Скидка по каталогу уже учтена. Промокод — дополнительная акция.</p>
+  <p class="notice" id="promoStatus" aria-live="polite">Скидка каталога: 0%. Промокод — дополнительная акция.</p>
   <div class="lineitem"><span>Стоимость товаров</span><b id="subtotal">0 ⭐</b></div>
-  <div class="lineitem"><span>Скидка</span><b id="discount">Уже учтена в каталоге</b></div>
+  <div class="lineitem"><span>Скидка</span><b id="discount">0%</b></div>
   <div class="lineitem hidden" id="giftBuilderCartExtrasRow"><span>Дополнения к подарку</span><b id="giftBuilderCartExtras">0 ⭐</b></div>
   <div class="lineitem"><span>Доставка</span><b id="deliveryCost">По адресу</b></div>
   <div class="lineitem"><span>К оплате</span><b id="total">0 ⭐</b></div>
@@ -4292,6 +4293,7 @@ function giftBuilderFinishStep(){
 function giftBuilderPrevStep(){if(giftBuilderStep>1){giftBuilderStep--;window.giftBuilderCanForward=true;window.giftBuilderQuestion=0;giftBuilderShowQuestion(0);giftBuilderUpdateStep();window.scrollTo({top:0,behavior:'smooth'});}}
 function giftBuilderForwardStep(){if(window.giftBuilderCanForward&&giftBuilderStep<4){giftBuilderStep++;window.giftBuilderCanForward=false;window.giftBuilderQuestion=0;giftBuilderShowQuestion(0);giftBuilderUpdateStep();window.scrollTo({top:0,behavior:'smooth'});}}
 function giftBuilderChoosePackaging(value){
+ if(value==='premium'&&!(vipStatusVerified&&vipActive)){toast('Премиум-упаковка доступна только с действующей VIP-подпиской.');showView('vipView');return;}
  window.giftBuilderSelections.packaging=value;document.querySelectorAll('[data-packaging]').forEach(button=>button.classList.toggle('selected',button.dataset.packaging===value));
  const panel=document.getElementById('giftBuilderPremiumOptions');if(panel){panel.classList.toggle('hidden',value!=='premium');if(value==='premium')panel.scrollIntoView({behavior:'smooth',block:'nearest'});}
 }
@@ -4549,11 +4551,29 @@ async function confirmDeliveryPoint(){
   document.getElementById('deliveryAddress').value=address.slice(0,350);
   document.getElementById('deliveryAddress').dataset.latitude=String(latitude);
   document.getElementById('deliveryAddress').dataset.longitude=String(longitude);
-  if(status)status.textContent='Точка выбрана: '+address+'. Можно оформлять заказ.';
+  if(status)status.textContent='Точка выбрана: '+address+'. Строим автомобильный маршрут…';
   document.getElementById('deliveryMapPanel')?.classList.add('hidden');
-  updateDeliveryMethodUI();
+  updateDeliveryMethodUI();await refreshDeliveryQuote();
  }catch(error){if(status)status.textContent=error.message||'Не удалось подтвердить точку.';toast(error.message||'Не удалось подтвердить точку.');}
  finally{btn.disabled=false;}
+}
+let activeDeliveryQuote=null,deliveryQuoteRequest=0;
+async function refreshDeliveryQuote(){
+ const request=++deliveryQuoteRequest,method=document.getElementById('deliveryMethod')?.value==='pickup'?'pickup':'courier';
+ const status=document.getElementById('deliveryCalcStatus'),cost=document.getElementById('deliveryCost');
+ if(method==='pickup'){activeDeliveryQuote={distance_km:0,delivery_stars:0,total_delivery_stars:0,address:'Самовывоз — Новаторов, 8'};if(status)status.textContent='Самовывоз из Новаторов, 8 · 0 км · доставка 0 ⭐.';if(cost)cost.textContent='0 ⭐ · самовывоз';drawCart();return activeDeliveryQuote;}
+ const address=document.getElementById('deliveryAddress')?.value.trim()||'';
+ if(address.length<8){activeDeliveryQuote=null;if(status)status.textContent='Выберите точку на карте или укажите полный адрес, чтобы построить маршрут от Новаторов, 8.';if(cost)cost.textContent='Ожидает адрес';drawCart();return null;}
+ const latitude=Number(document.getElementById('deliveryAddress')?.dataset.latitude||0),longitude=Number(document.getElementById('deliveryAddress')?.dataset.longitude||0);
+ if(status)status.textContent='Строим автомобильный маршрут от Новаторов, 8…';if(cost)cost.textContent='Рассчитываем…';
+ try{
+  const quote=await apiFetch('/api/delivery/quote',{method:'POST',body:JSON.stringify({address,latitude,longitude})});
+  if(request!==deliveryQuoteRequest)return null;
+  activeDeliveryQuote=quote;
+  if(status)status.textContent='Автомобильный маршрут от Новаторов, 8: '+Number(quote.distance_km||0).toFixed(2)+' км · доставка '+Number(quote.delivery_stars||0)+' ⭐ (23 ⭐/км, максимум 450 ⭐).';
+  if(cost)cost.textContent=Number(quote.delivery_stars||0)+' ⭐ · '+Number(quote.distance_km||0).toFixed(2)+' км';
+  drawCart();return quote;
+ }catch(error){if(request!==deliveryQuoteRequest)return null;activeDeliveryQuote=null;if(status)status.textContent=error.message||'Не удалось построить маршрут. Проверьте адрес.';if(cost)cost.textContent='Не рассчитана';drawCart();return null;}
 }
 function updateDeliveryMethodUI(){
  const vipReady=vipStatusVerified&&vipActive;
@@ -4608,7 +4628,9 @@ function drawCart() {
  const discountAmount = isAgencySale85Active()?0:(activePromo ? Number(activePromo.discount_stars||0) : 0);
  const builderExtras = window.pendingGiftBundleId ? Math.max(0,Number(window.pendingGiftBundleExtraStars||0)) : 0;
  const saleDiscountAmount=isAgencySale85Active()?Math.floor((subtotal+builderExtras)*0.85):0;
- const total = Math.max(0,subtotal+builderExtras-saleDiscountAmount-discountAmount);
+ const deliveryMethod=document.getElementById('deliveryMethod')?.value==='pickup'?'pickup':'courier';
+ const deliveryStars=deliveryMethod==='pickup'?0:Math.max(0,Number(activeDeliveryQuote?.delivery_stars||0));
+ const total = Math.max(0,subtotal+builderExtras-saleDiscountAmount-discountAmount+deliveryStars);
  const extrasRow=document.getElementById('giftBuilderCartExtrasRow'),extrasValue=document.getElementById('giftBuilderCartExtras');
  if(extrasRow)extrasRow.classList.toggle('hidden',!builderExtras);
  if(extrasValue)extrasValue.textContent=money(builderExtras);
@@ -4616,7 +4638,7 @@ function drawCart() {
  document.getElementById('subtotal').textContent = money(subtotal);
  document.getElementById('discount').textContent = isAgencySale85Active()?'-'+money(saleDiscountAmount)+' (скидка 85%)':discountAmount?'-'+money(discountAmount)+' ('+activePromo.code+')':'Нет';
  const pickup=document.getElementById('deliveryMethod')?.value==='pickup';
- document.getElementById('deliveryCost').textContent = pickup ? '0 ⭐ · самовывоз' : 'По адресу';
+ document.getElementById('deliveryCost').textContent = pickup ? '0 ⭐ · самовывоз' : activeDeliveryQuote ? Number(activeDeliveryQuote.delivery_stars||0)+' ⭐ · '+Number(activeDeliveryQuote.distance_km||0).toFixed(2)+' км' : 'Ожидает адрес';
  document.getElementById('total').textContent = money(total);
  document.getElementById('cartCount').textContent = entries.reduce((s,p) => s + Number(cart[String(p[0])]||0),0) + ' товаров';
  document.getElementById('cartBadge').textContent = entries.length ? `(${entries.reduce((s,p) => s + Number(cart[String(p[0])]||0),0)})` : '';
@@ -7484,7 +7506,7 @@ async function sendSupport() {
  } finally { button.disabled = false; }
 }
 
-function setVipUi(v,verified=true){vipActive=!!v;vipStatusVerified=!!verified;const s=document.getElementById('vipStatus');if(s)s.textContent=v?'VIP-подписка активна. Расширенный режим ИИ помощника включается автоматически.':'Активной VIP-подписки пока нет. ИИ помощник работает в стандартном режиме.';const homeAgent=document.getElementById('homeAiOrderAssistantLabel');if(homeAgent)homeAgent.textContent=vipActive?'Agent Pro':'Agent';updateDeliveryMethodUI();}
+function setVipUi(v,verified=true){vipActive=!!v;vipStatusVerified=!!verified;document.querySelectorAll('[data-cart-packaging="premium"],[data-packaging="premium"]').forEach(button=>{button.classList.toggle('vip-locked',!(vipStatusVerified&&vipActive));button.setAttribute('aria-disabled',String(!(vipStatusVerified&&vipActive)));});const s=document.getElementById('vipStatus');if(s)s.textContent=v?'VIP-подписка активна. Расширенный режим ИИ помощника включается автоматически.':'Активной VIP-подписки пока нет. ИИ помощник работает в стандартном режиме.';const homeAgent=document.getElementById('homeAiOrderAssistantLabel');if(homeAgent)homeAgent.textContent=vipActive?'Agent Pro':'Agent';updateDeliveryMethodUI();}
 let craftMessages=[];
 let craftQuestionCount=0;
 let craftConversationReady=false;
@@ -7620,7 +7642,7 @@ async function applyPromoCode(){
 }
 let cartCheckoutPrefs={packaging:'basic',paper:'',ribbon:'',custom_ribbon:''};
 function cartCheckoutSetMinDate(){const input=document.getElementById('cartDesiredDate');if(!input)return;const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+5);const min=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');input.min=min;if(!input.value||input.value<min)input.value=min;}
-function cartChoosePackaging(value){cartCheckoutPrefs.packaging=value;document.querySelectorAll('[data-cart-packaging]').forEach(b=>b.classList.toggle('selected',b.dataset.cartPackaging===value));document.getElementById('cartPremiumPackaging')?.classList.toggle('hidden',value!=='premium');}
+function cartChoosePackaging(value){if(value==='premium'&&!(vipStatusVerified&&vipActive)){toast('Премиум-упаковка доступна только с действующей VIP-подпиской.');showView('vipView');return;}cartCheckoutPrefs.packaging=value;document.querySelectorAll('[data-cart-packaging]').forEach(b=>b.classList.toggle('selected',b.dataset.cartPackaging===value));document.getElementById('cartPremiumPackaging')?.classList.toggle('hidden',value!=='premium');}
 function cartChoosePaper(value){cartCheckoutPrefs.paper=value;document.querySelectorAll('[data-cart-paper]').forEach(b=>b.classList.toggle('selected',b.dataset.cartPaper===value));}
 function cartChooseRibbon(value){cartCheckoutPrefs.ribbon=value;document.querySelectorAll('[data-cart-ribbon]').forEach(b=>b.classList.toggle('selected',b.dataset.cartRibbon===value));document.getElementById('cartCustomRibbonWrap')?.classList.toggle('hidden',value!=='custom');}
 function cartCheckoutGetPreferences(){return {...cartCheckoutPrefs,custom_ribbon:cartCheckoutPrefs.ribbon==='custom'?(document.getElementById('cartCustomRibbon')?.value.trim()||''):'',desired_date:document.getElementById('cartDesiredDate')?.value||''};}
@@ -8665,7 +8687,7 @@ html[data-modern-glass="true"] .admin-category-section select {
 .ai-order-composer>button{width:100%;margin-top:4px}
 .ai-photo-picker{display:flex;flex-wrap:wrap;align-items:center;gap:9px;padding:10px 12px;border:1px solid var(--line);border-radius:13px;background:var(--panel2)}
 .ai-photo-picker-button{width:auto!important;min-height:40px;padding:9px 13px!important}
-.ai-photo-picker>small{min-width:0;overflow-wrap:anywhere}
+.ai-photo-picker>small{min-width:0;overflow-wrap:anywhere}.builder-card.vip-locked{opacity:.72}.builder-card.vip-locked small{display:block;color:var(--gold2);font-size:11px;margin-top:5px}
 .ai-invoice-option{display:flex!important;align-items:flex-start;gap:8px;margin:0!important}
 .ai-invoice-option input{flex:0 0 auto;margin-top:3px}
 .ai-order-advice{margin:8px 0 0;color:var(--muted);line-height:1.45}
