@@ -1993,6 +1993,11 @@ export default {
         return json({ok:true,month:monthKey,leaderboard},200,origin);
       }
 
+      if(path==="/api/catalog-discount"&&method==="GET"){
+        const campaign=await getCatalogDiscountCampaign(env,false);
+        return json({ok:true,campaign},200,origin);
+      }
+
       // Административный доступ определяется сервером по подписанному Telegram initData
       // и активной записи сотрудника в D1. Назначение роли само по себе не обходит разрешения.
       if (path.startsWith("/api/admin/")) {
@@ -2344,18 +2349,14 @@ if(path==="/api/admin/gift-certificates"&&method==="GET"){
           const result=await env.DB.prepare("UPDATE gift_certificates SET is_active=0 WHERE code=? AND redeemed_by IS NULL").bind(code).run();
           return json({ok:true,disabled:!!result.meta?.changes},200,origin);
         }
-                if(path==="/api/catalog-discount"&&method==="GET"){
-          const campaign=await getCatalogDiscountCampaign(env,false);
-          return json({ok:true,campaign},200,origin);
-        }
         if(path==="/api/admin/catalog-discount"&&method==="GET"){
           const campaign=await getCatalogDiscountCampaign(env,true);
           return json({ok:true,campaign},200,origin);
         }
         if(path==="/api/admin/catalog-discount"&&method==="POST"){
           const body=await readJson(request),name=String(body.name||"").trim().slice(0,100),percent=Number(body.discount_percent);
-          const starts=typeof body.starts_at==="string"&&body.starts_at.trim()?new Date(body.starts_at).toISOString():"";
-          const ends=typeof body.ends_at==="string"&&body.ends_at.trim()?new Date(body.ends_at).toISOString():"";
+          const startMs=typeof body.starts_at==="string"&&body.starts_at.trim()?Date.parse(body.starts_at):NaN,endMs=typeof body.ends_at==="string"&&body.ends_at.trim()?Date.parse(body.ends_at):NaN;
+          const starts=Number.isFinite(startMs)?new Date(startMs).toISOString():"",ends=Number.isFinite(endMs)?new Date(endMs).toISOString():"";
           const productIds=promoScopeValues(body.product_ids),categoryIds=promoScopeValues(body.category_ids),active=body.is_active===true?1:0;
           if(name.length<2||!Number.isSafeInteger(percent)||percent<1||percent>90)return json({error:"Укажите название акции и скидку от 1 до 90%."},400,origin);
           if(!starts||!ends||!Number.isFinite(Date.parse(starts))||!Number.isFinite(Date.parse(ends))||Date.parse(starts)>=Date.parse(ends))return json({error:"Укажите корректные даты начала и окончания; окончание должно быть позже начала."},400,origin);
