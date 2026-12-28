@@ -2650,10 +2650,13 @@ html[data-modern-glass="true"] .announcement-carousel-dots span.active{
    <div class="home-vip-benefit-card"><span class="home-vip-benefit-icon">⚡</span><strong>Приоритетная доставка</strong><small>VIP-опция при оформлении заказа.</small></div>
    <div class="home-vip-benefit-card"><span class="home-vip-benefit-icon">🎀</span><strong>Премиум-упаковка</strong><small>Особенное оформление подарков доступно с активной VIP-подпиской.</small></div>
    <div class="home-vip-benefit-card"><span class="home-vip-benefit-icon">🤖</span><strong>Agent Pro</strong><small>Расширенный ИИ-помощник и до 5 активных диалогов.</small></div>
+   <div class="home-vip-benefit-card"><span class="home-vip-benefit-icon">✨</span><strong>Более качественное выполнение</strong><small>Больше внимания к композиции, аккуратности и индивидуальным деталям каждой работы.</small></div>
    <div class="home-vip-benefit-card"><span class="home-vip-benefit-icon">✍️</span><strong>Имя профиля</strong><small>Можно настроить собственное имя в Агентстве.</small></div>
    <div class="home-vip-benefit-card"><span class="home-vip-benefit-icon">👑</span><strong>VIP-значок</strong><small>Особая отметка участника в профиле.</small></div>
+   <div class="home-vip-benefit-card"><span class="home-vip-benefit-icon">✨</span><strong>Более качественное выполнение</strong><small>Больше внимания к композиции, аккуратности и индивидуальным деталям каждой работы.</small></div>
    <div class="home-vip-benefit-card"><span class="home-vip-benefit-icon">⭐</span><strong>+20% Stars</strong><small>Больше Stars при продаже бонусов во время VIP.</small></div>
    <div class="home-vip-benefit-card"><span class="home-vip-benefit-icon">🎁</span><strong>Больше возможностей</strong><small>Дополнительные функции и привилегии VIP в Агентстве.</small></div>
+   <div class="home-vip-benefit-card"><span class="home-vip-benefit-icon">🚀</span><strong>Приоритет выполнения</strong><small>VIP-заказ получает повышенный приоритет в очереди на рассмотрение и планирование. Срок подтверждает владелец Агентства.</small></div>
    <div class="home-vip-benefit-card"><span class="home-vip-benefit-icon">💸</span><strong>Кэшбэк 5%</strong><small>Возвращаем баллы на внутренний баланс после оплаты заказа.</small></div>
    <div class="home-vip-benefit-card"><span class="home-vip-benefit-icon">🏷️</span><strong>Скидка VIP −5%</strong><small>Дополнительная скидка на покупки — поверх обычных скидок.</small></div>
    <div class="home-vip-benefit-card"><span class="home-vip-benefit-icon">⚡</span><strong>Приоритетная доставка</strong><small>VIP-опция при оформлении заказа.</small></div>
@@ -3107,7 +3110,7 @@ html[data-modern-glass="true"] .announcement-carousel-dots span.active{
   </div><h4 style="margin-top:18px">Ленточка</h4><div id="giftBuilderRibbonOptions" class="builder-card-grid">
    <button type="button" class="builder-card" data-ribbon="natural" onclick="giftBuilderChooseRibbon('natural')"><div class="builder-photo-placeholder" data-constructor-image-key="ribbon:natural"></div><b>Натуральная</b></button><button type="button" class="builder-card" data-ribbon="green" onclick="giftBuilderChooseRibbon('green')"><div class="builder-photo-placeholder" data-constructor-image-key="ribbon:green"></div><b>Зелёная</b></button><button type="button" class="builder-card" data-ribbon="red" onclick="giftBuilderChooseRibbon('red')"><div class="builder-photo-placeholder" data-constructor-image-key="ribbon:red"></div><b>Красная</b></button><button type="button" class="builder-card" data-ribbon="blue" onclick="giftBuilderChooseRibbon('blue')"><div class="builder-photo-placeholder" data-constructor-image-key="ribbon:blue"></div><b>Синяя</b></button><button type="button" class="builder-card" data-ribbon="custom" onclick="giftBuilderChooseRibbon('custom')"><div class="builder-photo-placeholder" data-constructor-image-key="ribbon:custom">＋</div><b>Свой вариант</b></button>
   </div><div id="giftBuilderCustomRibbonWrap" class="hidden builder-glass-fields"><label>Опишите свою ленточку<input id="giftBuilderCustomRibbon" maxlength="120" placeholder="Цвет, материал или рисунок"></label></div></div>
-  <div class="builder-divider"></div><h3>Примерные сроки</h3><p class="muted">Выберите желаемую дату. Минимальный срок — 5 дней.</p><label class="builder-date-label">Желаемая дата<input id="giftBuilderDueDate" type="date"></label>
+  <div class="builder-divider"></div><h3>Примерные сроки</h3><p class="muted" id="giftBuilderDeadlineHint">Выберите желаемую дату. Минимальный срок — 5 дней.</p><label class="builder-date-label">Желаемая дата<input id="giftBuilderDueDate" type="date"></label>
   <p id="giftBuilderSubmitStatus" class="notice" aria-live="polite">Проверьте ответы перед отправкой заказа.</p><button class="primary builder-subnext" type="button" onclick="giftBuilderFinishStep()">Продолжить к шагу 4 →</button>
  </div>
  <div class="panel gift-step hidden" data-gift-step="4">
@@ -3156,7 +3159,7 @@ html[data-modern-glass="true"] .announcement-carousel-dots span.active{
    <button type="button" class="builder-card" data-cart-ribbon="custom" onclick="cartChooseRibbon('custom')"><div class="builder-photo-placeholder" data-constructor-image-key="ribbon:custom">＋</div><b>Свой вариант</b></button>
   </div><div id="cartCustomRibbonWrap" class="builder-glass-fields hidden"><label>Свой вариант ленточки<input id="cartCustomRibbon" maxlength="120" placeholder="Опишите цвет или материал"></label></div></div>
   <label class="builder-date-label" style="margin-top:16px">Желаемая дата готовности<input id="cartDesiredDate" type="date"></label>
-  <p class="muted">Дата не может быть раньше чем через 5 дней.</p>
+  <p class="muted" id="cartDeadlineHint">Дата не может быть раньше чем через 5 дней.</p>
   <button class="primary" type="button" style="width:100%" onclick="cartCheckoutContinue()">Продолжить →</button>
  </div>
  <div class="cart-checkout-step hidden" id="cartCheckoutStep2">
@@ -4339,7 +4342,7 @@ function giftBuilderSubNext(){
  }
 }
 function giftBuilderFinishStep(){
- if(giftBuilderStep===3){const data=giftBuilderExtras();if(!data.desired_date||data.desired_date<(document.getElementById('giftBuilderDueDate')?.min||''))return toast('Выберите дату не раньше чем через 5 дней.');if(data.packaging==='premium'&&!data.paper)return toast('Выберите бумагу для премиум-упаковки.');if(data.packaging==='premium'&&!data.ribbon)return toast('Выберите ленточку для премиум-упаковки.');if(data.packaging==='premium'&&data.ribbon==='custom'&&!data.custom_ribbon)return toast('Опишите свой вариант ленточки.');giftBuilderStep=4;window.giftBuilderQuestion=0;window.giftBuilderCanForward=false;giftBuilderDeliveryMethodChanged();giftBuilderUpdateStep();window.scrollTo({top:0,behavior:'smooth'});return;}
+ if(giftBuilderStep===3){const data=giftBuilderExtras();if(!data.desired_date||data.desired_date<(document.getElementById('giftBuilderDueDate')?.min||''))return toast('Выберите дату не раньше чем через '+orderMinimumDays()+' дней.');if(data.packaging==='premium'&&!data.paper)return toast('Выберите бумагу для премиум-упаковки.');if(data.packaging==='premium'&&!data.ribbon)return toast('Выберите ленточку для премиум-упаковки.');if(data.packaging==='premium'&&data.ribbon==='custom'&&!data.custom_ribbon)return toast('Опишите свой вариант ленточки.');giftBuilderStep=4;window.giftBuilderQuestion=0;window.giftBuilderCanForward=false;giftBuilderDeliveryMethodChanged();giftBuilderUpdateStep();window.scrollTo({top:0,behavior:'smooth'});return;}
  if(giftBuilderStep===1){if(!window.giftBuilderSelections.format)return toast('Выберите формат работы.');giftBuilderStep=2;window.giftBuilderQuestion=0;window.giftBuilderCanForward=false;giftBuilderShowQuestion(0);giftBuilderUpdateStep();window.scrollTo({top:0,behavior:'smooth'});return;}
  if(giftBuilderStep===2){if(!window.giftBuilderSelections.mood)return toast('Выберите настроение работы.');giftBuilderStep=3;window.giftBuilderQuestion=0;window.giftBuilderCanForward=false;giftBuilderUpdateStep();window.scrollTo({top:0,behavior:'smooth'});}
 }
@@ -4352,9 +4355,21 @@ function giftBuilderChoosePackaging(value){
 }
 function giftBuilderChoosePaper(value){window.giftBuilderSelections.paper=value;document.querySelectorAll('[data-paper]').forEach(button=>button.classList.toggle('selected',button.dataset.paper===value));}
 function giftBuilderChooseRibbon(value){window.giftBuilderSelections.ribbon=value;document.querySelectorAll('[data-ribbon]').forEach(button=>button.classList.toggle('selected',button.dataset.ribbon===value));document.getElementById('giftBuilderCustomRibbonWrap')?.classList.toggle('hidden',value!=='custom');}
+function orderMinimumDays(){return vipStatusVerified&&vipActive?3:5;}
+function orderMinimumDateValue(days=orderMinimumDays()){
+ const date=new Date();date.setHours(0,0,0,0);date.setDate(date.getDate()+days);
+ return [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
+}
+function updateOrderDeadlineHints(){
+ const days=orderMinimumDays();
+ const builderHint=document.getElementById('giftBuilderDeadlineHint'),cartHint=document.getElementById('cartDeadlineHint');
+ if(builderHint)builderHint.textContent='Выберите желаемую дату. '+(days===3?'VIP: минимальный срок — 3 дня.':'Минимальный срок — 5 дней.');
+ if(cartHint)cartHint.textContent=days===3?'Для активной VIP-подписки минимальный срок — 3 дня.':'Дата не может быть раньше чем через 5 дней.';
+}
 function giftBuilderSetMinDate(){
- const date=new Date();date.setHours(0,0,0,0);date.setDate(date.getDate()+5);const min=[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
- ['giftBuilderDueDate'].forEach(id=>{const input=document.getElementById(id);if(input){input.min=min;if(!input.value||input.value<min)input.value=min;}});
+ const min=orderMinimumDateValue(),input=document.getElementById('giftBuilderDueDate');
+ if(input){input.min=min;if(!input.value||input.value<min)input.value=min;}
+ updateOrderDeadlineHints();
 }
 let giftBuilderDeliveryMap=null,giftBuilderDeliveryMarker=null,giftBuilderSelectedDeliveryPoint=null;
 function giftBuilderDeliveryMethodChanged(){
@@ -4412,7 +4427,7 @@ async function submitGiftBuilderOrder(){
  if(data.work_description.length<3)return toast('Опишите, что нужно создать.');
  if(!data.palette_groups.length||!data.colors.length)return toast('Выберите общую гамму и хотя бы один цвет.');
  if(!data.format||!data.detail||!data.mood)return toast('Проверьте формат, детализацию и настроение.');
- const due=document.getElementById('giftBuilderDueDate');if(!data.desired_date||data.desired_date<(due?.min||''))return toast('Выберите дату не раньше чем через 5 дней.');
+ const due=document.getElementById('giftBuilderDueDate');if(!data.desired_date||data.desired_date<(due?.min||''))return toast('Выберите дату не раньше чем через '+orderMinimumDays()+' дней.');
  if(data.packaging==='premium'&&!data.paper)return toast('Выберите бумагу для премиум-упаковки.');
  if(data.packaging==='premium'&&!data.ribbon)return toast('Выберите ленточку для премиум-упаковки.');
  if(data.packaging==='premium'&&data.ribbon==='custom'&&!data.custom_ribbon)return toast('Опишите свой вариант ленточки.');
@@ -7587,7 +7602,7 @@ async function sendSupport() {
  } finally { button.disabled = false; }
 }
 
-function setVipUi(v,verified=true){vipActive=!!v;vipStatusVerified=!!verified;document.querySelectorAll('[data-cart-packaging="premium"],[data-packaging="premium"]').forEach(button=>{button.classList.toggle('vip-locked',!(vipStatusVerified&&vipActive));button.setAttribute('aria-disabled',String(!(vipStatusVerified&&vipActive)));});const s=document.getElementById('vipStatus');if(s)s.textContent=v?'VIP-подписка активна. Расширенный режим ИИ помощника включается автоматически.':'Активной VIP-подписки пока нет. ИИ помощник работает в стандартном режиме.';const homeAgent=document.getElementById('homeAiOrderAssistantLabel');if(homeAgent)homeAgent.textContent=vipActive?'Agent Pro':'Agent';updateDeliveryMethodUI();}
+function setVipUi(v,verified=true){vipActive=!!v;vipStatusVerified=!!verified;document.querySelectorAll('[data-cart-packaging="premium"],[data-packaging="premium"]').forEach(button=>{button.classList.toggle('vip-locked',!(vipStatusVerified&&vipActive));button.setAttribute('aria-disabled',String(!(vipStatusVerified&&vipActive)));});const s=document.getElementById('vipStatus');if(s)s.textContent=v?'VIP-подписка активна. Расширенный режим ИИ помощника включается автоматически.':'Активной VIP-подписки пока нет. ИИ помощник работает в стандартном режиме.';const homeAgent=document.getElementById('homeAiOrderAssistantLabel');if(homeAgent)homeAgent.textContent=vipActive?'Agent Pro':'Agent';giftBuilderSetMinDate();cartCheckoutSetMinDate();updateDeliveryMethodUI();}
 let craftMessages=[];
 let craftQuestionCount=0;
 let craftConversationReady=false;
@@ -7722,14 +7737,14 @@ async function applyPromoCode(){
  }catch(e){activePromo=null;status.textContent=e.message||'Промокод не применён.';drawCart();}finally{button.disabled=false;}
 }
 let cartCheckoutPrefs={packaging:'basic',paper:'',ribbon:'',custom_ribbon:''};
-function cartCheckoutSetMinDate(){const input=document.getElementById('cartDesiredDate');if(!input)return;const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+5);const min=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');input.min=min;if(!input.value||input.value<min)input.value=min;}
+function cartCheckoutSetMinDate(){const input=document.getElementById('cartDesiredDate');if(!input){updateOrderDeadlineHints();return;}const min=orderMinimumDateValue();input.min=min;if(!input.value||input.value<min)input.value=min;updateOrderDeadlineHints();}
 function cartChoosePackaging(value){if(value==='premium'&&!(vipStatusVerified&&vipActive)){toast('Премиум-упаковка доступна только с действующей VIP-подпиской.');showView('vipView');return;}cartCheckoutPrefs.packaging=value;document.querySelectorAll('[data-cart-packaging]').forEach(b=>b.classList.toggle('selected',b.dataset.cartPackaging===value));document.getElementById('cartPremiumPackaging')?.classList.toggle('hidden',value!=='premium');}
 function cartChoosePaper(value){cartCheckoutPrefs.paper=value;document.querySelectorAll('[data-cart-paper]').forEach(b=>b.classList.toggle('selected',b.dataset.cartPaper===value));}
 function cartChooseRibbon(value){cartCheckoutPrefs.ribbon=value;document.querySelectorAll('[data-cart-ribbon]').forEach(b=>b.classList.toggle('selected',b.dataset.cartRibbon===value));document.getElementById('cartCustomRibbonWrap')?.classList.toggle('hidden',value!=='custom');}
 function cartCheckoutGetPreferences(){return {...cartCheckoutPrefs,custom_ribbon:cartCheckoutPrefs.ribbon==='custom'?(document.getElementById('cartCustomRibbon')?.value.trim()||''):'',desired_date:document.getElementById('cartDesiredDate')?.value||''};}
 function cartCheckoutContinue(){
  const prefs=cartCheckoutGetPreferences(),date=document.getElementById('cartDesiredDate');
- if(!prefs.desired_date||prefs.desired_date<(date?.min||''))return toast('Выберите дату не раньше чем через 5 дней.');
+ if(!prefs.desired_date||prefs.desired_date<(date?.min||''))return toast('Выберите дату не раньше чем через '+orderMinimumDays()+' дней.');
  if(prefs.packaging==='premium'&&!prefs.paper)return toast('Выберите бумагу для премиум-упаковки.');
  if(prefs.packaging==='premium'&&!prefs.ribbon)return toast('Выберите ленточку для премиум-упаковки.');
  if(prefs.packaging==='premium'&&prefs.ribbon==='custom'&&!prefs.custom_ribbon)return toast('Опишите свой вариант ленточки.');
@@ -7762,7 +7777,7 @@ async function checkout() {
    delivery_details:deliveryMethod==='pickup'?'':(document.getElementById('deliveryDetails')?.value.trim()||''),
    delivery_note:document.getElementById('deliveryNote')?.value.trim()||'',
    priority_delivery:deliveryMethod==='courier'&&!!document.getElementById('priorityDelivery')?.checked,
-   priority_order:false,
+   priority_order:vipStatusVerified&&vipActive,
    checkout_packaging:cartCheckoutGetPreferences()
   })});
   const wasGiftBundle=!!window.pendingGiftBundleId;
@@ -8746,5 +8761,66 @@ html[data-modern-glass="true"] .admin-category-section select {
 .ai-invoice-option input{flex:0 0 auto;margin-top:3px}
 .ai-order-advice{margin:8px 0 0;color:var(--muted);line-height:1.45}
 </style>
+
+<style id="agency-vip-entry-campaign-style">
+#agencyVipEntryCampaign{position:fixed;inset:0;z-index:100500;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(22,15,9,.68);backdrop-filter:blur(13px);-webkit-backdrop-filter:blur(13px)}
+#agencyVipEntryCampaign.is-visible{display:flex}
+#agencyVipEntryCampaign .vip-campaign-card{position:relative;width:min(100%,470px);max-height:min(88dvh,760px);overflow:auto;border:1px solid rgba(255,222,158,.62);border-radius:28px;padding:27px 22px 22px;background:radial-gradient(circle at 88% 0,rgba(255,222,157,.36),transparent 34%),linear-gradient(145deg,#fffaf0 0%,#f8ead2 55%,#f2dfbd 100%);color:#392718;box-shadow:0 28px 90px rgba(0,0,0,.34),inset 0 1px 0 #fff}
+#agencyVipEntryCampaign .vip-campaign-close{position:absolute;top:13px;right:13px;width:42px;height:42px;border:1px solid rgba(119,82,39,.2);border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.7);color:#5d4328;font-size:19px;font-weight:800;cursor:pointer}
+#agencyVipEntryCampaign .vip-campaign-close:disabled{opacity:.82;cursor:not-allowed}
+#agencyVipEntryCampaign .vip-campaign-count{position:relative;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;font-size:13px;font-weight:800;background:conic-gradient(#b47a2c var(--vip-count-progress,0%),rgba(160,125,78,.18) 0);color:#4a321a}
+#agencyVipEntryCampaign .vip-campaign-count:before{content:"";position:absolute;inset:4px;border-radius:50%;background:#fff8eb}
+#agencyVipEntryCampaign .vip-campaign-count b{position:relative;z-index:1}
+#agencyVipEntryCampaign .vip-campaign-kicker{display:inline-flex;align-items:center;gap:7px;margin:0 0 12px;padding:7px 11px;border:1px solid #d5b477;border-radius:99px;background:#fff8e9;color:#8a5a1d;font-size:10px;font-weight:850;letter-spacing:.11em}
+#agencyVipEntryCampaign h2{max-width:350px;margin:0 42px 10px 0;font-family:inherit;font-size:clamp(25px,6vw,34px);line-height:1.13;letter-spacing:-.035em;color:#3b2818}
+#agencyVipEntryCampaign .vip-campaign-lead{margin:0 0 17px;color:#6b5439;font-size:14px;line-height:1.55}
+#agencyVipEntryCampaign .vip-campaign-benefits{display:grid;gap:9px;margin:15px 0 19px}
+#agencyVipEntryCampaign .vip-campaign-benefit{display:grid;grid-template-columns:38px minmax(0,1fr);align-items:center;gap:10px;padding:11px 12px;border:1px solid rgba(155,113,55,.19);border-radius:15px;background:rgba(255,255,255,.62);box-shadow:inset 0 1px 0 rgba(255,255,255,.85)}
+#agencyVipEntryCampaign .vip-campaign-benefit>span{display:grid;place-items:center;width:36px;height:36px;border-radius:12px;background:linear-gradient(145deg,#f7e5bf,#fff8eb);font-size:19px}
+#agencyVipEntryCampaign .vip-campaign-benefit strong{display:block;margin-bottom:2px;font-size:13px;color:#49311b}
+#agencyVipEntryCampaign .vip-campaign-benefit small{display:block;color:#796448;font-size:11px;line-height:1.4}
+#agencyVipEntryCampaign .vip-campaign-cta{width:100%;min-height:49px;border:0;border-radius:15px;background:linear-gradient(110deg,#9b641f,#d59a3f 52%,#edc16d);color:#fff;font-size:14px;font-weight:850;box-shadow:0 9px 22px rgba(142,91,27,.23)}
+#agencyVipEntryCampaign .vip-campaign-foot{margin:10px 0 0;text-align:center;color:#8a765c;font-size:10px;line-height:1.4}
+@media(min-width:600px){#agencyVipEntryCampaign .vip-campaign-card{padding:30px 27px 25px}}
+</style>
+<div id="agencyVipEntryCampaign" role="dialog" aria-modal="true" aria-labelledby="agencyVipCampaignTitle" aria-describedby="agencyVipCampaignDescription">
+ <div class="vip-campaign-card">
+  <button class="vip-campaign-close" id="agencyVipCampaignClose" type="button" disabled aria-label="Закрыть рекламу VIP"><span class="vip-campaign-count" id="agencyVipCampaignCount" style="--vip-count-progress:0%"><b>5</b></span></button>
+  <div class="vip-campaign-kicker">✦ ОСОБЫЕ ВОЗМОЖНОСТИ АГЕНТСТВА</div>
+  <h2 id="agencyVipCampaignTitle">Откройте больше с VIP 👑</h2>
+  <p class="vip-campaign-lead" id="agencyVipCampaignDescription">Больше творческих возможностей, внимательнее проработанные авторские работы и особые условия обслуживания.</p>
+  <div class="vip-campaign-benefits">
+   <div class="vip-campaign-benefit"><span>🎨</span><div><strong>Более интересные идеи</strong><small>Agent Pro предлагает более оригинальные и продуманные концепции поделок.</small></div></div>
+   <div class="vip-campaign-benefit"><span>✨</span><div><strong>Более качественное выполнение</strong><small>Дополнительное внимание к композиции, аккуратности и индивидуальным деталям.</small></div></div>
+   <div class="vip-campaign-benefit"><span>🚀</span><div><strong>Приоритет выполнения</strong><small>Повышенный приоритет VIP-заказов при рассмотрении и планировании.</small></div></div>
+   <div class="vip-campaign-benefit"><span>📅</span><div><strong>Более короткий минимальный срок</strong><small>Оформление возможно минимум за 3 дня вместо 5.</small></div></div>
+   <div class="vip-campaign-benefit"><span>🎁</span><div><strong>Премиум-упаковка и другие привилегии</strong><small>Особенное оформление, кэшбэк 5% и расширенный Agent Pro.</small></div></div>
+  </div>
+  <button class="vip-campaign-cta" id="agencyVipCampaignOpenVip" type="button">Посмотреть VIP →</button>
+  <p class="vip-campaign-foot">Предложение показывается при входе в приложение в течение 10 дней.</p>
+ </div>
+</div>
+<script id="agency-vip-entry-campaign-script">
+(function(){
+ const root=document.getElementById('agencyVipEntryCampaign'),close=document.getElementById('agencyVipCampaignClose'),count=document.getElementById('agencyVipCampaignCount'),open=document.getElementById('agencyVipCampaignOpenVip');
+ if(!root||!close||!count||!open)return;
+ const key='agency-vip-entry-campaign-started-v1',duration=10*24*60*60*1000;
+ let started=0;
+ try{started=Number(localStorage.getItem(key)||0);if(!Number.isFinite(started)||started<=0){started=Date.now();localStorage.setItem(key,String(started));}}catch{started=Date.now();}
+ const active=()=>Date.now()-started<duration;
+ let countdown=null,remaining=5,wasHidden=document.visibilityState==='hidden';
+ function hide(){root.classList.remove('is-visible');if(countdown){clearInterval(countdown);countdown=null;}}
+ function show(){
+  if(!active()||root.classList.contains('is-visible'))return;
+  remaining=5;close.disabled=true;close.setAttribute('aria-disabled','true');count.style.setProperty('--vip-count-progress','0%');count.querySelector('b').textContent='5';root.classList.add('is-visible');
+  if(countdown)clearInterval(countdown);
+  countdown=setInterval(()=>{remaining=Math.max(0,remaining-1);count.querySelector('b').textContent=String(remaining);count.style.setProperty('--vip-count-progress',((5-remaining)/5*100)+'%');if(remaining===0){clearInterval(countdown);countdown=null;close.disabled=false;close.setAttribute('aria-disabled','false');count.innerHTML='<b>×</b>'; }},1000);
+ }
+ close.addEventListener('click',()=>{if(!close.disabled)hide();});
+ open.addEventListener('click',()=>{hide();if(typeof showView==='function')showView('vipView');});
+ if(active())setTimeout(show,350);
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){wasHidden=true;return;}if(wasHidden){wasHidden=false;if(active())setTimeout(show,250);}});
+})();
+</script>
 </body>
 </html>
