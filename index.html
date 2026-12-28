@@ -4098,7 +4098,7 @@ function catalogDiscountApplies(product){
  const ids=Array.isArray(c.product_ids)?c.product_ids.map(String):[],cats=Array.isArray(c.category_ids)?c.category_ids.map(String):[];
  if(!ids.length&&!cats.length)return true;
  const id=String(product?.[0]??product?.id??'');let productCats=[];
- const raw=product?.category_ids??product?.[4]??product?.category;
+ const raw=product?.category_ids??product?.[9]??product?.[4]??product?.category;
  if(Array.isArray(raw))productCats=raw.map(String);else if(typeof raw==='string'){try{const p=JSON.parse(raw);productCats=Array.isArray(p)?p.map(String):[raw];}catch{productCats=[raw];}}
  return ids.includes(id)||cats.some(category=>productCats.includes(category));
 }
