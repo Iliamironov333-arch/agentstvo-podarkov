@@ -2609,7 +2609,7 @@ html[data-modern-glass="true"] .announcement-carousel-dots span.active{
   <div id="customerAnnouncements" class="announcement-stack" aria-live="polite"></div>
  </div>
  <section class="home-sale-event hidden" id="homeSaleEvent" aria-label="Акция каталога">
-  <div class="home-sale-top"><span class="home-sale-kicker">✨ FIRST EVENT · ОСОБОЕ ПРЕДЛОЖЕНИЕ</span><span class="home-sale-badge" id="homeSaleBadge">СКИДКА</span></div>
+  <div class="home-sale-top"><span class="home-sale-kicker" id="homeSaleKicker">✨ ОСОБОЕ ПРЕДЛОЖЕНИЕ</span><span class="home-sale-badge" id="homeSaleBadge">СКИДКА</span></div>
   <div class="home-sale-copy"><h2 id="homeSaleTitle">Акция Агентства подарков 🎁</h2><p id="homeSaleDescription">Выберите что-то особенное со скидкой.</p></div>
   <div class="home-sale-count-label"><span class="home-sale-live-dot"></span>До завершения акции</div>
   <div class="home-sale-countdown" role="timer" aria-live="off">
@@ -3201,6 +3201,7 @@ html[data-modern-glass="true"] .announcement-carousel-dots span.active{
   <p class="notice" id="promoStatus" aria-live="polite">Скидка каталога: 0%. Промокод — дополнительная акция.</p>
   <div class="lineitem"><span>Стоимость товаров</span><b id="subtotal">0 ⭐</b></div>
   <div class="lineitem"><span>Скидка</span><b id="discount">0%</b></div>
+  <div class="lineitem"><span>Стоимость товаров после скидки каталога и промокода</span><b id="discountedSubtotal">0 ⭐</b></div>
   <div class="lineitem hidden" id="giftBuilderCartExtrasRow"><span>Дополнения к подарку</span><b id="giftBuilderCartExtras">0 ⭐</b></div>
   <div class="lineitem"><span>Доставка</span><b id="deliveryCost">По адресу</b></div>
   <div class="lineitem"><span>К оплате</span><b id="total">0 ⭐</b></div>
@@ -4119,8 +4120,8 @@ function initCatalogDiscountWidget(campaign){
  if(starts>Date.now()){root.classList.add('hidden');catalogDiscountStartTimer=setTimeout(()=>loadCatalogDiscountCampaign(),Math.min(starts-Date.now()+500,2147480000));return;}
  root.classList.remove('hidden','is-ended');
  const name=String(campaign.name||'Акция Агентства подарков');
- const title=document.getElementById('homeSaleTitle'),badge=document.getElementById('homeSaleBadge'),desc=document.getElementById('homeSaleDescription');
- if(title)title.textContent=name+' 🎁';if(badge)badge.textContent='−'+Number(campaign.discount_percent||0)+'%';
+ const title=document.getElementById('homeSaleTitle'),badge=document.getElementById('homeSaleBadge'),desc=document.getElementById('homeSaleDescription'),kicker=document.getElementById('homeSaleKicker');
+ if(title)title.textContent=name+' 🎁';if(badge)badge.textContent='−'+Number(campaign.discount_percent||0)+'%';if(kicker)kicker.textContent='✨ '+name.toLocaleUpperCase('ru-RU')+' · ОСОБОЕ ПРЕДЛОЖЕНИЕ';
  if(desc)desc.textContent='Специальное предложение: скидка '+Number(campaign.discount_percent||0)+'% на '+((campaign.product_ids||[]).length||(campaign.category_ids||[]).length?'выбранные работы':'весь каталог')+'.';
  const pad=value=>String(value).padStart(2,'0');
  function tick(){const left=Math.max(0,ends-Date.now()),total=Math.floor(left/1000),days=Math.floor(total/86400),hours=Math.floor(total%86400/3600),minutes=Math.floor(total%3600/60),seconds=total%60;for(const [id,value] of Object.entries({homeSaleDays:days,homeSaleHours:hours,homeSaleMinutes:minutes,homeSaleSeconds:seconds})){const el=document.getElementById(id);if(el)el.textContent=pad(value);}if(left<=0){root.classList.add('is-ended');const label=root.querySelector('.home-sale-count-label');if(label)label.textContent='Акция завершена';const foot=document.getElementById('homeSaleFoot');if(foot)foot.textContent='Спасибо, что были с нами! Следите за новыми предложениями.';if(catalogDiscountTimer)clearInterval(catalogDiscountTimer);catalogDiscountTimer=null;catalogDiscountCampaign=null;drawProducts();drawCart();}}
@@ -4692,6 +4693,7 @@ function drawCart() {
 
  document.getElementById('subtotal').textContent = money(subtotal);
  document.getElementById('discount').textContent = saleDiscountAmount||discountAmount?'-'+money(saleDiscountAmount+discountAmount)+' ('+[saleDiscountAmount?Number(catalogDiscountCampaign?.discount_percent||0)+'% · '+String(catalogDiscountCampaign?.name||'акция'):'',discountAmount?'промокод '+activePromo.code:''].filter(Boolean).join(' + ')+')':'0%';
+ const discountedSubtotal=document.getElementById('discountedSubtotal');if(discountedSubtotal)discountedSubtotal.textContent=money(Math.max(0,subtotal+builderExtras-saleDiscountAmount-discountAmount));
  const pickup=document.getElementById('deliveryMethod')?.value==='pickup';
  document.getElementById('deliveryCost').textContent = pickup ? '0 ⭐ · самовывоз' : activeDeliveryQuote ? Number(activeDeliveryQuote.delivery_stars||0)+' ⭐ · '+Number(activeDeliveryQuote.distance_km||0).toFixed(2)+' км' : 'Ожидает адрес';
  document.getElementById('total').textContent = money(total);
