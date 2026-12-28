@@ -320,7 +320,7 @@ async function aiWarn(env, chatId, message, reason, category = "default") {
   const active=await env.DB.prepare("SELECT COUNT(*) AS total FROM ai_warnings WHERE telegram_id=? AND chat_id=? AND cancelled_at IS NULL AND active_until>CURRENT_TIMESTAMP")
     .bind(target,String(chatId)).first();
   const before=Number(active?.total||0);
-  let warningCount=before,restrictionMinutes=0,effectiveAction=action;
+  let warningCount=before,restrictionMinutes=0,effectiveAction=action,restrictionApplied=false;
   if(action==="warning"){
     await env.DB.prepare("INSERT INTO ai_warnings(chat_id,telegram_id,reason,source_message_id,active_until) VALUES(?,?,?,?,datetime('now',?))")
       .bind(String(chatId),target,String(reason).slice(0,500),message.message_id||null,"+"+Number(settings.warning_active_days||20)+" days").run();
@@ -328,13 +328,13 @@ async function aiWarn(env, chatId, message, reason, category = "default") {
     if(warningCount>=Number(settings.warnings_before_restriction||2))effectiveAction=settings.warning_escalation_action||"restriction";
   }
   try {
-    if(effectiveAction==="mute"||effectiveAction==="restriction"){const escalationSteps=action==="warning"&&effectiveAction==="restriction"?Math.max(1,warningCount-Number(settings.warnings_before_restriction||2)+1):1;const durationSettings={...settings,restriction_duration_hours:Math.min(8760,Number(settings.restriction_duration_hours||24)*escalationSteps)};restrictionMinutes=await aiApplyRestriction(env,chatId,target,effectiveAction,durationSettings,reason);}
+    if(effectiveAction==="mute"||effectiveAction==="restriction"){const escalationSteps=action==="warning"&&effectiveAction==="restriction"?Math.max(1,warningCount-Number(settings.warnings_before_restriction||2)+1):1;const durationSettings={...settings,restriction_duration_hours:Math.min(8760,Number(settings.restriction_duration_hours||24)*escalationSteps)};restrictionMinutes=await aiApplyRestriction(env,chatId,target,effectiveAction,durationSettings,reason);restrictionApplied=true;}
   }catch(error){
     await aiNotifyOwner(env,"⚠️ Не удалось применить наказание к участнику "+target+". Проверьте права бота в группе.\nПричина: "+String(error).slice(0,300));
   }
   if(message.message_id)try{await aiTelegram(env,"deleteMessage",{chat_id:chatId,message_id:message.message_id});}catch{}
   const durationText=effectiveAction==="mute"?"Мут на "+restrictionMinutes+" мин.":effectiveAction==="restriction"?"Ограничение всех сообщений на "+Math.ceil(restrictionMinutes/60)+" ч.":"";
-  const notice=action==="warning"?"⚠️ Предупреждение "+warningCount+". Причина: "+reason+(durationText?"\nДополнительно: "+durationText:""):"⛔ "+durationText+" Причина: "+reason;
+  const notice=restrictionApplied?aiSafeName(message.from)+", вы были ограничены на "+(restrictionMinutes%1440===0?(restrictionMinutes/1440)+" дн.":restrictionMinutes%60===0?(restrictionMinutes/60)+" ч.":restrictionMinutes+" мин.")+" за нарушение правил группы. Пожалуйста, соблюдайте их!\\nПричина: "+String(reason||"Нарушение правил группы").trim():action==="warning"?"⚠️ Предупреждение "+warningCount+". Причина: "+reason+(durationText?"\\nДополнительно: "+durationText:""):"⛔ Не удалось применить ограничение. Причина: "+reason;
   try{await aiTelegram(env,"sendMessage",{chat_id:chatId,text:notice,...(message.message_id?{reply_to_message_id:message.message_id,allow_sending_without_reply:true}:{})});}catch{}
   if(action==="warning")await aiLog(env,{chat_id:chatId,actor:"ai_moderator",target,type:"warning",severity:"warning",details:{reason,warning_number:warningCount,effective_action:effectiveAction,restriction_minutes:restrictionMinutes}});
   await aiNotifyOwner(env,"⚠️ Нарушение в группе\nУчастник: "+aiSafeName(message.from)+" ("+target+")\nКатегория: "+normalizedCategory+"\nДействие: "+effectiveAction+"\n"+(action==="warning"?"Предупреждение: "+warningCount+" из "+settings.warnings_before_restriction+"\n":"")+(durationText?"Срок: "+durationText+"\n":"")+"Причина: "+reason);
@@ -1695,12 +1695,19 @@ async function handleAiAdminRoute(path,method,request,env,telegramId,rootOwner,p
     if(!chatId)return aiJson({error:"Бот ещё не определил группу. Сначала отправьте сообщение в группу."},409);
     const member=await env.DB.prepare("SELECT telegram_id FROM ai_group_members WHERE chat_id=? AND telegram_id=?").bind(chatId,target).first();
     if(!member)return aiJson({error:"Участник не найден среди известных участников этой группы. Обновите список после его сообщения в группе."},404);
+    const reason=String(body.reason||"").replace(/[\\r\\n\\t]+/g," ").replace(/\\s+/g," ").trim().slice(0,500);
     const until=Math.floor(Date.now()/1000)+minutes*60;
     const permissions={can_send_messages:false,can_send_audios:false,can_send_documents:false,can_send_photos:false,can_send_videos:false,can_send_video_notes:false,can_send_voice_notes:false,can_send_polls:false,can_send_other_messages:false,can_add_web_page_previews:false,can_change_info:false,can_invite_users:false,can_pin_messages:false};
     try{await aiTelegram(env,"restrictChatMember",{chat_id:chatId,user_id:Number(target),until_date:until,permissions});}
     catch(error){return aiJson({error:"Не удалось ограничить участника. Проверьте, что бот — администратор группы и у него есть право блокировать участников. "+String(error.message||error).slice(0,180)},502);}
-    await aiLog(env,{chat_id:chatId,actor:telegramId,target,type:"manual_mute",severity:"warning",details:{minutes,until_date:until,reason:"Ручное ограничение владельцем или модератором"}});
-    return aiJson({ok:true,telegram_id:target,minutes,until_date:until});
+    const memberInfo=await env.DB.prepare("SELECT first_name,last_name FROM ai_group_members WHERE chat_id=? AND telegram_id=?").bind(chatId,target).first();
+    const name=[memberInfo?.first_name,memberInfo?.last_name].filter(Boolean).join(" ").trim()||"Участник";
+    const durationText=minutes%1440===0?(minutes/1440)+" дн.":minutes%60===0?(minutes/60)+" ч.":minutes+" мин.";
+    const announcement=name+", вы были ограничены на "+durationText+" за нарушение правил группы. Пожалуйста, соблюдайте их!"+(reason?"\\nПричина: "+reason:"");
+    try{await aiTelegram(env,"sendMessage",{chat_id:chatId,text:announcement});}
+    catch(error){console.error("Manual restriction announcement failed",String(error).slice(0,220));}
+    await aiLog(env,{chat_id:chatId,actor:telegramId,target,type:"manual_mute",severity:"warning",details:{minutes,until_date:until,reason:reason||null}});
+    return aiJson({ok:true,telegram_id:target,minutes,until_date:until,announcement_sent:true});
   }
   if(path==="/api/admin/ai-bot/settings" && method==="GET") {
     const settings=await aiSettings(env);
