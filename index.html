@@ -8771,7 +8771,7 @@ html.vip-campaign-scroll-locked,body.vip-campaign-scroll-locked{overscroll-behav
 #agencyVipEntryCampaign .vip-campaign-close{position:absolute;top:10px;right:10px;z-index:2;width:38px;height:38px;border:1px solid var(--vip-campaign-edge);border-radius:50%;display:grid;place-items:center;padding:0;background:var(--vip-campaign-close-bg);color:var(--vip-campaign-accent);font-size:0;cursor:pointer;transition:background .25s ease,border-color .25s ease,transform .25s ease,opacity .25s ease}
 #agencyVipEntryCampaign .vip-campaign-close:disabled{opacity:.9;cursor:default}
 #agencyVipEntryCampaign .vip-campaign-close:not(:disabled):active{transform:scale(.92)}
-#agencyVipEntryCampaign .vip-campaign-count{position:relative;display:grid;place-items:center;width:29px;height:29px;border-radius:50%;font-size:12px;font-weight:800;background:conic-gradient(var(--vip-campaign-accent) var(--vip-count-progress,0%),var(--vip-campaign-ring-track) 0);color:var(--vip-campaign-text);transition:--vip-count-progress 5s linear}
+#agencyVipEntryCampaign .vip-campaign-count{position:relative;display:grid;place-items:center;width:29px;height:29px;border-radius:50%;font-size:12px;font-weight:800;background:conic-gradient(var(--vip-campaign-accent) var(--vip-count-progress,0%),var(--vip-campaign-ring-track) 0);color:var(--vip-campaign-text);transition:--vip-count-progress 2s linear}
 #agencyVipEntryCampaign .vip-campaign-count:before{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--vip-campaign-count-inner)}
 #agencyVipEntryCampaign .vip-campaign-count b{position:relative;z-index:1}
 #agencyVipEntryCampaign .vip-campaign-kicker{display:inline-flex;align-self:flex-start;align-items:center;gap:7px;max-width:calc(100% - 43px);margin:0 0 9px;padding:6px 10px;border:1px solid var(--vip-campaign-edge);border-radius:99px;background:var(--vip-campaign-chip);color:var(--vip-campaign-accent);font-size:9px;font-weight:850;letter-spacing:.095em}
@@ -8840,7 +8840,7 @@ body.season-summer{--vip-campaign-surface-a:#fffdf1;--vip-campaign-surface-b:#f8
  function show(){
   if(!active()||root.classList.contains('is-visible'))return;
   lockBackgroundScroll();
-  remaining=5;close.disabled=true;close.setAttribute('aria-disabled','true');count.style.setProperty('--vip-count-progress','0%');count.querySelector('b').textContent='5';root.classList.add('is-visible');
+  remaining=2;close.disabled=true;close.setAttribute('aria-disabled','true');count.style.setProperty('--vip-count-progress','0%');count.querySelector('b').textContent='2';root.classList.add('is-visible');
   if(countdown)clearInterval(countdown);
   requestAnimationFrame(()=>count.style.setProperty('--vip-count-progress','100%'));
   countdown=setInterval(()=>{remaining=Math.max(0,remaining-1);const label=count.querySelector('b');if(label)label.textContent=String(remaining);if(remaining===0){clearInterval(countdown);countdown=null;count.innerHTML='<b aria-hidden="true">×</b>';close.disabled=false;close.setAttribute('aria-disabled','false');}},1000);
