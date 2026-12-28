@@ -47,6 +47,17 @@ function normalizeUiMotion(input) {
   };
 }
 const VIP_PRICES = { subscription: 500, lifetime: 2000 };
+function isValidOrderDateAtLeast(dateValue, daysAhead) {
+  const value=String(dateValue||"").slice(0,10);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;
+  const requested=new Date(value+"T00:00:00.000Z");
+  if(Number.isNaN(requested.getTime())||requested.toISOString().slice(0,10)!==value)return false;
+  const minimum=new Date();minimum.setUTCHours(0,0,0,0);minimum.setUTCDate(minimum.getUTCDate()+Math.max(0,Number(daysAhead)||0));
+  return requested>=minimum;
+}
+async function hasActiveVipSubscription(env,telegramId) {
+  return !!(await env.DB.prepare("SELECT 1 AS active FROM vip_subscriptions WHERE telegram_id=? AND status='active' AND (expires_at IS NULL OR expires_at>CURRENT_TIMESTAMP) LIMIT 1").bind(String(telegramId)).first());
+}
 // Пополнение доступно на любую целую сумму от 1 до 10 000 Stars.
 const CUSTOM_PRICE_OPTIONS = {"style":{"classic":0,"watercolor":80,"perspective":120,"autumn":40,"realistic":150,"artist_choice":0,"custom":0},"format":{"postcard":0,"a3":140,"a4":90,"large":140},"palette":{"natural":0,"bright":25,"pastel":35,"custom":55},"complexity":{"simple":0,"medium":45,"detailed":90},"deadline":{"standard":0,"priority":100}};
 const PRODUCT_META = [
@@ -880,7 +891,7 @@ async function createSupportAnswer(env, history, isVip, customerContext = {}, na
     Array.isArray(catalogContext.similarProducts)&&catalogContext.similarProducts.length ? ("Проведено визуальное сопоставление фото пользователя с реальными фото товаров каталога. Наиболее похожие работы: "+JSON.stringify(catalogContext.similarProducts.map(item=>({id:item.id,title:item.title,visual_description:item.visual_description,similarity_score:item.similarity_score,similarity_reason:item.similarity_reason})))+". Объясни, какие именно видимые признаки совпадают, не называй их идентичными, если это только похожие варианты.") : "",
     navigationActions.length ? ("Под ответом интерфейс ОБЯЗАТЕЛЬНО покажет реальные интерактивные кнопки: " + navigationActions.map(item => item.label).join(", ") + ". Всегда упоминай подходящую кнопку в самом ответе.") : "Если кнопка для этого запроса не сформирована, не говори, что кнопка уже прикреплена. Не проси клиента отдельно приказать отправить кнопку.",
 
-    isVip ? "Пользователь VIP: давай более подробные рекомендации по выбору подарков, но не выдумывай факты и не меняй правила оплаты." : "Пользователь без VIP: предоставляй базовую поддержку и рекомендации по каталогу.",
+    isVip ? "Пользователь VIP: давай более подробные рекомендации по выбору подарков. Для индивидуальных поделок предлагай более оригинальные и разнообразные концепции с продуманной композицией, персонализацией и выразительными деталями; варианты должны заметно отличаться друг от друга. Не выдавай идеи за товары каталога, не обещай неподтверждённые сроки и не меняй правила оплаты." : "Пользователь без VIP: предоставляй базовую поддержку и рекомендации по каталогу.",
     forceFinal ? "В диалоге уже использовано 16 вопросов. Больше не задавай вопросов: подготовь итоговую рекомендацию, варианты и предварительную оценку стоимости с имеющимися данными." : ""
   ].filter(Boolean).join("\n");
   const primaryModel = AGENCY_TEXT_MODEL;
@@ -1173,7 +1184,7 @@ async function generateCraftDescriptionAndAdvice(env,messages,details={}) {
  const parsed=JSON.parse(raw.slice(first,last+1));
  return {work_description:String(parsed.work_description||"").replace(/\s+/g," ").trim().slice(0,1200),work_advice:String(parsed.work_advice||"").replace(/\s+/g," ").trim().slice(0,600)};
 }
-async function createCraftAnswer(env,messages,existingOrderContext=null){
+async function createCraftAnswer(env,messages,existingOrderContext=null,isVip=false){
  if(!env.AI)throw new Error("ИИ-мастерская временно не подключена.");
  const assistantTurns=messages.filter(m=>m.role==="assistant").length;
  const questionsUsed=Math.max(0,assistantTurns-1);
@@ -1197,6 +1208,9 @@ async function createCraftAnswer(env,messages,existingOrderContext=null){
     "Когда информации достаточно, предложи 1–3 подходящие концепции готовой работы, опиши результат и отличия вариантов, выбери наиболее подходящий с учётом пожеланий и начни ответ строго с [READY]. Не объявляй заказ оформленным и не говори, что он уже передан владельцу. Не называй никаких цен: система добавит отдельную предварительную оценку с ограничением до 800 Stars и попросит клиента явно согласиться.",
     "Если клиент просит изменить предложенную концепцию, не считай это согласием. Уточни нужные изменения и при необходимости подготовь обновлённое предложение."
    ]),
+  ...(!existingOrderContext&&isVip?[
+    "У клиента активен VIP Агентства. Когда информация для концепций уже собрана, предложи особенно интересные, оригинальные и продуманные идеи авторских поделок: варианты должны заметно отличаться композицией, художественным решением и персональными деталями, а не быть тремя почти одинаковыми названиями. Используй необычные, но реалистичные сочетания цветов, выразительные детали, аккуратные премиальные элементы оформления и индивидуальную связь с поводом или получателем. Дай 2–3 полноценных концепции с ясным описанием готового результата и объясни, чем они отличаются. Не обещай невозможное и не выдавай идеи за готовые товары."
+  ]:[]),
   "Не пиши мастер-классы, инструкции по изготовлению или советы «сделай сам». Описывай только готовый результат и то, что получит заказчик.",
   "Не дави на клиента и не торопи с покупкой. Согласие на оформление должно быть добровольным и явным.",
   "Учитывай безопасность: не предлагай опасные материалы, огонь, токсичные вещества, опасные конструкции или рискованные действия.",
@@ -4616,6 +4630,8 @@ if (path === "/api/admin/packs" && method === "GET") {
         const ribbon=String(body.ribbon||"");
         const customRibbon=typeof body.custom_ribbon==="string"?body.custom_ribbon.trim().slice(0,120):"";
         const desiredDate=String(body.desired_date||"").slice(0,10);
+        const activeVipForBuilder=await hasActiveVipSubscription(env,telegramId);
+        const minimumBuilderDays=activeVipForBuilder?3:5;
         const deliveryMethod=body.delivery_method==="pickup"?"pickup":"delivery";
         const deliveryAddress=typeof body.delivery_address==="string"?body.delivery_address.trim().slice(0,350):"";
         const deliveryDetails=typeof body.delivery_details==="string"?body.delivery_details.trim().slice(0,180):"";
@@ -4628,18 +4644,10 @@ if (path === "/api/admin/packs" && method === "GET") {
         if(!["А2","А3","А4","А5"].includes(format))return json({error:"Выберите формат работы."},400,origin);
         if(!["simple","medium","detailed"].includes(detail)||!["joyful","gentle","romantic","festive","calm","mysterious"].includes(mood))return json({error:"Проверьте детализацию и настроение работы."},400,origin);
         if(packaging==="premium"&&(!["dots","gold","random"].includes(paper)||!["natural","green","red","blue","custom"].includes(ribbon)||(ribbon==="custom"&&!customRibbon)))return json({error:"Выберите бумагу и ленточку для премиум-упаковки."},400,origin);
-        if(packaging==="premium"){
-          const vip=await env.DB.prepare("SELECT 1 AS active FROM vip_subscriptions WHERE telegram_id=? AND status='active' AND (expires_at IS NULL OR expires_at>CURRENT_TIMESTAMP) LIMIT 1").bind(String(telegramId)).first();
-          if(!vip)return json({error:"Премиум-упаковка доступна только с действующей VIP-подпиской."},403,origin);
-        }
-        const dueDate=new Date(desiredDate+"T00:00:00Z");
-        const minDate=new Date();minDate.setUTCHours(0,0,0,0);minDate.setUTCDate(minDate.getUTCDate()+5);
-        if(!desiredDate||Number.isNaN(dueDate.getTime())||dueDate<minDate)return json({error:"Дата готовности должна быть не раньше чем через 5 дней."},400,origin);
+        if(packaging==="premium"&&!activeVipForBuilder)return json({error:"Премиум-упаковка доступна только с действующей VIP-подпиской."},403,origin);
+        if(!isValidOrderDateAtLeast(desiredDate,minimumBuilderDays))return json({error:"Дата готовности должна быть не раньше чем через "+minimumBuilderDays+" дня."},400,origin);
         if(deliveryMethod==="delivery"&&deliveryAddress.length<8)return json({error:"Укажите полный адрес доставки в Екатеринбурге."},400,origin);
-        if(priorityDelivery){
-          const vip=await env.DB.prepare("SELECT 1 AS active FROM vip_subscriptions WHERE telegram_id=? AND status='active' AND (expires_at IS NULL OR expires_at>CURRENT_TIMESTAMP) LIMIT 1").bind(String(telegramId)).first();
-          if(!vip)return json({error:"Приоритетная доставка доступна только с действующей VIP-подпиской."},403,origin);
-        }
+        if(priorityDelivery&&!activeVipForBuilder)return json({error:"Приоритетная доставка доступна только с действующей VIP-подпиской."},403,origin);
         let deliveryQuote={address:"Самовывоз — пункт выдачи: Новаторов, 8",distance_km:0,delivery_stars:0,total_delivery_stars:0};
         if(deliveryMethod==="delivery"){
           try{deliveryQuote=await calculateDeliveryQuote(deliveryAddress,priorityDelivery,{latitude:deliveryLatitude,longitude:deliveryLongitude});}
@@ -4648,10 +4656,10 @@ if (path === "/api/admin/packs" && method === "GET") {
         const rawInscription=body.inscription&&typeof body.inscription==="object"?body.inscription:{}
         const inscription={name:String(rawInscription.name||"").trim().slice(0,80),greeting:String(rawInscription.greeting||"").trim().slice(0,300),wish:String(rawInscription.wish||"").trim().slice(0,300),phrase:String(rawInscription.phrase||"").trim().slice(0,120)};
         const referencePhotoUrls=Array.isArray(body.reference_photo_urls)?body.reference_photo_urls.map(String).filter(url=>url.startsWith("https://res.cloudinary.com/dzdxfmsn/image/upload/")).slice(0,5):[];
-        const bundle={constructor_version:2,work_title:workTitle,work_description:description,palette_groups:paletteGroups,colors,format,detail,mood,inscription,packaging,paper:packaging==="premium"?paper:"",ribbon:packaging==="premium"?ribbon:"",custom_ribbon:packaging==="premium"&&ribbon==="custom"?customRibbon:"",desired_date:desiredDate,reference_photo_urls:referencePhotoUrls,delivery_method:deliveryMethod,delivery_address:deliveryQuote.address,delivery_quote:deliveryQuote,delivery_details:deliveryDetails,delivery_note:deliveryNote,promo_code:promoCode,priority_delivery:priorityDelivery,delivery_latitude:deliveryLatitude,delivery_longitude:deliveryLongitude,items:[],postcard:false,created_from:"artwork_constructor",ai_enabled:false};
+        const bundle={constructor_version:2,work_title:workTitle,work_description:description,palette_groups:paletteGroups,colors,format,detail,mood,inscription,packaging,paper:packaging==="premium"?paper:"",ribbon:packaging==="premium"?ribbon:"",custom_ribbon:packaging==="premium"&&ribbon==="custom"?customRibbon:"",desired_date:desiredDate,reference_photo_urls:referencePhotoUrls,delivery_method:deliveryMethod,delivery_address:deliveryQuote.address,delivery_quote:deliveryQuote,delivery_details:deliveryDetails,delivery_note:deliveryNote,promo_code:promoCode,priority_delivery:priorityDelivery,priority_order:activeVipForBuilder,delivery_latitude:deliveryLatitude,delivery_longitude:deliveryLongitude,items:[],postcard:false,created_from:"artwork_constructor",ai_enabled:false};
         const id=makeId(),title=workTitle.slice(0,120);
         const estimate=await estimateCustomOrderPrice(env,{subject:workTitle||description,format,palette:paletteGroups.join(", "),palette_details:colors.join(", "),complexity:detail,deadline:"standard",wishes:Object.values(inscription).filter(Boolean).join(" · ")},350);
-        const lines=["🎨 НОВАЯ ЗАЯВКА ИЗ КОНСТРУКТОРА РАБОТ","Номер: "+id,"Клиент: "+(user.first_name||"Покупатель")+(user.username?" (@"+user.username+")":""),"Telegram ID: "+telegramId,"","Название: "+(workTitle||"Не указано"),"Что создать: "+description,"Общая гамма: "+paletteGroups.join(", "),"Цвета: "+colors.join(", "),"Формат: "+format,"Детализация: "+detail,"Настроение: "+mood,"Надпись: "+Object.values(inscription).filter(Boolean).join(" · "),"Упаковка: "+(packaging==="premium"?"Премиум":"Базовая"),packaging==="premium"?"Бумага: "+paper:"",packaging==="premium"?"Ленточка: "+ribbon+(customRibbon?" — "+customRibbon:""):"","Желаемая дата готовности: "+desiredDate,"Способ получения: "+(deliveryMethod==="pickup"?"Самовывоз — Новаторов, 8":"Курьерская доставка"),"Адрес получения: "+deliveryQuote.address,deliveryMethod==="delivery"?"Маршрут: "+deliveryQuote.distance_km+" км · доставка "+deliveryQuote.delivery_stars+" ⭐":"",deliveryDetails?"Подъезд / этаж / квартира: "+deliveryDetails:"",deliveryNote?"Комментарий к получению: "+deliveryNote:"",promoCode?"Промокод: "+promoCode:"",priorityDelivery?"Приоритетная доставка: да · VIP":"Приоритетная доставка: нет","Фото: "+(referencePhotoUrls.length?referencePhotoUrls.join(" | "):"Фото пока нету"),"","Предварительная оценка ИИ: "+estimate.price_stars+" ⭐. "+estimate.note,"Заявка сохранена в админ-панели → ИИ-заказы → ИИ-конструктор."].filter(Boolean);
+        const lines=["🎨 НОВАЯ ЗАЯВКА ИЗ КОНСТРУКТОРА РАБОТ","Номер: "+id,"Клиент: "+(user.first_name||"Покупатель")+(user.username?" (@"+user.username+")":""),"Telegram ID: "+telegramId,"","Название: "+(workTitle||"Не указано"),"Что создать: "+description,"Общая гамма: "+paletteGroups.join(", "),"Цвета: "+colors.join(", "),"Формат: "+format,"Детализация: "+detail,"Настроение: "+mood,"Надпись: "+Object.values(inscription).filter(Boolean).join(" · "),"Упаковка: "+(packaging==="premium"?"Премиум":"Базовая"),packaging==="premium"?"Бумага: "+paper:"",packaging==="premium"?"Ленточка: "+ribbon+(customRibbon?" — "+customRibbon:""):"","Желаемая дата готовности: "+desiredDate,"Способ получения: "+(deliveryMethod==="pickup"?"Самовывоз — Новаторов, 8":"Курьерская доставка"),"Адрес получения: "+deliveryQuote.address,deliveryMethod==="delivery"?"Маршрут: "+deliveryQuote.distance_km+" км · доставка "+deliveryQuote.delivery_stars+" ⭐":"",deliveryDetails?"Подъезд / этаж / квартира: "+deliveryDetails:"",deliveryNote?"Комментарий к получению: "+deliveryNote:"",promoCode?"Промокод: "+promoCode:"",priorityDelivery?"Приоритетная доставка: да · VIP":"Приоритетная доставка: нет",activeVipForBuilder?"Приоритет выполнения: VIP — повышенный приоритет в очереди":"Приоритет выполнения: стандартная очередь","Фото: "+(referencePhotoUrls.length?referencePhotoUrls.join(" | "):"Фото пока нету"),"","Предварительная оценка ИИ: "+estimate.price_stars+" ⭐. "+estimate.note,"Заявка сохранена в админ-панели → ИИ-заказы → ИИ-конструктор."].filter(Boolean);
         const notificationBody=lines.join("\n");
 bundle.source="miniapp_workshop";bundle.summary=notificationBody;bundle.estimated_stars=estimate.price_stars;bundle.ai_enabled=true;bundle.concept_selection_pending=false;bundle.delivery_choice_pending=false;bundle.proposal_pending_customer=false;bundle.customer_accepted=true;bundle.customer_accepted_at=new Date().toISOString();bundle.conversation=[{role:"user",content:notificationBody.slice(0,2200)},{role:"assistant",content:"Спасибо! Заказ из конструктора оформлен, все параметры и способ получения сохранены. 😊\\n\\n"+aiDeliverySummary(bundle)+"\\n"+(deliveryDetails?"Подъезд / этаж / квартира: "+deliveryDetails+"\\n":"")+(deliveryNote?"Комментарий к получению: "+deliveryNote+"\\n":"")+"Желаемая дата готовности: "+desiredDate+".\\nПредварительная оценка — "+estimate.price_stars+" ⭐. Владелец проверит детали и цену. Если захотите что-либо изменить, напишите об этом в чате заказа."}];bundle.owner_messages=[];
         await env.DB.prepare("INSERT INTO ai_order_drafts(id,chat_id,telegram_id,username,first_name,subject,details_json,estimated_stars,status) VALUES(?,?,?,?,?,?,?,?, 'review')").bind(id,String(telegramId),String(telegramId),user.username||null,user.first_name||null,title,JSON.stringify(bundle).slice(0,16000),estimate.price_stars).run();
@@ -4757,16 +4765,16 @@ bundle.source="miniapp_workshop";bundle.summary=notificationBody;bundle.estimate
         const checkoutRibbon=String(checkoutPrefs.ribbon||"");
         const checkoutCustomRibbon=String(checkoutPrefs.custom_ribbon||"").trim().slice(0,120);
         const checkoutDate=String(checkoutPrefs.desired_date||"").slice(0,10);
+        const activeVipForOrder=await hasActiveVipSubscription(env,telegramId);
+        const minimumCheckoutDays=activeVipForOrder?3:5;
         if(body.checkout_packaging&&typeof body.checkout_packaging==="object"){
-          const requestedDate=new Date(checkoutDate+"T00:00:00Z"),minimumDate=new Date();minimumDate.setUTCHours(0,0,0,0);minimumDate.setUTCDate(minimumDate.getUTCDate()+5);
-          if(!checkoutDate||Number.isNaN(requestedDate.getTime())||requestedDate<minimumDate)return json({error:"Желаемая дата готовности должна быть не раньше чем через 5 дней."},400,origin);
+          if(!isValidOrderDateAtLeast(checkoutDate,minimumCheckoutDays))return json({error:"Желаемая дата готовности должна быть не раньше чем через "+minimumCheckoutDays+" дня."},400,origin);
           if(checkoutPackaging==="premium"&&(!["dots","gold","random"].includes(checkoutPaper)||!["natural","green","red","blue","custom"].includes(checkoutRibbon)||(checkoutRibbon==="custom"&&!checkoutCustomRibbon)))return json({error:"Выберите бумагу и ленточку для премиум-упаковки."},400,origin);
         }
         const checkoutNote=[baseDeliveryNote,body.checkout_packaging&&typeof body.checkout_packaging==="object"?"Упаковка: "+(checkoutPackaging==="premium"?"Премиум":"Базовая")+(checkoutPackaging==="premium"?" · бумага: "+checkoutPaper+" · ленточка: "+checkoutRibbon+(checkoutCustomRibbon?" — "+checkoutCustomRibbon:""):""):"",checkoutDate?"Желаемая дата готовности: "+checkoutDate:""].filter(Boolean).join("\n");
         const deliveryNote=checkoutNote.slice(0,500);
         const priorityDelivery = deliveryMethod === "courier" && body.priority_delivery === true;
         const priorityOrder = body.priority_order === true;
-        const activeVipForOrder = await env.DB.prepare("SELECT 1 AS active FROM vip_subscriptions WHERE telegram_id=? AND status='active' AND (expires_at IS NULL OR expires_at>CURRENT_TIMESTAMP) LIMIT 1").bind(telegramId).first();
         if ((priorityDelivery || priorityOrder) && !activeVipForOrder) return json({error:"Приоритетная доставка и приоритетная обработка доступны только с действующей VIP-подпиской."},403,origin);
         if (checkoutPackaging==="premium" && !activeVipForOrder) return json({error:"Премиум-упаковка доступна только с действующей VIP-подпиской."},403,origin);
         if (deliveryMethod === "courier" && deliveryAddress.length < 8) return json({error:"Перед оформлением укажите адрес доставки в Екатеринбурге."},400,origin);
@@ -5213,7 +5221,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
           }
           if(previous.proposal_pending_customer===true)previous.proposal_pending_customer=false;
           const aiMessages=conversation.filter(m=>m&&["user","assistant","owner"].includes(m.role)).map(m=>({role:m.role==="owner"?"assistant":m.role,content:String(m.content||"").slice(0,1500)})).slice(-24);
-          const result=await createCraftAnswer(env,aiMessages);
+          const result=await createCraftAnswer(env,aiMessages,null,await hasActiveVipSubscription(env,telegramId));
            if(result.work_title){subject=result.work_title;previous.work_title=result.work_title;}
            if(result.work_description)previous.work_description=result.work_description;
           const customerMessageCount=conversation.filter(item=>item&&item.role==="user").length;
@@ -5373,7 +5381,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
           if(draft.status==="collecting"){
             if(details.proposal_pending_customer===true)details.proposal_pending_customer=false;
             const aiMessages=details.conversation.filter(x=>x&&["user","assistant","owner"].includes(x.role)).slice(-24).map(x=>({role:x.role==="owner"?"assistant":x.role,content:x.content}));
-            const answer=await createCraftAnswer(env,aiMessages,details.constructor_version===2?details:null);if(answer.work_title)details.work_title=answer.work_title;if(answer.work_description)details.work_description=answer.work_description;reply=answer.reply;
+            const answer=await createCraftAnswer(env,aiMessages,details.constructor_version===2?details:null,await hasActiveVipSubscription(env,telegramId));if(answer.work_title)details.work_title=answer.work_title;if(answer.work_description)details.work_description=answer.work_description;reply=answer.reply;
             if(answer.ready){
               const estimate=await estimateCustomOrderPrice(env,{source:"miniapp_workshop",conversation:aiMessages,proposal:answer.reply},200);
               estimatedStars=estimate.price_stars;reply=buildCraftOfferReply(reply,estimatedStars);details.concept_selection_pending=true;details.delivery_choice_pending=false;details.proposal_pending_customer=false;
@@ -5714,7 +5722,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
               craftReply="Спасибо! Ваше согласие записано. Я передал выбранную концепцию владельцу Агентства для проверки описания и окончательной цены. После подтверждения Вы получите дальнейшие инструкции. ✨";
             }else{
               if(draftDetails.proposal_pending_customer===true)draftDetails.proposal_pending_customer=false;
-              const craftResult = await createCraftAnswer(env, aiMessages);
+              const craftResult = await createCraftAnswer(env, aiMessages, null, await hasActiveVipSubscription(env,telegramId));
               if(craftResult.work_title)draftDetails.work_title=craftResult.work_title;if(craftResult.work_description)draftDetails.work_description=craftResult.work_description;
               craftReply=String(craftResult.reply||"");
               if(craftResult.ready){
