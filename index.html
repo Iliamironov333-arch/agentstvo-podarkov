@@ -5787,11 +5787,31 @@ async function loadAdminDashboard() {
  }
 }
 
+function createAdminPhotoPicker(caption){
+ const wrap=document.createElement('div');wrap.className='ai-photo-picker';
+ const file=document.createElement('input');file.type='file';file.accept='image/*';file.hidden=true;
+ const choose=document.createElement('button');choose.type='button';choose.className='secondary ai-photo-picker-button';choose.textContent='📷 '+caption;
+ const name=document.createElement('small');name.className='muted';name.textContent='Фото не выбрано';
+ choose.addEventListener('click',()=>file.click());
+ file.addEventListener('change',()=>{name.textContent=file.files?.[0]?.name||'Фото не выбрано';});
+ wrap.append(choose,file,name);
+ return {element:wrap,input:file};
+}
+function createAdminInvoiceSwitch(caption){
+ const row=document.createElement('div');row.className='ai-friendly-toggle';
+ const copy=document.createElement('span');const title=document.createElement('strong');title.textContent=caption;copy.append(title);
+ const control=document.createElement('label');control.className='ai-switch';
+ const input=document.createElement('input');input.type='checkbox';
+ const track=document.createElement('span');control.append(input,track);
+ row.append(copy,control);
+ return {row,input};
+}
+
 function createAdminOrderMessageComposer(targetType,id){
  const panel=document.createElement('div');panel.className='admin-user-detail ai-order-composer';
  const heading=document.createElement('h4');heading.textContent='📨 Сообщение покупателю в личный чат бота';panel.append(heading);
  const message=document.createElement('textarea');message.rows=3;message.maxLength=3000;message.placeholder='Напишите сообщение покупателю…';panel.append(message);
- const fileLabel=document.createElement('label');fileLabel.textContent='Прикрепить файл';const file=document.createElement('input');file.type='file';file.accept='*/*';fileLabel.append(file);panel.append(fileLabel);
+ const photoPicker=createAdminPhotoPicker('Выбрать фото');const file=photoPicker.input;panel.append(photoPicker.element);
  const status=document.createElement('small');status.className='muted';status.textContent='Сообщение и вложение будут отправлены напрямую в личный чат Telegram.';panel.append(status);
  const send=document.createElement('button');send.type='button';send.className='primary';send.textContent='Отправить сообщение';send.addEventListener('click',async()=>{
   if(!message.value.trim()&&!file.files?.[0]){toast('Напишите сообщение или прикрепите файл.');return;}
@@ -5806,9 +5826,9 @@ function createAdminOrderInvoiceComposer(orderId){
  const panel=document.createElement('div');panel.className='admin-user-detail ai-order-composer';
  const heading=document.createElement('h4');heading.textContent='💳 Отправить счёт покупателю';panel.append(heading);
  const message=document.createElement('textarea');message.rows=3;message.maxLength=2000;message.placeholder='Ваше сообщение к счёту (необязательно)…';panel.append(message);
- const fileLabel=document.createElement('label');fileLabel.textContent='Вложение к счёту';const file=document.createElement('input');file.type='file';file.accept='*/*';fileLabel.append(file);panel.append(fileLabel);
- const supportLabel=document.createElement('label');supportLabel.className='ai-invoice-option';const support=document.createElement('input');support.type='checkbox';supportLabel.append(support,document.createTextNode(' Добавить кнопку «Поддержка» → личный чат владельца'));panel.append(supportLabel);
- const cashLabel=document.createElement('label');cashLabel.className='ai-invoice-option';const cash=document.createElement('input');cash.type='checkbox';cashLabel.append(cash,document.createTextNode(' Разрешить «Оплату при получении» (оплата подтвердится только владельцем)'));panel.append(cashLabel);
+ const photoPicker=createAdminPhotoPicker('Выбрать фото к счёту');const file=photoPicker.input;panel.append(photoPicker.element);
+ const supportSwitch=createAdminInvoiceSwitch('Добавить кнопку «Поддержка» → личный чат владельца');const support=supportSwitch.input;panel.append(supportSwitch.row);
+ const cashSwitch=createAdminInvoiceSwitch('Разрешить «Оплату при получении» (оплата подтвердится только владельцем)');const cash=cashSwitch.input;panel.append(cashSwitch.row);
  const send=document.createElement('button');send.type='button';send.className='primary';send.textContent='Отправить счёт';send.addEventListener('click',async()=>{
   const form=new FormData();form.set('order_id',String(orderId));form.set('custom_message',message.value.trim());form.set('include_support',String(support.checked));form.set('allow_cash',String(cash.checked));if(file.files?.[0])form.set('attachment',file.files[0]);
   send.disabled=true;send.textContent='Формируем счёт…';
@@ -5821,9 +5841,9 @@ function createAiDraftInvoiceComposer(draftId){
  const panel=document.createElement('div');panel.className='admin-user-detail ai-order-composer';
  const heading=document.createElement('h4');heading.textContent='💳 Счёт и сообщение покупателю';panel.append(heading);
  const message=document.createElement('textarea');message.rows=3;message.maxLength=2000;message.placeholder='Ваше сообщение к счёту (необязательно)…';panel.append(message);
- const fileLabel=document.createElement('label');fileLabel.textContent='Вложение к счёту';const file=document.createElement('input');file.type='file';file.accept='*/*';fileLabel.append(file);panel.append(fileLabel);
- const supportLabel=document.createElement('label');supportLabel.className='ai-invoice-option';const support=document.createElement('input');support.type='checkbox';supportLabel.append(support,document.createTextNode(' Добавить кнопку «Поддержка» → личный чат владельца'));panel.append(supportLabel);
- const cashLabel=document.createElement('label');cashLabel.className='ai-invoice-option';const cash=document.createElement('input');cash.type='checkbox';cashLabel.append(cash,document.createTextNode(' Разрешить «Оплату при получении» (подтверждение только владельцем)'));panel.append(cashLabel);
+ const photoPicker=createAdminPhotoPicker('Выбрать фото к счёту');const file=photoPicker.input;panel.append(photoPicker.element);
+ const supportSwitch=createAdminInvoiceSwitch('Добавить кнопку «Поддержка» → личный чат владельца');const support=supportSwitch.input;panel.append(supportSwitch.row);
+ const cashSwitch=createAdminInvoiceSwitch('Разрешить «Оплату при получении» (подтверждение только владельцем)');const cash=cashSwitch.input;panel.append(cashSwitch.row);
  const send=document.createElement('button');send.type='button';send.className='primary';send.textContent='Подтвердить заказ и отправить счёт';send.addEventListener('click',async()=>{
   if(!confirm('Подтвердить заказ и отправить покупателю счёт с выбранными параметрами?'))return;
   const form=new FormData();form.set('action','approve');form.set('id',String(draftId));form.set('custom_message',message.value.trim());form.set('include_support',String(support.checked));form.set('allow_cash',String(cash.checked));if(file.files?.[0])form.set('attachment',file.files[0]);
@@ -5910,9 +5930,9 @@ async function openAdminOrder(orderId,orderType,targetBox) {
    const input=document.createElement('input');input.type='number';input.min='1';input.max='100000';input.step='1';input.inputMode='numeric';input.placeholder='Цена в Telegram Stars';input.value=String(order.total_stars||'');input.setAttribute('aria-label','Итоговая цена в Telegram Stars');p.append(input);
    const hint=document.createElement('p');hint.className='notice';hint.textContent='ИИ предлагает предварительную оценку. Здесь можно назначить окончательную цену. Сервер сначала использует внутренний баланс клиента, а счёт создаст только на остаток.';p.append(hint);
    const invoiceMessage=document.createElement('textarea');invoiceMessage.rows=3;invoiceMessage.maxLength=2000;invoiceMessage.placeholder='Сообщение покупателю к счёту (необязательно)…';p.append(invoiceMessage);
-   const invoiceFileLabel=document.createElement('label');invoiceFileLabel.textContent='Вложение к счёту';const invoiceFile=document.createElement('input');invoiceFile.type='file';invoiceFile.accept='*/*';invoiceFileLabel.append(invoiceFile);p.append(invoiceFileLabel);
-   const supportLabel=document.createElement('label');supportLabel.className='ai-invoice-option';const supportCheck=document.createElement('input');supportCheck.type='checkbox';supportLabel.append(supportCheck,document.createTextNode(' Добавить кнопку «Поддержка» → личный чат владельца'));p.append(supportLabel);
-   const cashLabel=document.createElement('label');cashLabel.className='ai-invoice-option';const cashCheck=document.createElement('input');cashCheck.type='checkbox';cashLabel.append(cashCheck,document.createTextNode(' Разрешить «Оплату при получении» (подтверждение только владельцем)'));p.append(cashLabel);
+   const invoicePhotoPicker=createAdminPhotoPicker('Выбрать фото к счёту');const invoiceFile=invoicePhotoPicker.input;p.append(invoicePhotoPicker.element);
+   const supportSwitch=createAdminInvoiceSwitch('Добавить кнопку «Поддержка» → личный чат владельца');const supportCheck=supportSwitch.input;p.append(supportSwitch.row);
+   const cashSwitch=createAdminInvoiceSwitch('Разрешить «Оплату при получении» (подтверждение только владельцем)');const cashCheck=cashSwitch.input;p.append(cashSwitch.row);
    const set=document.createElement('button');set.type='button';set.className='primary';set.textContent='Назначить цену и отправить счёт';
    set.addEventListener('click',async()=>{const value=Number(input.value);if(!Number.isSafeInteger(value)||value<1||value>100000){toast('Введите цену от 1 до 100 000 Stars.');return;}if(!confirm('Назначить итоговую цену '+value+' ⭐ и отправить счёт с выбранными параметрами?'))return;set.disabled=true;try{const form=new FormData();form.set('order_id',String(order.id));form.set('price_stars',String(value));form.set('custom_message',invoiceMessage.value.trim());form.set('include_support',String(supportCheck.checked));form.set('allow_cash',String(cashCheck.checked));if(invoiceFile.files?.[0])form.set('attachment',invoiceFile.files[0]);const result=await apiFetch('/api/admin/custom-order-price',{method:'POST',body:form});toast(result.invoice_amount_stars===0?'Цена назначена, заказ оплачен с баланса.':'Цена назначена. Остаток: '+result.invoice_amount_stars+' ⭐');await openAdminOrder(orderId,orderType);await loadAdminOrders();}catch(e){toast(e.message||'Не удалось назначить цену.');}finally{set.disabled=false;}});p.append(set);box.append(p);
   }
@@ -8639,6 +8659,9 @@ html[data-modern-glass="true"] .admin-category-section select {
 .ai-order-composer h4{margin:0}
 .ai-order-composer textarea,.ai-order-composer input[type="file"]{width:100%;box-sizing:border-box}
 .ai-order-composer>button{width:100%;margin-top:4px}
+.ai-photo-picker{display:flex;flex-wrap:wrap;align-items:center;gap:9px;padding:10px 12px;border:1px solid var(--line);border-radius:13px;background:var(--panel2)}
+.ai-photo-picker-button{width:auto!important;min-height:40px;padding:9px 13px!important}
+.ai-photo-picker>small{min-width:0;overflow-wrap:anywhere}
 .ai-invoice-option{display:flex!important;align-items:flex-start;gap:8px;margin:0!important}
 .ai-invoice-option input{flex:0 0 auto;margin-top:3px}
 .ai-order-advice{margin:8px 0 0;color:var(--muted);line-height:1.45}
