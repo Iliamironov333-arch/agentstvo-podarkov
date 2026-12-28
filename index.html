@@ -4264,11 +4264,8 @@ async function chooseConstructorImage(frame){
  },{once:true});
  input.click();
 }
-document.addEventListener('click',event=>{
- const frame=event.target?.closest?.('[data-constructor-image-key]');
- if(!frame||frame.dataset.constructorImageKey==='ribbon:custom'||!isConstructorImageOwner())return;
- event.preventDefault();event.stopPropagation();chooseConstructorImage(frame);
-},true);
+/* Изображения вариантов конструктора — только для просмотра и выбора карточки.
+   Загрузка/замена фотографий доступна исключительно через отдельную панель владельца. */
 function giftBuilderRenderOptions(){
  const groups=[['bright','Яркие'],['pastel','Пастельные'],['warm','Тёплые'],['cold','Холодные'],['metallic','Золотые и серебряные'],['choice','На усмотрение']];
  const colors=[['red','Красный'],['burgundy','Бордовый'],['orange','Оранжевый'],['yellow','Жёлтый'],['green','Зелёный'],['lightblue','Голубой'],['blue','Синий'],['violet','Фиолетовый'],['brown','Коричневый'],['turquoise','Бирюзовый'],['pink','Розовый'],['white','Белый'],['black','Чёрный'],['gray','Серый'],['beige','Бежевый'],['gold','Золотой'],['silver','Серебряный'],['choice','На усмотрение']];
