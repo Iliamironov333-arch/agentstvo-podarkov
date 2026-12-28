@@ -3585,6 +3585,8 @@ function initAdminCategories(){
   <div class="ai-feature-info"><strong>🔇 Ручное ограничение участника</strong><small>Выберите пользователя группы и на какое время запретить ему отправлять сообщения.</small></div>
   <label>Участник группы<select id="aiManualBlockUser"><option value="">Загрузка участников…</option></select></label>
   <label>Срок ограничения<select id="aiManualBlockDuration"><option value="10">10 минут</option><option value="30">30 минут</option><option value="60" selected>1 час</option><option value="180">3 часа</option><option value="360">6 часов</option><option value="720">12 часов</option><option value="1440">1 день</option><option value="4320">3 дня</option><option value="10080">7 дней</option><option value="43200">30 дней</option></select></label>
+  <label>Причина ограничения (необязательно)<textarea id="aiManualBlockReason" rows="2" maxlength="500" placeholder="Например: оскорбление участников группы"></textarea></label>
+  <small class="muted">Если причину не указать, сообщение закончится фразой «Пожалуйста, соблюдайте их!».</small>
   <button class="secondary" type="button" id="aiManualBlockButton" onclick="applyAiManualBlock()">🔒 Запретить отправку сообщений</button>
   <p class="muted" id="aiManualBlockStatus">Список участников формируется по тем, кто уже писал в группе после подключения бота.</p>
  </div>
@@ -8210,13 +8212,13 @@ async function loadAiManualBlockUsers(){
  }catch(error){if(status)status.textContent=error.message||'Не удалось загрузить участников.';}
 }
 async function applyAiManualBlock(){
- const select=document.getElementById('aiManualBlockUser'),duration=document.getElementById('aiManualBlockDuration'),button=document.getElementById('aiManualBlockButton'),status=document.getElementById('aiManualBlockStatus');
- const telegram_id=select?.value||'',minutes=Number(duration?.value||60);
+ const select=document.getElementById('aiManualBlockUser'),duration=document.getElementById('aiManualBlockDuration'),reasonField=document.getElementById('aiManualBlockReason'),button=document.getElementById('aiManualBlockButton'),status=document.getElementById('aiManualBlockStatus');
+ const telegram_id=select?.value||'',minutes=Number(duration?.value||60),reason=String(reasonField?.value||'').trim().slice(0,500);
  if(!telegram_id)return toast('Сначала выберите участника группы.');
  if(!confirm('Запретить выбранному участнику отправлять сообщения на '+(minutes<60?minutes+' мин.':minutes%1440===0?(minutes/1440)+' дн.':(minutes/60)+' ч.')+'?'))return;
  button.disabled=true;button.textContent='Применяем ограничение…';
  try{
-  const result=await apiFetch('/api/admin/ai-manual-restrictions',{method:'POST',body:JSON.stringify({telegram_id,minutes})});
+  const result=await apiFetch('/api/admin/ai-manual-restrictions',{method:'POST',body:JSON.stringify({telegram_id,minutes,reason})});
   const until=new Date(Number(result.until_date)*1000);
   if(status)status.textContent='Ограничение применено к '+(select.selectedOptions?.[0]?.textContent||telegram_id)+'. Автоматически закончится: '+formatDate(until.toISOString())+'.';
   toast('Отправка сообщений ограничена на выбранное время.');
