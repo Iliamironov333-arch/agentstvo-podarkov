@@ -16,7 +16,7 @@ from aiogram.filters import Command, CommandStart
 from aiogram.types import (
     Message, CallbackQuery, PreCheckoutQuery,
     LabeledPrice, InlineKeyboardMarkup, InlineKeyboardButton,
-    WebAppInfo
+    WebAppInfo, MenuButtonDefault
 )
 from dotenv import load_dotenv
 
@@ -524,6 +524,10 @@ def create_app():
 
 async def main():
     init_db()
+    # Убираем список команд и пользовательскую кнопку меню Telegram;
+    # кнопку открытия мини-приложения в сообщении /start это не затрагивает.
+    await bot.set_my_commands([])
+    await bot.set_chat_menu_button(menu_button=MenuButtonDefault())
     runner = web.AppRunner(create_app())
     await runner.setup()
     site = web.TCPSite(runner, API_HOST, API_PORT)
