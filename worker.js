@@ -144,7 +144,7 @@ function promoScopeValues(value) {
 async function getCatalogDiscountCampaign(env,includeInactive=false){
  try{const row=await env.DB.prepare("SELECT value FROM app_settings WHERE key='catalog_discount_campaign'").first();if(!row?.value)return null;const c=JSON.parse(row.value);if(!c||typeof c!=="object")return null;
   const now=Date.now(),start=c.starts_at?Date.parse(String(c.starts_at)):0,end=c.ends_at?Date.parse(String(c.ends_at)):0;
-  if(!includeInactive&&(!c.is_active||!Number.isFinite(start)||!Number.isFinite(end)||now<start||now>=end))return null;
+  if(!includeInactive&&(!c.is_active||!Number.isFinite(start)||!Number.isFinite(end)||now>=end))return null;
   return {...c,product_ids:promoScopeValues(c.product_ids),category_ids:promoScopeValues(c.category_ids)};
  }catch{return null;}
 }
