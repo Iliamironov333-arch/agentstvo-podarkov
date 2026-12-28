@@ -3581,6 +3581,13 @@ function initAdminCategories(){
  <h3>🤖 Центр управления ИИ-модератором</h3>
  <p class="muted">Каждая функция включается отдельно. Переключатель расположен рядом с названием, а подробные параметры открываются своей кнопкой «Настроить».</p>
  <div id="aiBotStatus" class="notice">Загрузка настроек…</div>
+ <div class="ai-feature-card" style="margin:12px 0">
+  <div class="ai-feature-info"><strong>🔇 Ручное ограничение участника</strong><small>Выберите пользователя группы и на какое время запретить ему отправлять сообщения.</small></div>
+  <label>Участник группы<select id="aiManualBlockUser"><option value="">Загрузка участников…</option></select></label>
+  <label>Срок ограничения<select id="aiManualBlockDuration"><option value="10">10 минут</option><option value="30">30 минут</option><option value="60" selected>1 час</option><option value="180">3 часа</option><option value="360">6 часов</option><option value="720">12 часов</option><option value="1440">1 день</option><option value="4320">3 дня</option><option value="10080">7 дней</option><option value="43200">30 дней</option></select></label>
+  <button class="secondary" type="button" id="aiManualBlockButton" onclick="applyAiManualBlock()">🔒 Запретить отправку сообщений</button>
+  <p class="muted" id="aiManualBlockStatus">Список участников формируется по тем, кто уже писал в группе после подключения бота.</p>
+ </div>
  <div class="ai-control-grid">
   <div class="ai-feature-card"><div class="ai-feature-head"><div class="ai-feature-info"><strong>🤖 ИИ-бот</strong><small>Главный выключатель ИИ-помощника и заказов</small></div><label class="ai-switch"><input type="checkbox" id="aiEnabled"><span></span></label><button class="secondary" type="button" onclick="toggleAiSettings('aiGlobalSettings')">Настроить</button></div><div id="aiGlobalSettings" class="ai-feature-settings hidden"><p class="muted">Если выключить, бот перестанет обрабатывать новые сообщения группы. Уже созданные заказы и платежи не затрагиваются.</p></div></div>
   <div class="ai-feature-card"><div class="ai-feature-head"><div class="ai-feature-info"><strong>🛡️ Модерация</strong><small>Проверка сообщений и применение правил</small></div><label class="ai-switch"><input type="checkbox" id="aiModerationEnabled"><span></span></label><button class="secondary" type="button" onclick="toggleAiSettings('aiModerationSettings')">Настроить</button></div><div id="aiModerationSettings" class="ai-feature-settings hidden"><p class="muted">Нарушение удаляется, участнику отправляется предупреждение. При сомнении — только ручная проверка.</p><label>Интервал ответа ИИ, секунд<input id="aiAnswerInterval" type="number" min="5" max="60" value="5"></label></div></div>
@@ -8183,7 +8190,39 @@ async function loadAiBotAdmin(){
   const warningRoot=document.getElementById('aiWarningsList');if(warningRoot){warningRoot.replaceChildren();(warnings.warnings||[]).forEach(x=>{const row=aiAdminNode('div','Предупреждение №'+x.id+' · участник '+x.telegram_id+' · '+formatDate(x.issued_at)+' · активно до '+formatDate(x.active_until)+'\n'+x.reason,'admin-detail-line');if(adminSession?.root_owner&&!x.cancelled_at){const cancel=aiAdminNode('button','Отменить предупреждение','secondary');cancel.addEventListener('click',()=>{if(confirm('Отменить это предупреждение?'))aiAdminAction('cancel_warning',x.id);});row.append(cancel);}warningRoot.append(row);});if(!warnings.warnings?.length)warningRoot.textContent='Предупреждений за последние 60 дней нет.';}
   const questionsRoot=document.getElementById('aiQuestionsList');if(questionsRoot){questionsRoot.replaceChildren();(questions.questions||[]).forEach(x=>{const card=aiAdminNode('div',undefined,'admin-detail-line');card.append(aiAdminNode('div','Вопрос №'+x.id+' · участник '+x.telegram_id+' · '+formatDate(x.created_at)+' · '+x.status));card.append(aiAdminNode('p',x.question));if(x.status==='answered'){card.append(aiAdminNode('p','Ответ владельца: '+(x.answer||''),'muted'));}else if(adminSession?.root_owner){const answer=aiAdminNode('textarea');answer.rows=3;answer.placeholder='Введите ответ для участника';const send=aiAdminNode('button','Отправить ответ в группу','secondary');send.addEventListener('click',async()=>{try{await apiFetch('/api/admin/ai-questions',{method:'POST',body:JSON.stringify({id:x.id,answer:answer.value})});toast('Ответ отправлен в группу.');loadAiBotAdmin();}catch(e){toast(e.message||'Не удалось отправить ответ.');}});card.append(answer,send);}questionsRoot.append(card);});if(!questions.questions?.length)questionsRoot.textContent='Вопросов, ожидающих ответа, нет.';}
   const logsRoot=document.getElementById('aiLogsList');if(logsRoot){logsRoot.replaceChildren();(logs.events||[]).forEach(x=>{const row=aiAdminNode('div',formatDate(x.created_at)+' · '+x.event_type+' · '+(x.target_telegram_id||'—')+' · '+x.severity+'\n'+(x.details_json||''),'admin-detail-line');logsRoot.append(row);});if(!logs.events?.length)logsRoot.textContent='Событий пока нет.';}
+  loadAiManualBlockUsers();
  }catch(e){status.textContent=e.message||'Не удалось загрузить настройки ИИ-модератора.';}
+}
+async function loadAiManualBlockUsers(){
+ const select=document.getElementById('aiManualBlockUser'),status=document.getElementById('aiManualBlockStatus');
+ if(!select)return;
+ try{
+  const data=await apiFetch('/api/admin/ai-manual-restrictions');
+  select.replaceChildren();
+  const placeholder=document.createElement('option');placeholder.value='';
+  placeholder.textContent=data.group_ready?'Выберите участника':'Бот ещё не определил группу';select.append(placeholder);
+  (data.members||[]).forEach(user=>{
+   const option=document.createElement('option');option.value=String(user.telegram_id);
+   const name=[user.first_name,user.last_name].filter(Boolean).join(' ').trim()||'Участник';
+   option.textContent=name+(user.username?' · @'+user.username:'')+' · ID '+user.telegram_id;select.append(option);
+  });
+  if(status)status.textContent=data.group_ready?(data.members?.length?'Найдено участников: '+data.members.length+'. Выберите нужного пользователя.':'Пока нет известных участников. Список появится после сообщений участников в группе.'):'Сначала отправьте любое сообщение в группу, чтобы бот определил её.';
+ }catch(error){if(status)status.textContent=error.message||'Не удалось загрузить участников.';}
+}
+async function applyAiManualBlock(){
+ const select=document.getElementById('aiManualBlockUser'),duration=document.getElementById('aiManualBlockDuration'),button=document.getElementById('aiManualBlockButton'),status=document.getElementById('aiManualBlockStatus');
+ const telegram_id=select?.value||'',minutes=Number(duration?.value||60);
+ if(!telegram_id)return toast('Сначала выберите участника группы.');
+ if(!confirm('Запретить выбранному участнику отправлять сообщения на '+(minutes<60?minutes+' мин.':minutes%1440===0?(minutes/1440)+' дн.':(minutes/60)+' ч.')+'?'))return;
+ button.disabled=true;button.textContent='Применяем ограничение…';
+ try{
+  const result=await apiFetch('/api/admin/ai-manual-restrictions',{method:'POST',body:JSON.stringify({telegram_id,minutes})});
+  const until=new Date(Number(result.until_date)*1000);
+  if(status)status.textContent='Ограничение применено к '+(select.selectedOptions?.[0]?.textContent||telegram_id)+'. Автоматически закончится: '+formatDate(until.toISOString())+'.';
+  toast('Отправка сообщений ограничена на выбранное время.');
+  await loadAiManualBlockUsers();
+ }catch(error){if(status)status.textContent=error.message||'Не удалось применить ограничение.';toast(error.message||'Не удалось применить ограничение.');}
+ finally{button.disabled=false;button.textContent='🔒 Запретить отправку сообщений';}
 }
 async function aiAdminAction(action,id){try{await apiFetch('/api/admin/ai-action',{method:'POST',body:JSON.stringify({action,id})});toast('Действие выполнено.');await loadAiBotAdmin();}catch(e){toast(e.message||'Не удалось выполнить действие.');}}
 async function resumeAiModeration(){try{await apiFetch('/api/admin/ai-bot/settings',{method:'POST',body:JSON.stringify({settings:{resume_moderation:true}})});toast('Модерация возобновлена.');await loadAiBotAdmin();}catch(e){toast(e.message||'Не удалось возобновить модерацию.');}}
