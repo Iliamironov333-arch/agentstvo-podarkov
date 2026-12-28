@@ -2361,7 +2361,7 @@ if(path==="/api/admin/gift-certificates"&&method==="GET"){
           if(name.length<2||!Number.isSafeInteger(percent)||percent<1||percent>90)return json({error:"Укажите название акции и скидку от 1 до 90%."},400,origin);
           if(!starts||!ends||!Number.isFinite(Date.parse(starts))||!Number.isFinite(Date.parse(ends))||Date.parse(starts)>=Date.parse(ends))return json({error:"Укажите корректные даты начала и окончания; окончание должно быть позже начала."},400,origin);
           if(productIds.length||categoryIds.length){
-            const rows=await env.DB.prepare("SELECT id,category FROM products").all(),knownIds=new Set((rows.results||[]).map(x=>String(x.id))),knownCats=new Set((rows.results||[]).map(x=>String(x.category||"")).filter(Boolean));
+            const rows=await env.DB.prepare("SELECT id,category,category_ids FROM products").all(),knownIds=new Set((rows.results||[]).map(x=>String(x.id))),knownCats=new Set();for(const row of rows.results||[]){if(row.category)knownCats.add(String(row.category));try{const cats=JSON.parse(row.category_ids||"[]");if(Array.isArray(cats))cats.forEach(cat=>knownCats.add(String(cat)));}catch{}}
             if(productIds.some(id=>!knownIds.has(id))||categoryIds.some(cat=>!knownCats.has(cat)))return json({error:"В списке есть ID товара или категория, которых нет в каталоге."},400,origin);
           }
           const campaign={name,discount_percent:percent,product_ids:productIds,category_ids:categoryIds,starts_at:starts,ends_at:ends,is_active:active};
