@@ -2608,9 +2608,9 @@ html[data-modern-glass="true"] .announcement-carousel-dots span.active{
   <div class="home-brand-copy"><small>АГЕНТСТВО ПОДАРКОВ</small><h2>Подарки, которые запоминаются 🎁</h2><p>Авторские работы, идеи и особенные подарки — всё в одном месте.</p></div>
   <div id="customerAnnouncements" class="announcement-stack" aria-live="polite"></div>
  </div>
- <section class="home-sale-event" id="homeSaleEvent" aria-label="Новогодняя акция">
-  <div class="home-sale-top"><span class="home-sale-kicker">✨ FIRST EVENT · ОСОБОЕ ПРЕДЛОЖЕНИЕ</span><span class="home-sale-badge">−85%</span></div>
-  <div class="home-sale-copy"><h2>Подарок, который запомнится 🎁</h2><p>Большая праздничная акция: <strong>скидка 85% на всё</strong>. Самое время выбрать что-то особенное.</p></div>
+ <section class="home-sale-event hidden" id="homeSaleEvent" aria-label="Акция каталога">
+  <div class="home-sale-top"><span class="home-sale-kicker">✨ FIRST EVENT · ОСОБОЕ ПРЕДЛОЖЕНИЕ</span><span class="home-sale-badge" id="homeSaleBadge">СКИДКА</span></div>
+  <div class="home-sale-copy"><h2 id="homeSaleTitle">Акция Агентства подарков 🎁</h2><p id="homeSaleDescription">Выберите что-то особенное со скидкой.</p></div>
   <div class="home-sale-count-label"><span class="home-sale-live-dot"></span>До завершения акции</div>
   <div class="home-sale-countdown" role="timer" aria-live="off">
    <div class="home-sale-time"><strong id="homeSaleDays">00</strong><span>дней</span></div><i>:</i>
@@ -2840,6 +2840,22 @@ html[data-modern-glass="true"] .announcement-carousel-dots span.active{
     <button class="primary" type="button" onclick="saveAdminPromo()">Сохранить промокод</button>
    </div>
    <p id="adminPromosStatus" class="notice" aria-live="polite">Список промокодов загружается…</p><div id="adminPromosList"></div>
+  </div>
+  <div class="panel" id="adminCatalogDiscountPanel">
+   <div class="sectionhead"><h3>🏷️ Скидка на каталог</h3><button class="secondary" type="button" onclick="loadAdminCatalogDiscount()">↻ Обновить</button></div>
+   <p class="muted">Создайте отдельную акцию без промокода. Можно применить ко всему каталогу, отдельным товарам или категориям. На главной появится карточка с названием акции и обратным отсчётом до окончания.</p>
+   <div class="admin-user-detail">
+    <label>Название акции<input id="adminCatalogDiscountName" maxlength="100" placeholder="Например, First Event"></label>
+    <label>Скидка, %<input id="adminCatalogDiscountPercent" type="number" min="1" max="90" step="1" value="10"></label>
+    <label>Только ID товаров (через запятую; пусто — любые)<input id="adminCatalogDiscountProductIds" maxlength="2000" placeholder="Например: 0, 12, 25"></label>
+    <label>Только категории (через запятую; пусто — любые)<input id="adminCatalogDiscountCategories" maxlength="1000" placeholder="Например: art, home"></label>
+    <p class="muted">Оба поля пустые — скидка действует на весь каталог. Если заполнено хотя бы одно поле, скидка применяется только к совпадающим товарам или категориям.</p>
+    <label>Начало акции<input id="adminCatalogDiscountStarts" type="datetime-local"></label>
+    <label>Окончание акции<input id="adminCatalogDiscountEnds" type="datetime-local" required></label>
+    <label>Состояние<select id="adminCatalogDiscountActive"><option value="1">Активна</option><option value="0">Отключена</option></select></label>
+    <button class="primary" type="button" onclick="saveAdminCatalogDiscount()">＋ Сохранить скидку на каталог</button>
+   </div>
+   <p id="adminCatalogDiscountStatus" class="notice" aria-live="polite">Загружаем настройки скидки…</p>
   </div>
   <div class="sectionhead"><h3>🛍️ Магазин</h3><span>Товары и каталог</span></div><div class="panel" id="adminCatalogPanel">
    <div class="sectionhead"><h3>🛍️ Каталог и работы</h3><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="secondary" type="button" onclick="newAdminPack()">＋ Новый пак</button><button class="secondary" type="button" onclick="newAdminProduct()">＋ Добавить товар</button></div></div>
@@ -4072,9 +4088,45 @@ function persistCart() {
  localStorage.setItem('gift-cart',JSON.stringify(cart));
 }
 
-const AGENCY_SALE_ENDS_AT=Date.parse('2027-01-01T00:00:00+05:00');
-function isAgencySale85Active(){return Date.now()<AGENCY_SALE_ENDS_AT;}
-function agencySalePrice(price){const n=Number(price);return Number.isFinite(n)&&n>0?Math.max(1,Math.ceil(n*0.15)):price;}
+let catalogDiscountCampaign=null,catalogDiscountTimer=null;
+function isAgencySale85Active(){return false;}
+function agencySalePrice(price){return price;}
+function catalogDiscountApplies(product){
+ const c=catalogDiscountCampaign;if(!c||!c.is_active)return false;
+ const ids=Array.isArray(c.product_ids)?c.product_ids.map(String):[],cats=Array.isArray(c.category_ids)?c.category_ids.map(String):[];
+ if(!ids.length&&!cats.length)return true;
+ const id=String(product?.[0]??product?.id??'');let productCats=[];
+ const raw=product?.category_ids??product?.[4]??product?.category;
+ if(Array.isArray(raw))productCats=raw.map(String);else if(typeof raw==='string'){try{const p=JSON.parse(raw);productCats=Array.isArray(p)?p.map(String):[raw];}catch{productCats=[raw];}}
+ return ids.includes(id)||cats.some(category=>productCats.includes(category));
+}
+function catalogDiscountPrice(price,product){
+ const n=Number(price),percent=catalogDiscountApplies(product)?Math.max(0,Math.min(90,Number(catalogDiscountCampaign?.discount_percent||0))):0;
+ return percent&&Number.isFinite(n)?Math.max(1,Math.ceil(n*(100-percent)/100)):price;
+}
+function catalogDiscountAmountForCart(entries){
+ if(!catalogDiscountCampaign)return 0;
+ return entries.reduce((sum,p)=>sum+(catalogDiscountApplies(p)?Math.max(0,Number(p[2]||0)-Number(catalogDiscountPrice(p[2],p)))*Number(cart[String(p[0])]||0):0),0);
+}
+function initCatalogDiscountWidget(campaign){
+ const root=document.getElementById('homeSaleEvent');if(!root)return;
+ if(catalogDiscountTimer){clearInterval(catalogDiscountTimer);catalogDiscountTimer=null;}
+ if(!campaign){root.classList.add('hidden');return;}
+ const ends=Date.parse(String(campaign.ends_at||'').replace(' ','T')+'Z');
+ if(!Number.isFinite(ends)||ends<=Date.now()){root.classList.add('hidden');return;}
+ root.classList.remove('hidden','is-ended');
+ const name=String(campaign.name||'Акция Агентства подарков');
+ const title=document.getElementById('homeSaleTitle'),badge=document.getElementById('homeSaleBadge'),desc=document.getElementById('homeSaleDescription');
+ if(title)title.textContent=name+' 🎁';if(badge)badge.textContent='−'+Number(campaign.discount_percent||0)+'%';
+ if(desc)desc.textContent='Специальное предложение: скидка '+Number(campaign.discount_percent||0)+'% на '+((campaign.product_ids||[]).length||(campaign.category_ids||[]).length?'выбранные работы':'весь каталог')+'.';
+ const pad=value=>String(value).padStart(2,'0');
+ function tick(){const left=Math.max(0,ends-Date.now()),total=Math.floor(left/1000),days=Math.floor(total/86400),hours=Math.floor(total%86400/3600),minutes=Math.floor(total%3600/60),seconds=total%60;for(const [id,value] of Object.entries({homeSaleDays:days,homeSaleHours:hours,homeSaleMinutes:minutes,homeSaleSeconds:seconds})){const el=document.getElementById(id);if(el)el.textContent=pad(value);}if(left<=0){root.classList.add('is-ended');const label=root.querySelector('.home-sale-count-label');if(label)label.textContent='Акция завершена';const foot=document.getElementById('homeSaleFoot');if(foot)foot.textContent='Спасибо, что были с нами! Следите за новыми предложениями.';if(catalogDiscountTimer)clearInterval(catalogDiscountTimer);catalogDiscountTimer=null;catalogDiscountCampaign=null;drawProducts();drawCart();}}
+ tick();catalogDiscountTimer=setInterval(tick,1000);
+}
+async function loadCatalogDiscountCampaign(){
+ try{const data=await apiFetch('/api/catalog-discount');catalogDiscountCampaign=data.campaign||null;initCatalogDiscountWidget(catalogDiscountCampaign);drawProducts();drawCart();}
+ catch(error){catalogDiscountCampaign=null;initCatalogDiscountWidget(null);}
+}
 function drawProducts() {
  const root = document.getElementById('products');
  const packsSection=document.getElementById('surprisePacksSection');
@@ -4119,7 +4171,7 @@ function drawProducts() {
    el.style.animationDuration=Math.round(uiMotionSettings.cardDuration*speed)+'ms';
    el.style.animationDelay=(uiMotionSettings.cardStagger?Math.round(index*uiMotionSettings.cardInterval*speed):0)+'ms';
   }
-  el.innerHTML = `<div class="art">${p[5]?'<img src="'+p[5]+'" alt="'+escapeHtml(p[1])+'" loading="lazy">':'<span>'+p[3]+'</span>'}</div><div class="productbody"><h3>${escapeHtml(p[1])}</h3><div class="price">${p[2]!=null&&isAgencySale85Active()?`<span class="sale-old-price">${money(p[2])}</span><strong class="sale-new-price">${money(agencySalePrice(p[2]))}</strong>`:`${money(p[2])} ${p[2]!=null?'':''}`}</div><button class="add ${qty?'added':''}" ${p[2]==null?'disabled':''}>${p[2]==null?'Цена уточняется':qty?`В корзине: ${qty}  −`:'＋ В корзину'}</button></div>`;
+  el.innerHTML = `<div class="art">${p[5]?'<img src="'+p[5]+'" alt="'+escapeHtml(p[1])+'" loading="lazy">':'<span>'+p[3]+'</span>'}</div><div class="productbody"><h3>${escapeHtml(p[1])}</h3><div class="price">${p[2]!=null&&catalogDiscountApplies(p)&&Number(catalogDiscountCampaign?.discount_percent||0)>0?`<span class="sale-old-price">${money(p[2])}</span><strong class="sale-new-price">${money(catalogDiscountPrice(p[2],p))}</strong>`:`${money(p[2])} ${p[2]!=null?'':''}`}</div><button class="add ${qty?'added':''}" ${p[2]==null?'disabled':''}>${p[2]==null?'Цена уточняется':qty?`В корзине: ${qty}  −`:'＋ В корзину'}</button></div>`;
   el.addEventListener('click',event=>{if(event.target.closest('button'))return;openProductDetail(p)});
   el.style.cursor='pointer';
 
@@ -4448,9 +4500,9 @@ function openProductDetail(product){
  const description=document.createElement('p');description.className='work-detail-description';description.textContent=product[6]||'Описание этой работы скоро появится.';
  content.append(image,title);
  const price=document.createElement('div');price.className='work-detail-price';
- if(product[2]!=null&&isAgencySale85Active()){
+ if(product[2]!=null&&catalogDiscountApplies(product)&&Number(catalogDiscountCampaign?.discount_percent||0)>0){
   const oldPrice=document.createElement('span');oldPrice.className='sale-old-price';oldPrice.textContent=money(product[2]);
-  const newPrice=document.createElement('strong');newPrice.className='sale-new-price';newPrice.textContent=money(agencySalePrice(product[2]));
+  const newPrice=document.createElement('strong');newPrice.className='sale-new-price';newPrice.textContent=money(catalogDiscountPrice(product[2],product));
   price.append(oldPrice,newPrice);
  }else price.textContent=money(product[2]);
  const actions=document.createElement('div');actions.className='work-detail-actions';
@@ -4625,9 +4677,9 @@ function drawCart() {
   });
  }
  const subtotal = entries.reduce((sum,product) => sum + (Number(product[2]) * Number(cart[String(product[0])] || 0)),0);
- const discountAmount = isAgencySale85Active()?0:(activePromo ? Number(activePromo.discount_stars||0) : 0);
  const builderExtras = window.pendingGiftBundleId ? Math.max(0,Number(window.pendingGiftBundleExtraStars||0)) : 0;
- const saleDiscountAmount=isAgencySale85Active()?Math.floor((subtotal+builderExtras)*0.85):0;
+ const saleDiscountAmount=catalogDiscountAmountForCart(entries);
+ const discountAmount=activePromo?Number(activePromo.discount_stars||0):0;
  const deliveryMethod=document.getElementById('deliveryMethod')?.value==='pickup'?'pickup':'courier';
  const deliveryStars=deliveryMethod==='pickup'?0:Math.max(0,Number(activeDeliveryQuote?.delivery_stars||0));
  const total = Math.max(0,subtotal+builderExtras-saleDiscountAmount-discountAmount+deliveryStars);
@@ -4636,7 +4688,7 @@ function drawCart() {
  if(extrasValue)extrasValue.textContent=money(builderExtras);
 
  document.getElementById('subtotal').textContent = money(subtotal);
- document.getElementById('discount').textContent = isAgencySale85Active()?'-'+money(saleDiscountAmount)+' (скидка 85%)':discountAmount?'-'+money(discountAmount)+' ('+activePromo.code+')':'Нет';
+ document.getElementById('discount').textContent = saleDiscountAmount?'-'+money(saleDiscountAmount)+' ('+Number(catalogDiscountCampaign?.discount_percent||0)+'% · '+String(catalogDiscountCampaign?.name||'акция')+')':discountAmount?'-'+money(discountAmount)+' ('+activePromo.code+')':'0%';
  const pickup=document.getElementById('deliveryMethod')?.value==='pickup';
  document.getElementById('deliveryCost').textContent = pickup ? '0 ⭐ · самовывоз' : activeDeliveryQuote ? Number(activeDeliveryQuote.delivery_stars||0)+' ⭐ · '+Number(activeDeliveryQuote.distance_km||0).toFixed(2)+' км' : 'Ожидает адрес';
  document.getElementById('total').textContent = money(total);
@@ -5255,6 +5307,7 @@ async function saveAdminGroupInvite(){
  finally{if(button)button.disabled=false;}
 }
 async function loadAdminPromos(){
+ loadAdminCatalogDiscount();
  const status=document.getElementById('adminPromosStatus'),root=document.getElementById('adminPromosList');if(!status||!root)return;
  status.textContent='Загружаем промокоды…';root.replaceChildren();
  try{const data=await apiFetch('/api/admin/promos');if(data.migration_pending){status.textContent='Для промокодов требуется миграция 0013_promo_codes.sql.';return;}
@@ -5269,6 +5322,32 @@ async function saveAdminPromo(){
  const parseInput=id=>value(id).split(',').map(item=>item.trim()).filter(Boolean);
  try{await apiFetch('/api/admin/promo-save',{method:'POST',body:JSON.stringify({code:value('adminPromoCode'),discount_percent:Number(value('adminPromoPercent')),max_uses:value('adminPromoMaxUses'),starts_at:value('adminPromoStarts'),ends_at:value('adminPromoEnds'),is_active:value('adminPromoActive')==='1',is_public:value('adminPromoPublic')==='1',product_ids:parseInput('adminPromoProductIds'),category_ids:parseInput('adminPromoCategories')})});toast('Промокод сохранён.');await loadAdminPromos();}
  catch(e){toast(e.message||'Не удалось сохранить промокод.');}finally{if(button)button.disabled=false;}
+}
+async function loadAdminCatalogDiscount(){
+ const status=document.getElementById('adminCatalogDiscountStatus');if(!status)return;
+ status.textContent='Загружаем настройки скидки…';
+ try{
+  const data=await apiFetch('/api/admin/catalog-discount'),c=data.campaign||{};
+  const set=(id,value)=>{const el=document.getElementById(id);if(el)el.value=value??'';};
+  set('adminCatalogDiscountName',c.name||'');set('adminCatalogDiscountPercent',c.discount_percent||10);
+  set('adminCatalogDiscountProductIds',(c.product_ids||[]).join(', '));set('adminCatalogDiscountCategories',(c.category_ids||[]).join(', '));
+  set('adminCatalogDiscountStarts',c.starts_at?String(c.starts_at).replace(' ','T').slice(0,16):'');
+  set('adminCatalogDiscountEnds',c.ends_at?String(c.ends_at).replace(' ','T').slice(0,16):'');
+  set('adminCatalogDiscountActive',String(c.is_active??0));
+  status.textContent=c.name?'Текущая акция: '+c.name+' · '+Number(c.discount_percent||0)+'% · '+(c.is_active?'включена':'отключена')+'.':'Активная скидка на каталог не создана. Сейчас скидка каталога — 0%.';
+ }catch(error){status.textContent=error.message||'Не удалось загрузить скидку каталога.';}
+}
+async function saveAdminCatalogDiscount(){
+ const button=document.querySelector('#adminCatalogDiscountPanel button.primary');if(button)button.disabled=true;
+ const value=id=>document.getElementById(id)?.value||'';
+ const list=id=>value(id).split(',').map(x=>x.trim()).filter(Boolean);
+ const status=document.getElementById('adminCatalogDiscountStatus');
+ try{
+  const result=await apiFetch('/api/admin/catalog-discount',{method:'POST',body:JSON.stringify({name:value('adminCatalogDiscountName'),discount_percent:Number(value('adminCatalogDiscountPercent')),product_ids:list('adminCatalogDiscountProductIds'),category_ids:list('adminCatalogDiscountCategories'),starts_at:value('adminCatalogDiscountStarts'),ends_at:value('adminCatalogDiscountEnds'),is_active:value('adminCatalogDiscountActive')==='1'})});
+  if(status)status.textContent='Скидка «'+result.campaign.name+'» сохранена.';
+  toast('Скидка на каталог сохранена.');await loadAdminCatalogDiscount();await loadCatalogDiscountCampaign();
+ }catch(error){if(status)status.textContent=error.message||'Не удалось сохранить скидку.';toast(error.message||'Не удалось сохранить скидку.');}
+ finally{if(button)button.disabled=false;}
 }
 async function loadAdminAnalytics(){
  const summary=document.getElementById('adminAnalyticsSummary'),daily=document.getElementById('adminAnalyticsDaily');if(!summary||!daily)return;
@@ -8621,34 +8700,7 @@ html[data-modern-glass="true"] .admin-category-section select {
 }
 </style>
 
-<script>
-/* Локальный обратный отсчёт: никаких запросов к серверу каждую секунду. */
-(function(){
- const endAt=Date.parse('2027-01-01T00:00:00+05:00');
- const root=document.getElementById('homeSaleEvent');
- if(!root)return;
- const pad=value=>String(value).padStart(2,'0');
- function tick(){
-  const left=Math.max(0,endAt-Date.now());
-  const total=Math.floor(left/1000);
-  const days=Math.floor(total/86400);
-  const hours=Math.floor(total%86400/3600);
-  const minutes=Math.floor(total%3600/60);
-  const seconds=total%60;
-  const values={homeSaleDays:days,homeSaleHours:hours,homeSaleMinutes:minutes,homeSaleSeconds:seconds};
-  Object.entries(values).forEach(([id,value])=>{const el=document.getElementById(id);if(el)el.textContent=pad(value)});
-  if(left<=0){
-   root.classList.add('is-ended');
-   const label=root.querySelector('.home-sale-count-label');if(label)label.textContent='Акция завершена';
-   const foot=document.getElementById('homeSaleFoot');if(foot)foot.textContent='Спасибо, что были с нами! Следите за новыми предложениями.';
-   const button=root.querySelector('.home-sale-button');if(button)button.textContent='Посмотреть подарки';
-   clearInterval(timer);
-  }
- }
- tick();
- const timer=setInterval(tick,1000);
-})();
-</script>
+<script>(function(){if(typeof loadCatalogDiscountCampaign==='function')loadCatalogDiscountCampaign();})();</script>
 
 <style id="constructor-photo-catalog-square-fix">
 /* Единая квадратная сетка: одинаковые карточки и фотообласти по принципу каталога. */
