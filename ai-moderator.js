@@ -1689,7 +1689,7 @@ async function handleAiAdminRoute(path,method,request,env,telegramId,rootOwner,p
     const body=await aiReadJson(request);
     const target=String(body.telegram_id||"").trim();
     const minutes=Number(body.minutes);
-    if(!/^\\d{5,20}$/.test(target))return aiJson({error:"Выберите участника группы."},400);
+    if(!/^\d{5,20}$/.test(target))return aiJson({error:"Выберите участника группы."},400);
     if(!Number.isSafeInteger(minutes)||minutes<1||minutes>43200)return aiJson({error:"Выберите срок от 1 минуты до 30 дней."},400);
     const settings=await aiSettings(env),chatId=String(settings.group_chat_id||"");
     if(!chatId)return aiJson({error:"Бот ещё не определил группу. Сначала отправьте сообщение в группу."},409);
