@@ -5221,7 +5221,9 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
           }
           if(previous.proposal_pending_customer===true)previous.proposal_pending_customer=false;
           const aiMessages=conversation.filter(m=>m&&["user","assistant","owner"].includes(m.role)).map(m=>({role:m.role==="owner"?"assistant":m.role,content:String(m.content||"").slice(0,1500)})).slice(-24);
-          const result=await createCraftAnswer(env,aiMessages,null,await hasActiveVipSubscription(env,telegramId));
+          const activeVipForCraft=await hasActiveVipSubscription(env,telegramId);
+          const result=await createCraftAnswer(env,aiMessages,null,activeVipForCraft);
+          if(activeVipForCraft)previous.priority_order=true;
            if(result.work_title){subject=result.work_title;previous.work_title=result.work_title;}
            if(result.work_description)previous.work_description=result.work_description;
           const customerMessageCount=conversation.filter(item=>item&&item.role==="user").length;
@@ -5381,7 +5383,10 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
           if(draft.status==="collecting"){
             if(details.proposal_pending_customer===true)details.proposal_pending_customer=false;
             const aiMessages=details.conversation.filter(x=>x&&["user","assistant","owner"].includes(x.role)).slice(-24).map(x=>({role:x.role==="owner"?"assistant":x.role,content:x.content}));
-            const answer=await createCraftAnswer(env,aiMessages,details.constructor_version===2?details:null,await hasActiveVipSubscription(env,telegramId));if(answer.work_title)details.work_title=answer.work_title;if(answer.work_description)details.work_description=answer.work_description;reply=answer.reply;
+            const activeVipForDraft=await hasActiveVipSubscription(env,telegramId);
+            const answer=await createCraftAnswer(env,aiMessages,details.constructor_version===2?details:null,activeVipForDraft);
+            if(activeVipForDraft)details.priority_order=true;
+            if(answer.work_title)details.work_title=answer.work_title;if(answer.work_description)details.work_description=answer.work_description;reply=answer.reply;
             if(answer.ready){
               const estimate=await estimateCustomOrderPrice(env,{source:"miniapp_workshop",conversation:aiMessages,proposal:answer.reply},200);
               estimatedStars=estimate.price_stars;reply=buildCraftOfferReply(reply,estimatedStars);details.concept_selection_pending=true;details.delivery_choice_pending=false;details.proposal_pending_customer=false;
@@ -5722,7 +5727,9 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
               craftReply="Спасибо! Ваше согласие записано. Я передал выбранную концепцию владельцу Агентства для проверки описания и окончательной цены. После подтверждения Вы получите дальнейшие инструкции. ✨";
             }else{
               if(draftDetails.proposal_pending_customer===true)draftDetails.proposal_pending_customer=false;
-              const craftResult = await createCraftAnswer(env, aiMessages, null, await hasActiveVipSubscription(env,telegramId));
+              const activeVipForSupport=await hasActiveVipSubscription(env,telegramId);
+              const craftResult = await createCraftAnswer(env, aiMessages, null, activeVipForSupport);
+              if(activeVipForSupport)draftDetails.priority_order=true;
               if(craftResult.work_title)draftDetails.work_title=craftResult.work_title;if(craftResult.work_description)draftDetails.work_description=craftResult.work_description;
               craftReply=String(craftResult.reply||"");
               if(craftResult.ready){
