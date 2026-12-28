@@ -4088,11 +4088,12 @@ function persistCart() {
  localStorage.setItem('gift-cart',JSON.stringify(cart));
 }
 
-let catalogDiscountCampaign=null,catalogDiscountTimer=null;
+let catalogDiscountCampaign=null,catalogDiscountTimer=null,catalogDiscountStartTimer=null;
 function isAgencySale85Active(){return false;}
 function agencySalePrice(price){return price;}
 function catalogDiscountApplies(product){
  const c=catalogDiscountCampaign;if(!c||!c.is_active)return false;
+ const now=Date.now(),start=Date.parse(String(c.starts_at||'')),end=Date.parse(String(c.ends_at||''));if(!Number.isFinite(start)||!Number.isFinite(end)||now<start||now>=end)return false;
  const ids=Array.isArray(c.product_ids)?c.product_ids.map(String):[],cats=Array.isArray(c.category_ids)?c.category_ids.map(String):[];
  if(!ids.length&&!cats.length)return true;
  const id=String(product?.[0]??product?.id??'');let productCats=[];
@@ -4111,9 +4112,11 @@ function catalogDiscountAmountForCart(entries){
 function initCatalogDiscountWidget(campaign){
  const root=document.getElementById('homeSaleEvent');if(!root)return;
  if(catalogDiscountTimer){clearInterval(catalogDiscountTimer);catalogDiscountTimer=null;}
+ if(catalogDiscountStartTimer){clearTimeout(catalogDiscountStartTimer);catalogDiscountStartTimer=null;}
  if(!campaign){root.classList.add('hidden');return;}
- const ends=Date.parse(String(campaign.ends_at||'').replace(' ','T')+'Z');
- if(!Number.isFinite(ends)||ends<=Date.now()){root.classList.add('hidden');return;}
+ const starts=Date.parse(String(campaign.starts_at||'')),ends=Date.parse(String(campaign.ends_at||''));
+ if(!Number.isFinite(starts)||!Number.isFinite(ends)||ends<=Date.now()){root.classList.add('hidden');return;}
+ if(starts>Date.now()){root.classList.add('hidden');catalogDiscountStartTimer=setTimeout(()=>loadCatalogDiscountCampaign(),Math.min(starts-Date.now()+500,2147480000));return;}
  root.classList.remove('hidden','is-ended');
  const name=String(campaign.name||'Акция Агентства подарков');
  const title=document.getElementById('homeSaleTitle'),badge=document.getElementById('homeSaleBadge'),desc=document.getElementById('homeSaleDescription');
@@ -4688,7 +4691,7 @@ function drawCart() {
  if(extrasValue)extrasValue.textContent=money(builderExtras);
 
  document.getElementById('subtotal').textContent = money(subtotal);
- document.getElementById('discount').textContent = saleDiscountAmount?'-'+money(saleDiscountAmount)+' ('+Number(catalogDiscountCampaign?.discount_percent||0)+'% · '+String(catalogDiscountCampaign?.name||'акция')+')':discountAmount?'-'+money(discountAmount)+' ('+activePromo.code+')':'0%';
+ document.getElementById('discount').textContent = saleDiscountAmount||discountAmount?'-'+money(saleDiscountAmount+discountAmount)+' ('+[saleDiscountAmount?Number(catalogDiscountCampaign?.discount_percent||0)+'% · '+String(catalogDiscountCampaign?.name||'акция'):'',discountAmount?'промокод '+activePromo.code:''].filter(Boolean).join(' + ')+')':'0%';
  const pickup=document.getElementById('deliveryMethod')?.value==='pickup';
  document.getElementById('deliveryCost').textContent = pickup ? '0 ⭐ · самовывоз' : activeDeliveryQuote ? Number(activeDeliveryQuote.delivery_stars||0)+' ⭐ · '+Number(activeDeliveryQuote.distance_km||0).toFixed(2)+' км' : 'Ожидает адрес';
  document.getElementById('total').textContent = money(total);
@@ -5331,8 +5334,8 @@ async function loadAdminCatalogDiscount(){
   const set=(id,value)=>{const el=document.getElementById(id);if(el)el.value=value??'';};
   set('adminCatalogDiscountName',c.name||'');set('adminCatalogDiscountPercent',c.discount_percent||10);
   set('adminCatalogDiscountProductIds',(c.product_ids||[]).join(', '));set('adminCatalogDiscountCategories',(c.category_ids||[]).join(', '));
-  set('adminCatalogDiscountStarts',c.starts_at?String(c.starts_at).replace(' ','T').slice(0,16):'');
-  set('adminCatalogDiscountEnds',c.ends_at?String(c.ends_at).replace(' ','T').slice(0,16):'');
+  const localInput=raw=>{if(!raw)return'';const d=new Date(raw);if(!Number.isFinite(d.getTime()))return'';return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')+'T'+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');};
+  set('adminCatalogDiscountStarts',localInput(c.starts_at));set('adminCatalogDiscountEnds',localInput(c.ends_at));
   set('adminCatalogDiscountActive',String(c.is_active??0));
   status.textContent=c.name?'Текущая акция: '+c.name+' · '+Number(c.discount_percent||0)+'% · '+(c.is_active?'включена':'отключена')+'.':'Активная скидка на каталог не создана. Сейчас скидка каталога — 0%.';
  }catch(error){status.textContent=error.message||'Не удалось загрузить скидку каталога.';}
