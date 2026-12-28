@@ -4672,14 +4672,14 @@ function drawCart() {
     button.dataset.cartProductId=id;button.dataset.cartQty=String(delta);button.setAttribute('aria-label',(delta<0?'Уменьшить':'Увеличить')+' количество: '+product[1]);controls.append(button);
    }
    details.append(controls);
-   const price=document.createElement('b');price.textContent=isAgencySale85Active()?money(agencySalePrice(Number(product[2]))*qty):money(Number(product[2])*qty);
+   const price=document.createElement('b');price.textContent=money(Number(catalogDiscountPrice(Number(product[2]),product))*qty);
    row.append(details,price);root.append(row);
   });
  }
  const subtotal = entries.reduce((sum,product) => sum + (Number(product[2]) * Number(cart[String(product[0])] || 0)),0);
  const builderExtras = window.pendingGiftBundleId ? Math.max(0,Number(window.pendingGiftBundleExtraStars||0)) : 0;
  const saleDiscountAmount=catalogDiscountAmountForCart(entries);
- const discountAmount=activePromo?Number(activePromo.discount_stars||0):0;
+ const discountAmount=activePromo?Math.min(Number(activePromo.discount_stars||0),Math.max(0,Math.floor((subtotal-saleDiscountAmount)*Number(activePromo.discount_percent||0)/100))):0;
  const deliveryMethod=document.getElementById('deliveryMethod')?.value==='pickup'?'pickup':'courier';
  const deliveryStars=deliveryMethod==='pickup'?0:Math.max(0,Number(activeDeliveryQuote?.delivery_stars||0));
  const total = Math.max(0,subtotal+builderExtras-saleDiscountAmount-discountAmount+deliveryStars);
@@ -5343,7 +5343,7 @@ async function saveAdminCatalogDiscount(){
  const list=id=>value(id).split(',').map(x=>x.trim()).filter(Boolean);
  const status=document.getElementById('adminCatalogDiscountStatus');
  try{
-  const result=await apiFetch('/api/admin/catalog-discount',{method:'POST',body:JSON.stringify({name:value('adminCatalogDiscountName'),discount_percent:Number(value('adminCatalogDiscountPercent')),product_ids:list('adminCatalogDiscountProductIds'),category_ids:list('adminCatalogDiscountCategories'),starts_at:value('adminCatalogDiscountStarts'),ends_at:value('adminCatalogDiscountEnds'),is_active:value('adminCatalogDiscountActive')==='1'})});
+  const result=await apiFetch('/api/admin/catalog-discount',{method:'POST',body:JSON.stringify({name:value('adminCatalogDiscountName'),discount_percent:Number(value('adminCatalogDiscountPercent')),product_ids:list('adminCatalogDiscountProductIds'),category_ids:list('adminCatalogDiscountCategories'),starts_at:value('adminCatalogDiscountStarts')?new Date(value('adminCatalogDiscountStarts')).toISOString():'',ends_at:value('adminCatalogDiscountEnds')?new Date(value('adminCatalogDiscountEnds')).toISOString():'',is_active:value('adminCatalogDiscountActive')==='1'})});
   if(status)status.textContent='Скидка «'+result.campaign.name+'» сохранена.';
   toast('Скидка на каталог сохранена.');await loadAdminCatalogDiscount();await loadCatalogDiscountCampaign();
  }catch(error){if(status)status.textContent=error.message||'Не удалось сохранить скидку.';toast(error.message||'Не удалось сохранить скидку.');}
