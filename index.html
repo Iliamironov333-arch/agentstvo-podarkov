@@ -2861,7 +2861,7 @@ html[data-modern-glass="true"] .announcement-carousel-dots span.active{
     <input type="hidden" id="adminProductId">
     <label>Название<input id="adminProductTitle" maxlength="120" placeholder="Название работы"></label>
     <label>Описание<textarea id="adminProductDescription" rows="3" maxlength="2000" placeholder="Расскажите о работе"></textarea></label>
-    <input type="hidden" id="adminProductImageUrl"><div class="ai-photo-picker"><button class="secondary ai-photo-picker-button" type="button" onclick="document.getElementById('adminProductImage').click()">📷 Прикрепить фото</button><input id="adminProductImage" type="file" accept="image/*" multiple hidden onchange="previewAdminProductImage(this);document.getElementById('adminProductImagePickerName').textContent=this.files?.length?'Выбрано фотографий: '+this.files.length:'Фото не выбраны'"><small id="adminProductImagePickerName" class="muted">Фото не выбраны</small><small class="muted">Можно выбрать несколько фотографий. Перетаскивайте снимки в ленте, чтобы изменить порядок; кнопка «Убрать» удаляет снимок.</small></div><div id="adminProductImagePreviewBox" class="admin-product-images-preview"></div>
+    <input type="hidden" id="adminProductImageUrl"><div class="ai-photo-picker"><button class="secondary ai-photo-picker-button" type="button" onclick="document.getElementById('adminProductImage').click()">📷 Прикрепить фото</button><input id="adminProductImage" type="file" accept="image/*" multiple hidden onchange="previewAdminProductImage(this)"><small id="adminProductImagePickerName" class="muted">Фото не выбраны</small><small class="muted">Можно выбрать несколько фотографий. Перетаскивайте снимки в ленте, чтобы изменить порядок; кнопка «Убрать» удаляет снимок.</small></div><div id="adminProductImagePreviewBox" class="admin-product-images-preview"></div>
     <input type="hidden" id="adminProductCategory">
     <div class="admin-product-category-picker">
      <span class="admin-product-category-title">Категория товара</span>
@@ -6508,7 +6508,9 @@ function renderAdminProductImagePreviews(){
  });
 }
 function previewAdminProductImage(input){
- for(const file of Array.from(input?.files||[])){if(file.type&&!file.type.startsWith('image/')){toast('Пропущен файл, который не является изображением.');continue;}adminProductImages.push({file,previewUrl:URL.createObjectURL(file),url:''});}
+ const files=Array.from(input?.files||[]);
+ for(const file of files){if(file.type&&!file.type.startsWith('image/')){toast('Пропущен файл, который не является изображением.');continue;}adminProductImages.push({file,previewUrl:URL.createObjectURL(file),url:''});}
+ const name=document.getElementById('adminProductImagePickerName');if(name)name.textContent=adminProductImages.length?'Добавлено фотографий: '+adminProductImages.length:'Фото не выбраны';
  if(input)input.value='';renderAdminProductImagePreviews();
 }
 function removeAdminProductImage(index){const item=adminProductImages[index];if(item?.previewUrl)URL.revokeObjectURL(item.previewUrl);adminProductImages.splice(index,1);renderAdminProductImagePreviews();}
@@ -6805,6 +6807,7 @@ function newAdminProduct(){
  document.getElementById('adminProductTitle').value='';
  document.getElementById('adminProductDescription').value='';
  resetAdminProductImage([]);
+ const pickerName=document.getElementById('adminProductImagePickerName');if(pickerName)pickerName.textContent='Фото не выбраны';
  document.getElementById('adminProductCategory').value='[]';
  renderAdminProductCategoryChoices([]);
  document.getElementById('adminProductNewCategory').value='';
@@ -6819,6 +6822,7 @@ function editAdminProduct(product){
  document.getElementById('adminProductTitle').value=product.title||'';
  document.getElementById('adminProductDescription').value=product.description||'';
  resetAdminProductImage(Array.isArray(product.image_urls)&&product.image_urls.length?product.image_urls:(product.image_url?[product.image_url]:[]));
+ const pickerName=document.getElementById('adminProductImagePickerName');if(pickerName)pickerName.textContent=adminProductImages.length?'Уже добавлено фотографий: '+adminProductImages.length:'Фото не выбраны';
  const selectedCategories=Array.isArray(product.category_ids)?product.category_ids:readAdminProductCategories(product.category_ids||'');
  if(!selectedCategories.length&&product.category)selectedCategories.push(/^art$/i.test(String(product.category))?'art':String(product.category));
  document.getElementById('adminProductCategory').value=JSON.stringify(selectedCategories);
