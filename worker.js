@@ -4699,6 +4699,15 @@ bundle.source="miniapp_workshop";bundle.summary=notificationBody;bundle.estimate
         return json({ok:true,reply,updated,bundle:currentBundle},200,origin);
       }
 
+      if (path === "/api/delivery/quote" && method === "POST") {
+        const body=await readJson(request);
+        const address=String(body.address||"").trim().slice(0,350);
+        try{
+          const quote=await calculateDeliveryQuote(address,false,{latitude:Number(body.latitude),longitude:Number(body.longitude)});
+          return json({ok:true,...quote},200,origin);
+        }catch(error){return json({error:error.message||"Не удалось рассчитать доставку."},400,origin);}
+      }
+
       if (path === "/api/orders" && method === "POST") {
         const body = await readJson(request);
         if (!Array.isArray(body.items) || !body.items.length || body.items.length > 43) return json({ error: "Корзина пуста или некорректна" }, 400, origin);
@@ -4723,6 +4732,7 @@ bundle.source="miniapp_workshop";bundle.summary=notificationBody;bundle.estimate
         const priorityOrder = body.priority_order === true;
         const activeVipForOrder = await env.DB.prepare("SELECT 1 AS active FROM vip_subscriptions WHERE telegram_id=? AND status='active' AND (expires_at IS NULL OR expires_at>CURRENT_TIMESTAMP) LIMIT 1").bind(telegramId).first();
         if ((priorityDelivery || priorityOrder) && !activeVipForOrder) return json({error:"Приоритетная доставка и приоритетная обработка доступны только с действующей VIP-подпиской."},403,origin);
+        if (checkoutPackaging==="premium" && !activeVipForOrder) return json({error:"Премиум-упаковка доступна только с действующей VIP-подпиской."},403,origin);
         if (deliveryMethod === "courier" && deliveryAddress.length < 8) return json({error:"Перед оформлением укажите адрес доставки в Екатеринбурге."},400,origin);
         const catalog = await getProducts(env);
         const visibleCatalog=catalog;
