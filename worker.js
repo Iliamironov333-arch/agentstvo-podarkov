@@ -143,7 +143,7 @@ function promoScopeValues(value) {
 }
 async function getCatalogDiscountCampaign(env,includeInactive=false){
  try{const row=await env.DB.prepare("SELECT value FROM app_settings WHERE key='catalog_discount_campaign'").first();if(!row?.value)return null;const c=JSON.parse(row.value);if(!c||typeof c!=="object")return null;
-  const now=Date.now(),start=c.starts_at?Date.parse(String(c.starts_at).replace(" ","T")+"Z"):0,end=c.ends_at?Date.parse(String(c.ends_at).replace(" ","T")+"Z"):0;
+  const now=Date.now(),start=c.starts_at?Date.parse(String(c.starts_at)):0,end=c.ends_at?Date.parse(String(c.ends_at)):0;
   if(!includeInactive&&(!c.is_active||!Number.isFinite(start)||!Number.isFinite(end)||now<start||now>=end))return null;
   return {...c,product_ids:promoScopeValues(c.product_ids),category_ids:promoScopeValues(c.category_ids)};
  }catch{return null;}
@@ -2354,11 +2354,11 @@ if(path==="/api/admin/gift-certificates"&&method==="GET"){
         }
         if(path==="/api/admin/catalog-discount"&&method==="POST"){
           const body=await readJson(request),name=String(body.name||"").trim().slice(0,100),percent=Number(body.discount_percent);
-          const starts=typeof body.starts_at==="string"&&body.starts_at.trim()?body.starts_at.trim().replace("T"," ").slice(0,19):"";
-          const ends=typeof body.ends_at==="string"&&body.ends_at.trim()?body.ends_at.trim().replace("T"," ").slice(0,19):"";
+          const starts=typeof body.starts_at==="string"&&body.starts_at.trim()?new Date(body.starts_at).toISOString():"";
+          const ends=typeof body.ends_at==="string"&&body.ends_at.trim()?new Date(body.ends_at).toISOString():"";
           const productIds=promoScopeValues(body.product_ids),categoryIds=promoScopeValues(body.category_ids),active=body.is_active===true?1:0;
           if(name.length<2||!Number.isSafeInteger(percent)||percent<1||percent>90)return json({error:"Укажите название акции и скидку от 1 до 90%."},400,origin);
-          if(!starts||!ends||!Number.isFinite(Date.parse(starts.replace(" ","T")+"Z"))||!Number.isFinite(Date.parse(ends.replace(" ","T")+"Z"))||Date.parse(starts.replace(" ","T")+"Z")>=Date.parse(ends.replace(" ","T")+"Z"))return json({error:"Укажите корректные даты начала и окончания; окончание должно быть позже начала."},400,origin);
+          if(!starts||!ends||!Number.isFinite(Date.parse(starts))||!Number.isFinite(Date.parse(ends))||Date.parse(starts)>=Date.parse(ends))return json({error:"Укажите корректные даты начала и окончания; окончание должно быть позже начала."},400,origin);
           if(productIds.length||categoryIds.length){
             const rows=await env.DB.prepare("SELECT id,category FROM products").all(),knownIds=new Set((rows.results||[]).map(x=>String(x.id))),knownCats=new Set((rows.results||[]).map(x=>String(x.category||"")).filter(Boolean));
             if(productIds.some(id=>!knownIds.has(id))||categoryIds.some(cat=>!knownCats.has(cat)))return json({error:"В списке есть ID товара или категория, которых нет в каталоге."},400,origin);
