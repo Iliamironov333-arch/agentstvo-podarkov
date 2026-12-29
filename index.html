@@ -3101,7 +3101,7 @@ html[data-modern-glass="true"] .announcement-carousel-dots span.active{
   <div class="builder-divider"></div><h3>Упаковка</h3><p class="muted">Выберите оформление готовой работы.</p>
   <div id="giftBuilderPackaging" class="builder-card-grid">
    <button type="button" class="builder-card" data-packaging="basic" onclick="giftBuilderChoosePackaging('basic')"><div class="builder-photo-placeholder" data-constructor-image-key="packaging:basic"></div><b>Базовая упаковка</b></button>
-   <button type="button" class="builder-card" data-packaging="premium" onclick="giftBuilderChoosePackaging('premium')"><div class="builder-photo-placeholder" data-constructor-image-key="packaging:premium"></div><b>Премиум упаковка</b><small>🔒 Только для подписчиков VIP</small></button>
+   <button type="button" class="builder-card" data-packaging="premium" onclick="giftBuilderChoosePackaging('premium')"><div class="builder-photo-placeholder" data-constructor-image-key="packaging:premium"></div><b>Премиум упаковка</b></button>
   </div>
   <div id="giftBuilderPremiumOptions" class="builder-premium-panel hidden"><h4>Бумага</h4><div id="giftBuilderPaperOptions" class="builder-card-grid">
    <button type="button" class="builder-card" data-paper="dots" onclick="giftBuilderChoosePaper('dots')"><div class="builder-photo-placeholder" data-constructor-image-key="paper:dots"></div><b>В горошек</b></button>
@@ -3145,7 +3145,7 @@ html[data-modern-glass="true"] .announcement-carousel-dots span.active{
   <h3>🎁 Упаковка и сроки</h3><p class="muted">Выберите оформление заказа и желаемую дату готовности.</p>
   <div class="builder-card-grid" id="cartPackagingOptions">
    <button type="button" class="builder-card selected" data-cart-packaging="basic" onclick="cartChoosePackaging('basic')"><div class="builder-photo-placeholder" data-constructor-image-key="packaging:basic"></div><b>Базовая упаковка</b></button>
-   <button type="button" class="builder-card" data-cart-packaging="premium" onclick="cartChoosePackaging('premium')"><div class="builder-photo-placeholder" data-constructor-image-key="packaging:premium"></div><b>Премиум упаковка</b><small>🔒 Только для подписчиков VIP</small></button>
+   <button type="button" class="builder-card" data-cart-packaging="premium" onclick="cartChoosePackaging('premium')"><div class="builder-photo-placeholder" data-constructor-image-key="packaging:premium"></div><b>Премиум упаковка</b></button>
   </div>
   <div id="cartPremiumPackaging" class="builder-premium-panel hidden"><h4>Бумага</h4><div class="builder-card-grid">
    <button type="button" class="builder-card" data-cart-paper="dots" onclick="cartChoosePaper('dots')"><div class="builder-photo-placeholder" data-constructor-image-key="paper:dots"></div><b>В горошек</b></button>
@@ -3265,6 +3265,7 @@ html[data-modern-glass="true"] .announcement-carousel-dots span.active{
 <section id="vipPlansView" class="hidden">
  <div class="sectionhead"><h2>✨ Выбор тарифа VIP</h2><button class="secondary" onclick="showView('vipView')">← Назад</button></div>
  <div class="hero"><small>Отдельное окно выбора</small><h2>👑 Тарифы подписки</h2><p>Оплата через Telegram Stars или внутренний баланс. VIP включится после подтверждения платежа.</p></div>
+ <div class="panel"><h3>🌟 Пробный VIP</h3><div class="price">100 ⭐ <small>5 дней доступа</small></div><p class="muted">Попробуйте преимущества VIP в течение пяти дней.</p><button class="primary" style="width:100%" onclick="subscribeVip('trial')">Подключить пробный VIP</button></div>
  <div class="panel"><h3>✨ VIP на месяц</h3><div class="price">500 ⭐ <small>30 дней доступа</small></div><p class="muted">Все преимущества VIP в течение 30 дней.</p><button class="primary" style="width:100%" onclick="subscribeVip('subscription')">Оформить VIP на месяц</button></div>
  <div class="panel"><h3>♾️ VIP навсегда</h3><div class="price">2 000 ⭐ <small>без ограничения срока</small></div><p class="muted">Постоянный VIP-статус без необходимости продления.</p><button class="primary" style="width:100%" onclick="subscribeVip('lifetime')">Купить VIP навсегда</button></div>
  <div class="panel"><p class="muted">Если подписка уже активна, повторная покупка заблокирована до её окончания. Автоматического списания Stars нет.</p></div>
@@ -4357,8 +4358,21 @@ function giftBuilderFinishStep(){
 }
 function giftBuilderPrevStep(){if(giftBuilderStep>1){giftBuilderStep--;window.giftBuilderCanForward=true;window.giftBuilderQuestion=0;giftBuilderShowQuestion(0);giftBuilderUpdateStep();window.scrollTo({top:0,behavior:'smooth'});}}
 function giftBuilderForwardStep(){if(window.giftBuilderCanForward&&giftBuilderStep<4){giftBuilderStep++;window.giftBuilderCanForward=false;window.giftBuilderQuestion=0;giftBuilderShowQuestion(0);giftBuilderUpdateStep();window.scrollTo({top:0,behavior:'smooth'});}}
+function showVipRequiredPopup(){
+ document.querySelectorAll('.seasonal-vip-overlay,.pack-reveal-overlay').forEach(node=>node.remove());
+ const season=getActiveSeasonForEffects(),overlay=document.createElement('div');overlay.className='seasonal-vip-overlay';overlay.dataset.season=season;overlay.setAttribute('role','presentation');
+ const panel=document.createElement('div');panel.className='seasonal-vip-panel';panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-labelledby','vipRequiredTitle');
+ const crown=document.createElement('span');crown.className='seasonal-vip-crown';crown.textContent='👑';
+ const heading=document.createElement('h2');heading.id='vipRequiredTitle';heading.textContent='Премиум-упаковка с VIP';
+ const note=document.createElement('p');note.textContent='Откройте особое оформление подарков и дополнительные возможности Агентства.';
+ const benefits=document.createElement('div');benefits.style.cssText='display:grid;gap:9px;text-align:left;margin:16px 0';
+ ['🎀 Премиум-упаковка и эксклюзивное оформление','🤖 Agent Pro и более интересные идеи','✨ Более детализированное выполнение','⚡ Приоритетное обслуживание и кэшбэк 5%'].forEach(label=>{const item=document.createElement('div');item.textContent=label;item.style.cssText='padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);font-weight:650';benefits.append(item);});
+ const cta=document.createElement('button');cta.type='button';cta.className='primary';cta.textContent='Посмотреть тарифы VIP';cta.addEventListener('click',()=>{overlay.remove();showView('vipPlansView');});
+ const later=document.createElement('button');later.type='button';later.className='secondary';later.style.cssText='width:100%;margin-top:8px';later.textContent='Позже';later.addEventListener('click',()=>overlay.remove());
+ panel.append(crown,heading,note,benefits,cta,later);overlay.append(panel);overlay.addEventListener('click',event=>{if(event.target===overlay)overlay.remove()});document.body.append(overlay);requestAnimationFrame(()=>overlay.classList.add('shown'));
+}
 function giftBuilderChoosePackaging(value){
- if(value==='premium'&&!(vipStatusVerified&&vipActive)){toast('Премиум-упаковка доступна только с действующей VIP-подпиской.');showView('vipView');return;}
+ if(value==='premium'&&!(vipStatusVerified&&vipActive)){showVipRequiredPopup();return;}
  window.giftBuilderSelections.packaging=value;document.querySelectorAll('[data-packaging]').forEach(button=>button.classList.toggle('selected',button.dataset.packaging===value));
  const panel=document.getElementById('giftBuilderPremiumOptions');if(panel){panel.classList.toggle('hidden',value!=='premium');if(value==='premium')panel.scrollIntoView({behavior:'smooth',block:'nearest'});}
 }
@@ -6742,7 +6756,7 @@ function showVipPurchaseReveal(planType){
  const crown=document.createElement('span');crown.className='seasonal-vip-crown';crown.textContent='👑';
  const sparkles=document.createElement('div');sparkles.className='seasonal-vip-sparkles';sparkles.textContent=({autumn:'🍂 ✨ 🍁',winter:'❄️ ✨ 🎄',spring:'🌷 ✨ 🐣',summer:'🌊 ✨ ☀️'})[season];
  const heading=document.createElement('h2');heading.id='vipPurchaseRevealTitle';heading.textContent='Добро пожаловать в VIP!';
- const note=document.createElement('p');note.textContent=planType==='lifetime'?'VIP навсегда успешно оформлен!':'VIP-подписка на 30 дней успешно оформлена!';
+ const note=document.createElement('p');note.textContent=planType==='lifetime'?'VIP навсегда успешно оформлен!':planType==='trial'?'Пробный VIP на 5 дней успешно оформлен!':'VIP-подписка на 30 дней успешно оформлена!';
  const detail=document.createElement('p');detail.textContent='Вам открыты особые возможности Агентства подарков. Спасибо за поддержку! 💛';
  const close=document.createElement('button');close.type='button';close.className='primary';close.textContent='Отлично!';close.addEventListener('click',()=>overlay.remove());
  panel.append(crown,sparkles,heading,note,detail,close);overlay.append(panel);overlay.addEventListener('click',event=>{if(event.target===overlay)overlay.remove()});document.body.append(overlay);requestAnimationFrame(()=>overlay.classList.add('shown'));
@@ -7270,7 +7284,7 @@ async function subscribeVip(planType) {
 }
 
 function openVipPlans(){showView('vipPlansView');loadVip();}
-async function loadVip(){const el=document.getElementById('vipStatus');if(!initData)return;try{const d=await apiFetch('/api/vip'),v=d.vip;setVipUi(!!v,true);if(el)el.textContent=v?`VIP активен: ${v.plan_type==='lifetime'?'навсегда':'на 30 дней'}${v.expires_at?' · до '+formatDate(v.expires_at):''}.`:'Активной подписки нет. Выберите тариф, когда будете готовы.';const summary=document.getElementById('vipManageSummary');if(summary)summary.textContent=v?(v.plan_type==='lifetime'?'У вас постоянный VIP-доступ.':'Подписка действует до '+formatDate(v.expires_at)+'. Автопродление выключено.'):'Сейчас у вас нет активной VIP-подписки.';const buy=document.querySelector('#vipView button[onclick="openVipPlans()"]');if(buy)buy.textContent=v?'Тарифы после окончания текущей подписки':'✨ Выбрать тариф / оформить VIP';document.querySelectorAll('#vipPlansView button[onclick^="subscribeVip"]').forEach(button=>{if(!button.dataset.defaultLabel)button.dataset.defaultLabel=button.textContent;button.disabled=!!v;button.textContent=v?'Доступно после окончания VIP':button.dataset.defaultLabel;});}catch(e){if(el)el.textContent='Не удалось загрузить статус VIP: '+e.message;setVipUi(vipActive,false);}}
+async function loadVip(){const el=document.getElementById('vipStatus');if(!initData)return;try{const d=await apiFetch('/api/vip'),v=d.vip;setVipUi(!!v,true);if(el)el.textContent=v?`VIP активен: ${v.plan_type==='lifetime'?'навсегда':v.is_trial?'пробный · 5 дней':'на 30 дней'}${v.expires_at?' · до '+formatDate(v.expires_at):''}.`:'Активной подписки нет. Выберите тариф, когда будете готовы.';const summary=document.getElementById('vipManageSummary');if(summary)summary.textContent=v?(v.plan_type==='lifetime'?'У вас постоянный VIP-доступ.':(v.is_trial?'Пробный доступ':'Подписка')+' действует до '+formatDate(v.expires_at)+'. Автопродление выключено.'):'Сейчас у вас нет активной VIP-подписки.';const buy=document.querySelector('#vipView button[onclick="openVipPlans()"]');if(buy)buy.textContent=v?'Тарифы после окончания текущей подписки':'✨ Выбрать тариф / оформить VIP';document.querySelectorAll('#vipPlansView button[onclick^="subscribeVip"]').forEach(button=>{if(!button.dataset.defaultLabel)button.dataset.defaultLabel=button.textContent;button.disabled=!!v;button.textContent=v?'Доступно после окончания VIP':button.dataset.defaultLabel;});}catch(e){if(el)el.textContent='Не удалось загрузить статус VIP: '+e.message;setVipUi(vipActive,false);}}
 
 let supportConversations = [];
 let supportTitleGeneratingConversationId=null;
@@ -7747,7 +7761,7 @@ async function applyPromoCode(){
 }
 let cartCheckoutPrefs={packaging:'basic',paper:'',ribbon:'',custom_ribbon:''};
 function cartCheckoutSetMinDate(){const input=document.getElementById('cartDesiredDate');if(!input){updateOrderDeadlineHints();return;}const min=orderMinimumDateValue();input.min=min;if(!input.value||input.value<min)input.value=min;updateOrderDeadlineHints();}
-function cartChoosePackaging(value){if(value==='premium'&&!(vipStatusVerified&&vipActive)){toast('Премиум-упаковка доступна только с действующей VIP-подпиской.');showView('vipView');return;}cartCheckoutPrefs.packaging=value;document.querySelectorAll('[data-cart-packaging]').forEach(b=>b.classList.toggle('selected',b.dataset.cartPackaging===value));document.getElementById('cartPremiumPackaging')?.classList.toggle('hidden',value!=='premium');}
+function cartChoosePackaging(value){if(value==='premium'&&!(vipStatusVerified&&vipActive)){showVipRequiredPopup();return;}cartCheckoutPrefs.packaging=value;document.querySelectorAll('[data-cart-packaging]').forEach(b=>b.classList.toggle('selected',b.dataset.cartPackaging===value));document.getElementById('cartPremiumPackaging')?.classList.toggle('hidden',value!=='premium');}
 function cartChoosePaper(value){cartCheckoutPrefs.paper=value;document.querySelectorAll('[data-cart-paper]').forEach(b=>b.classList.toggle('selected',b.dataset.cartPaper===value));}
 function cartChooseRibbon(value){cartCheckoutPrefs.ribbon=value;document.querySelectorAll('[data-cart-ribbon]').forEach(b=>b.classList.toggle('selected',b.dataset.cartRibbon===value));document.getElementById('cartCustomRibbonWrap')?.classList.toggle('hidden',value!=='custom');}
 function cartCheckoutGetPreferences(){return {...cartCheckoutPrefs,custom_ribbon:cartCheckoutPrefs.ribbon==='custom'?(document.getElementById('cartCustomRibbon')?.value.trim()||''):'',desired_date:document.getElementById('cartDesiredDate')?.value||''};}
@@ -8832,6 +8846,14 @@ body.season-spring{--vip-campaign-surface-a:#fbfff7;--vip-campaign-surface-b:#e5
 body.season-summer{--vip-campaign-surface-a:#fffdf1;--vip-campaign-surface-b:#f8e9c5;--vip-campaign-edge:#ead7a6;--vip-campaign-glow:rgba(235,185,91,.25);--vip-campaign-text:#4b3a20;--vip-campaign-muted:#88754f;--vip-campaign-accent:#a36d1e;--vip-campaign-chip:#fff8df;--vip-campaign-card:rgba(255,255,255,.7);--vip-campaign-icon-bg:#fff0c9;--vip-campaign-close-bg:rgba(255,255,255,.82);--vip-campaign-ring-track:rgba(163,109,30,.18);--vip-campaign-count-inner:#fffdf1;--vip-campaign-button-a:#c28a2f;--vip-campaign-button-b:#f0c66f;--vip-campaign-button-text:#49300f;--vip-campaign-button-shadow:rgba(163,109,30,.18)}
 @media(max-height:700px){#agencyVipEntryCampaign .vip-campaign-card{padding:12px 15px 11px;border-radius:21px}#agencyVipEntryCampaign .vip-campaign-kicker{margin-bottom:6px;padding:5px 9px}#agencyVipEntryCampaign h2{font-size:clamp(21px,5vw,27px);margin-bottom:5px}#agencyVipEntryCampaign .vip-campaign-lead{font-size:11px;margin-bottom:6px}#agencyVipEntryCampaign .vip-campaign-benefits{gap:4px;margin:5px 0 7px}#agencyVipEntryCampaign .vip-campaign-benefit{padding:5px 8px;grid-template-columns:27px minmax(0,1fr);gap:7px}#agencyVipEntryCampaign .vip-campaign-benefit>span{width:26px;height:26px;font-size:14px}#agencyVipEntryCampaign .vip-campaign-benefit strong{font-size:10.5px}#agencyVipEntryCampaign .vip-campaign-benefit small{font-size:9px;line-height:1.2}#agencyVipEntryCampaign .vip-campaign-cta{min-height:40px}#agencyVipEntryCampaign .vip-campaign-foot{font-size:8px;margin-top:5px}}
 @media(prefers-reduced-motion:reduce){#agencyVipEntryCampaign *{transition:none!important}}
+/* Readable, shorter VIP entry promotion. */
+ #agencyVipEntryCampaign .vip-campaign-lead{font-size:14px;line-height:1.45;margin-bottom:12px}
+ #agencyVipEntryCampaign .vip-campaign-benefits{gap:8px;margin:9px 0 14px}
+ #agencyVipEntryCampaign .vip-campaign-benefit{grid-template-columns:36px minmax(0,1fr);gap:10px;padding:10px 11px}
+ #agencyVipEntryCampaign .vip-campaign-benefit>span{width:34px;height:34px;font-size:19px}
+ #agencyVipEntryCampaign .vip-campaign-benefit strong{font-size:13px;line-height:1.3}
+ #agencyVipEntryCampaign .vip-campaign-benefit small{font-size:11.5px;line-height:1.35}
+ @media(max-height:700px){#agencyVipEntryCampaign .vip-campaign-card{padding:12px 15px 11px}#agencyVipEntryCampaign .vip-campaign-lead{font-size:12px}#agencyVipEntryCampaign .vip-campaign-benefit{padding:7px 9px}#agencyVipEntryCampaign .vip-campaign-benefit strong{font-size:12px}#agencyVipEntryCampaign .vip-campaign-benefit small{font-size:10.5px}}
 </style>
 <div id="agencyVipEntryCampaign" role="dialog" aria-modal="true" aria-labelledby="agencyVipCampaignTitle" aria-describedby="agencyVipCampaignDescription">
  <div class="vip-campaign-card">
@@ -8840,13 +8862,11 @@ body.season-summer{--vip-campaign-surface-a:#fffdf1;--vip-campaign-surface-b:#f8
   <h2 id="agencyVipCampaignTitle">Откройте больше с VIP 👑</h2>
   <p class="vip-campaign-lead" id="agencyVipCampaignDescription">Больше творческих возможностей, внимательнее проработанные авторские работы и особые условия обслуживания.</p>
   <div class="vip-campaign-benefits">
-   <div class="vip-campaign-benefit"><span>🎨</span><div><strong>Более интересные идеи</strong><small>Agent Pro предлагает более оригинальные и продуманные концепции поделок.</small></div></div>
-   <div class="vip-campaign-benefit"><span>✨</span><div><strong>Более качественное выполнение</strong><small>Дополнительное внимание к композиции, аккуратности и индивидуальным деталям.</small></div></div>
-   <div class="vip-campaign-benefit"><span>🚀</span><div><strong>Приоритет выполнения</strong><small>Повышенный приоритет VIP-заказов при рассмотрении и планировании.</small></div></div>
-   <div class="vip-campaign-benefit"><span>📅</span><div><strong>Более короткий минимальный срок</strong><small>Оформление возможно минимум за 3 дня вместо 5.</small></div></div>
-   <div class="vip-campaign-benefit"><span>🎁</span><div><strong>Премиум-упаковка и другие привилегии</strong><small>Особенное оформление, кэшбэк 5% и расширенный Agent Pro.</small></div></div>
+   <div class="vip-campaign-benefit"><span>🎨</span><div><strong>Более интересные идеи</strong><small>Эксклюзивные концепции от Agent Pro.</small></div></div>
+   <div class="vip-campaign-benefit"><span>✨</span><div><strong>Качество и приоритет</strong><small>Детализированные работы и приоритетное обслуживание.</small></div></div>
+   <div class="vip-campaign-benefit"><span>🎁</span><div><strong>Премиум-возможности</strong><small>Особая упаковка, кэшбэк 5% и срок от 3 дней.</small></div></div>
   </div>
-  <button class="vip-campaign-cta" id="agencyVipCampaignOpenVip" type="button">Посмотреть VIP →</button>
+  <button class="vip-campaign-cta" id="agencyVipCampaignOpenVip" type="button">Посмотреть VIP · от 100 ⭐ →</button>
   
  </div>
 </div>
