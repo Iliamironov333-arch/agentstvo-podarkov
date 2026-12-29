@@ -46,7 +46,7 @@ function normalizeUiMotion(input) {
     respectReducedMotion:v.respectReducedMotion!==false
   };
 }
-const VIP_PRICES = { subscription: 500, lifetime: 2000 };
+const VIP_PRICES = { trial: 100, subscription: 500, lifetime: 2000 };
 function isValidOrderDateAtLeast(dateValue, daysAhead) {
   const value=String(dateValue||"").slice(0,10);
   if(!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;
@@ -1490,11 +1490,13 @@ async function handleWebhook(request, env) {
   }
 
   if (intent.kind === "vip") {
+    const storedPlanType = intent.plan_type === "trial" ? "subscription" : intent.plan_type;
+    const durationDays = intent.plan_type === "trial" ? 5 : 30;
     const results = await env.DB.batch([
       env.DB.prepare("UPDATE payment_intents SET status='paid',charge_id=?,paid_at=CURRENT_TIMESTAMP WHERE payload=? AND status='pending' AND telegram_id=? AND amount_stars=?")
         .bind(chargeId, payload, telegramId, payment.total_amount),
-      env.DB.prepare("INSERT INTO vip_subscriptions (telegram_id,plan_type,status,starts_at,expires_at) SELECT ?,?,'active',CURRENT_TIMESTAMP,CASE WHEN ?='subscription' THEN datetime(COALESCE((SELECT MAX(expires_at) FROM vip_subscriptions WHERE telegram_id=? AND status='active' AND expires_at>CURRENT_TIMESTAMP),'now'),'+30 days') ELSE NULL END WHERE changes()=1")
-        .bind(telegramId, intent.plan_type, intent.plan_type, telegramId)
+      env.DB.prepare("INSERT INTO vip_subscriptions (telegram_id,plan_type,status,starts_at,expires_at) SELECT ?,?,'active',CURRENT_TIMESTAMP,CASE WHEN ?='lifetime' THEN NULL ELSE datetime(CURRENT_TIMESTAMP,'+'||?||' days') END WHERE changes()=1")
+        .bind(telegramId, storedPlanType, storedPlanType, durationDays)
     ]);
     if (results[0] && results[0].meta && results[0].meta.changes === 1) {
       await notifyOwner(env, "👑 Оплачен VIP\nПользователь: " + telegramId +
@@ -5031,7 +5033,7 @@ bundle.source="miniapp_workshop";bundle.summary=notificationBody;bundle.estimate
       }
 
       if (path === "/api/vip" && method === "GET") {
-        const vip = await env.DB.prepare("SELECT id,plan_type,status,starts_at,expires_at FROM vip_subscriptions WHERE telegram_id=? AND status='active' AND (expires_at IS NULL OR expires_at>CURRENT_TIMESTAMP) ORDER BY id DESC LIMIT 1")
+        const vip = await env.DB.prepare("SELECT id,plan_type,status,starts_at,expires_at,CASE WHEN plan_type='subscription' AND expires_at IS NOT NULL AND expires_at<=datetime(starts_at,'+7 days') THEN 1 ELSE 0 END AS is_trial FROM vip_subscriptions WHERE telegram_id=? AND status='active' AND (expires_at IS NULL OR expires_at>CURRENT_TIMESTAMP) ORDER BY id DESC LIMIT 1")
           .bind(telegramId).first();
         return json({ vip: vip || null }, 200, origin);
       }
@@ -5041,6 +5043,8 @@ bundle.source="miniapp_workshop";bundle.summary=notificationBody;bundle.estimate
         const planType = body.plan_type === "monthly" ? "subscription" : body.plan_type;
         if (!Object.prototype.hasOwnProperty.call(VIP_PRICES, planType)) return json({ error: "Неизвестный VIP-тариф" }, 400, origin);
         const amount = VIP_PRICES[planType];
+        const storedPlanType = planType === "trial" ? "subscription" : planType;
+        const durationDays = planType === "trial" ? 5 : 30;
         const activeVip = await env.DB.prepare("SELECT id FROM vip_subscriptions WHERE telegram_id=? AND status='active' AND (expires_at IS NULL OR expires_at>CURRENT_TIMESTAMP) LIMIT 1").bind(telegramId).first();
         if (activeVip) return json({ error: "У вас уже действует VIP-подписка." }, 409, origin);
         const pendingVipRows = await env.DB.prepare("SELECT payload,plan_type,amount_stars FROM payment_intents WHERE telegram_id=? AND kind='vip' AND status='pending' ORDER BY created_at DESC").bind(telegramId).all();
@@ -5064,13 +5068,13 @@ bundle.source="miniapp_workshop";bundle.summary=notificationBody;bundle.estimate
         }
         const remainder=amount-balanceUsed;
         if(remainder===0){
-          await env.DB.prepare("INSERT INTO vip_subscriptions (telegram_id,plan_type,status,starts_at,expires_at) VALUES (?,?,'active',CURRENT_TIMESTAMP,CASE WHEN ?='subscription' THEN datetime(CURRENT_TIMESTAMP,'+30 days') ELSE NULL END)").bind(telegramId,planType,planType).run();
+          await env.DB.prepare("INSERT INTO vip_subscriptions (telegram_id,plan_type,status,starts_at,expires_at) VALUES (?,?,'active',CURRENT_TIMESTAMP,CASE WHEN ?='lifetime' THEN NULL ELSE datetime(CURRENT_TIMESTAMP,'+'||?||' days') END)").bind(telegramId,storedPlanType,storedPlanType,durationDays).run();
           await notifyOwner(env,"VIP оформлен с внутреннего баланса. Пользователь: "+telegramId+". Списано: "+balanceUsed+" Stars.");
           return json({ok:true,paid:true,balance_used_stars:balanceUsed,plan_type:planType},200,origin);
         }
         const payload = "vip:" + telegramId + ":" + makeId();
         try{
-          const invoiceUrl=await createPaymentIntent(env,{payload,telegram_id:telegramId,kind:"vip",plan_type:planType,amount_stars:remainder,title:planType==="lifetime"?"VIP навсегда":"VIP на месяц",description:"Остаток VIP после баланса: "+remainder+" Stars"});
+          const invoiceUrl=await createPaymentIntent(env,{payload,telegram_id:telegramId,kind:"vip",plan_type:planType,amount_stars:remainder,title:planType==="lifetime"?"VIP навсегда":planType==="trial"?"Пробный VIP на 5 дней":"VIP на месяц",description:(planType==="trial"?"Пробный VIP-доступ на 5 дней. ":"") + "Остаток после баланса: "+remainder+" Stars"});
           return json({ok:true,invoice_url:invoiceUrl,payload,plan_type:planType,balance_used_stars:balanceUsed,invoice_amount_stars:remainder},200,origin);
         }catch(error){
           if(balanceUsed>0)await env.DB.batch([
