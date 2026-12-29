@@ -4367,7 +4367,7 @@ function showVipRequiredPopup(){
  const note=document.createElement('p');note.textContent='Откройте особое оформление подарков и дополнительные возможности Агентства.';
  const benefits=document.createElement('div');benefits.style.cssText='display:grid;gap:9px;text-align:left;margin:16px 0';
  ['🎀 Премиум-упаковка и эксклюзивное оформление','🤖 Agent Pro и более интересные идеи','✨ Более детализированное выполнение','⚡ Приоритетное обслуживание и кэшбэк 5%'].forEach(label=>{const item=document.createElement('div');item.textContent=label;item.style.cssText='padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);font-weight:650';benefits.append(item);});
- const cta=document.createElement('button');cta.type='button';cta.className='primary';cta.textContent='Посмотреть тарифы VIP';cta.addEventListener('click',()=>{overlay.remove();showView('vipPlansView');});
+ const cta=document.createElement('button');cta.type='button';cta.className='primary';cta.textContent='Посмотреть тарифы VIP';cta.addEventListener('click',()=>{overlay.remove();openVipPlans();});
  const later=document.createElement('button');later.type='button';later.className='secondary';later.style.cssText='width:100%;margin-top:8px';later.textContent='Позже';later.addEventListener('click',()=>overlay.remove());
  panel.append(crown,heading,note,benefits,cta,later);overlay.append(panel);overlay.addEventListener('click',event=>{if(event.target===overlay)overlay.remove()});document.body.append(overlay);requestAnimationFrame(()=>overlay.classList.add('shown'));
 }
