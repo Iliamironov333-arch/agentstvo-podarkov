@@ -3583,11 +3583,11 @@ function initAdminCategories(){
  <p class="muted">Каждая функция включается отдельно. Переключатель расположен рядом с названием, а подробные параметры открываются своей кнопкой «Настроить».</p>
  <div id="aiBotStatus" class="notice">Загрузка настроек…</div>
  <div class="ai-feature-card" style="margin:12px 0">
-  <div class="ai-feature-info"><strong>🔇 Ручное ограничение участника</strong><small>Выберите пользователя группы и на какое время запретить ему отправлять сообщения.</small></div>
+  <div class="ai-feature-info"><strong>🔇 Ручное ограничение участника</strong></div>
   <label>Участник группы<select id="aiManualBlockUser"><option value="">Загрузка участников…</option></select></label>
   <label>Срок ограничения<select id="aiManualBlockDuration"><option value="10">10 минут</option><option value="30">30 минут</option><option value="60" selected>1 час</option><option value="180">3 часа</option><option value="360">6 часов</option><option value="720">12 часов</option><option value="1440">1 день</option><option value="4320">3 дня</option><option value="10080">7 дней</option><option value="43200">30 дней</option></select></label>
   <label>Причина ограничения (необязательно)<textarea id="aiManualBlockReason" rows="2" maxlength="500" placeholder="Например: оскорбление участников группы"></textarea></label>
-  <small class="muted">Если причину не указать, сообщение закончится фразой «Пожалуйста, соблюдайте их!».</small>
+  
   <button class="secondary" type="button" id="aiManualBlockButton" onclick="applyAiManualBlock()">🔒 Запретить отправку сообщений</button>
   <p class="muted" id="aiManualBlockStatus">Список участников формируется по тем, кто уже писал в группе после подключения бота.</p>
  </div>
