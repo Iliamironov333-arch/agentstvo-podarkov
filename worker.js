@@ -5716,7 +5716,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
               const firstOrderRequest=String(draftConversation.find(item=>item&&item.role==="user")?.content||message).replace(/\n\s*\[Визуальный контекст фотографии[\s\S]*$/i,"").trim();
               const initialSubject=await generateSupportConversationTitle(env,firstOrderRequest);
               draftDetails = { ...draftDetails, source: "miniapp_support_chat", support_conversation_id: conversationId,
-                ai_enabled: true, order_intent: true, summary: "", conversation: draftConversation.slice(-24) };
+                ai_enabled: true, order_intent: true, order_title: initialSubject, summary: "", conversation: draftConversation.slice(-24) };
               await env.DB.prepare("INSERT INTO ai_order_drafts(id,chat_id,telegram_id,username,first_name,subject,details_json,estimated_stars,status) VALUES(?,?,?,?,?,?,?,?, 'collecting')")
                 .bind(draftId,String(telegramId),String(telegramId),user.username||null,user.first_name||null,initialSubject,JSON.stringify(draftDetails),0).run();
               createdCraftDraft = true;
@@ -5778,7 +5778,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
             }
             draftConversation.push({ role: "assistant", content: craftReply.slice(0,3000) });
             const firstOrderRequest=String(draftConversation.find(item=>item&&item.role==="user")?.content||message).replace(/\n\s*\[Визуальный контекст фотографии[\s\S]*$/i,"").trim();
-            const subject=String(activeCraftDraft?.subject||"").trim()||await generateSupportConversationTitle(env,firstOrderRequest);
+            const subject=String(activeCraftDraft?.subject||draftDetails.order_title||"").trim()||await generateSupportConversationTitle(env,firstOrderRequest);
             draftDetails = { ...draftDetails, source: "miniapp_support_chat", support_conversation_id: conversationId,
               ai_enabled: true, conversation: draftConversation.slice(-60), summary: String(draftDetails.work_description||draftDetails.summary||"").slice(0,2000) };
             if (activeCraftDraft || createdCraftDraft) {
