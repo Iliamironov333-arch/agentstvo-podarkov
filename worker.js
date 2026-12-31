@@ -581,7 +581,7 @@ async function generateSupportConversationTitle(env, firstMessage) {
   if(!input)return "";
   const instructions="Ты — редактор названий заказов и диалогов Агентства подарков. Название ОБЯЗАТЕЛЬНО выведи из конкретного предмета/сюжета/темы, указанного в первом сообщении. Не копируй фразу пользователя, не начинай с «Хочу заказать», «Авторская работа», «Заказ на» или других вводных слов. Сформулируй короткое естественное название предмета, 2–4 слова, по-русски, без кавычек, точки, пояснений и списка. Пример: «Хочу заказать авторскую работу: новогодний календарь с овечками» → «Новогодний календарь». Пример: «Нужна открытка с зимним домиком» → «Зимняя открытка». Если в сообщении нет конкретного предмета или сюжета и сказано только «хочу заказать авторскую работу», верни «Авторская работа». Верни только название.";
   let lastError=null;
-  for(let attempt=1;attempt<=3;attempt++){
+  for(let attempt=1;attempt<=4;attempt++){
     try{
       const response=await workersAiFetch(env,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:AGENCY_TEXT_MODEL,instructions,input,max_output_tokens:48,temperature:0.1})});
       const data=await response.json().catch(()=>({}));
@@ -594,7 +594,7 @@ async function generateSupportConversationTitle(env, firstMessage) {
     }catch(error){
       lastError=error;
       console.error("Support chat title generation attempt "+attempt+" failed:",String(error).slice(0,220));
-      if(attempt<3)await new Promise(resolve=>setTimeout(resolve,1500*attempt));
+      if(attempt<4)await new Promise(resolve=>setTimeout(resolve,5000+2000*(attempt-1)));
     }
   }
   console.error("Support chat title generation is still pending; it will be retried on the next message:",String(lastError||"unknown").slice(0,220));
