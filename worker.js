@@ -1262,7 +1262,7 @@ async function createCraftAnswer(env,messages,existingOrderContext=null,isVip=fa
   answer=answer.trim();const ready=answer.startsWith("[READY]");answer=answer.replace(/^\[(?:READY|ASK)\]\s*/,"");
   const titleMatch=answer.match(/\[\[WORK_TITLE:([\s\S]*?)\]\]/i);
   const descriptionMatch=answer.match(/\[\[WORK_DESCRIPTION:([\s\S]*?)\]\]/i);
-  const workTitle=String(titleMatch?.[1]||"").replace(/\s+/g," ").trim().slice(0,120)||fallbackCraftWorkTitle(messages);
+  const workTitle=String(titleMatch?.[1]||"").replace(/\s+/g," ").trim().slice(0,120);
   const workDescription=String(descriptionMatch?.[1]||"").replace(/\s+/g," ").trim().slice(0,1200);
   if(titleMatch)answer=answer.replace(titleMatch[0],"").trim();
   if(descriptionMatch)answer=answer.replace(descriptionMatch[0],"").trim();
