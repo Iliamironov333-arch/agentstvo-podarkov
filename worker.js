@@ -1277,22 +1277,40 @@ async function createCraftAnswer(env,messages,existingOrderContext=null,isVip=fa
    "Если клиент жалуется на прежний ответ, повторение или отказ, сначала коротко извинись и признай ошибку. Не копируй прежнюю фразу, не спорь и не отправляй клиента в каталог или другой раздел. Используй уже собранные сведения и продолжай оформление с того места, где остановились. Пиши по-русски, дружелюбно, конкретно и аккуратно. Не обещай, что заказ принят или оплачен."
  ].join("\n");
  let extractedFacts=null;
- try{
-  const factResponse=await workersAiFetch(env,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
-   model:AGENCY_TEXT_MODEL,
-   instructions:"Ты — модуль памяти диалога Агентства подарков. Извлеки ТОЛЬКО факты, прямо сообщённые клиентом в полной переписке. Обязательно прочитай все сообщения клиента от первого до последнего, не только последнее. Не додумывай и не превращай слова «я уже писал» в описание работы. Если факт упоминался раньше, сохрани его. Для неизвестных полей используй пустую строку. Верни только JSON с ключами: work, purpose, recipient, occasion, budget, size, style, colors, materials, technique, detail_level, required_elements, deadline, client_preferences, last_assistant_question, question_already_answered (boolean), missing_parameters (array). Значение question_already_answered=true ставь, если клиент ранее уже сообщил ответ на последний вопрос ассистента. Никаких пояснений вне JSON.",
-   input:messages.map(m=>({role:m.role==="assistant"?"assistant":"user",content:String(m.content||"").slice(0,1800)})),
-   max_output_tokens:700,temperature:0.1
-  })});
-  const factData=await factResponse.json().catch(()=>({}));
-  if(factResponse.ok){
+ const fullConversation=messages.map((m,index)=>({
+  index:index+1,
+  role:m.role==="owner"?"assistant":m.role==="assistant"?"assistant":"user",
+  content:String(m.content||"").slice(0,2200)
+ }));
+ const latestCustomerMessage=[...fullConversation].reverse().find(m=>m.role==="user")||null;
+ let factError=null;
+ for(let factAttempt=1;factAttempt<=2&&!extractedFacts;factAttempt++){
+  try{
+   const factResponse=await workersAiFetch(env,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+    model:AGENCY_TEXT_MODEL,
+    instructions:"Ты — обязательный модуль смысловой проверки КАЖДОГО сообщения клиента и памяти диалога Агентства подарков. Прочитай ВСЮ переданную переписку последовательно, от первого сообщения до последнего. Нельзя ограничиваться первым или последним сообщением. Разбери смысл КАЖДОЙ реплики клиента отдельно и затем собери единое актуальное состояние заказа. Учитывай синонимы, опечатки, разговорные формулировки, ответы не по форме вопроса, уточнения и контекст. Не путай вопрос, пожелание, отказ, согласие и фактический ответ. Сохраняй все подтверждённые сведения из ранних реплик. Если клиент исправляет или отменяет прежнюю деталь, актуальной становится последняя явная коррекция; не стирай остальные сведения. Если клиент пишет «я уже говорил/писал», это сигнал проверить историю, а НЕ само описание работы. Сопоставь последнее сообщение клиента с последним вопросом ассистента: укажи, ответил ли клиент по смыслу, даже если использовал другие слова. Не задавай повторно вопрос, на который ответ уже содержится где-либо в переписке. Для каждого поля укажи значение, статус known/unknown/declined/needs_clarification и номер сообщения-источника. Не додумывай факты. Верни только JSON со структурой: {"facts":{"work":{"value":"","status":"unknown","source_messages":[]},"purpose":{"value":"","status":"unknown","source_messages":[]},"recipient":{"value":"","status":"unknown","source_messages":[]},"occasion":{"value":"","status":"unknown","source_messages":[]},"budget":{"value":"","status":"unknown","source_messages":[]},"size":{"value":"","status":"unknown","source_messages":[]},"style":{"value":"","status":"unknown","source_messages":[]},"colors":{"value":"","status":"unknown","source_messages":[]},"materials":{"value":"","status":"unknown","source_messages":[]},"technique":{"value":"","status":"unknown","source_messages":[]},"detail_level":{"value":"","status":"unknown","source_messages":[]},"required_elements":{"value":"","status":"unknown","source_messages":[]},"deadline":{"value":"","status":"unknown","source_messages":[]},"client_preferences":{"value":"","status":"unknown","source_messages":[]}},"latest_message":{"meaning":"краткий смысл последнего сообщения клиента","is_answer_to_previous_question":false,"answered_parameter":"","new_facts":[],"corrections":[],"question_or_request":""},"last_assistant_question":"","already_answered_parameters":[],"missing_parameters":[],"next_best_question":""}. Для status используй только known, unknown, declined, needs_clarification. Если параметр уже был сообщён — он known. Если клиент явно отказался отвечать — declined. Если сообщение неоднозначно — needs_clarification. Не включай предположения.",
+    input:fullConversation,
+    max_output_tokens:1400,temperature:0.1
+   })});
+   const factData=await factResponse.json().catch(()=>({}));
+   if(!factResponse.ok)throw new Error("HTTP "+factResponse.status);
    let factText=typeof factData.output_text==="string"?factData.output_text:"";
-   if(!factText&&Array.isArray(factData.output))factText=factData.output.flatMap(x=>Array.isArray(x.content)?x.content:[]).filter(x=>x.type==="output_text"&&typeof x.text==="string").map(x=>x.text).join("\\n");
+   if(!factText&&Array.isArray(factData.output))factText=factData.output.flatMap(x=>Array.isArray(x.content)?x.content:[]).filter(x=>x.type==="output_text"&&typeof x.text==="string").map(x=>x.text).join("\n");
    const firstBrace=factText.indexOf("{"),lastBrace=factText.lastIndexOf("}");
-   if(firstBrace>=0&&lastBrace>firstBrace)extractedFacts=JSON.parse(factText.slice(firstBrace,lastBrace+1));
+   if(firstBrace<0||lastBrace<=firstBrace)throw new Error("ИИ не вернул структурированную проверку");
+   const parsed=JSON.parse(factText.slice(firstBrace,lastBrace+1));
+   if(!parsed||typeof parsed!=="object"||!parsed.facts||!parsed.latest_message)throw new Error("Структура проверки неполная");
+   extractedFacts=parsed;
+  }catch(error){
+   factError=error;
+   if(factAttempt<2)await new Promise(resolve=>setTimeout(resolve,900));
   }
- }catch(error){console.warn("Craft conversation fact extraction failed; continuing with full transcript:",String(error).slice(0,220));}
- if(extractedFacts)instructions.unshift("ПРОВЕРЕННАЯ СВОДКА ФАКТОВ ИЗ ПОЛНОЙ ПЕРЕПИСКИ КЛИЕНТА (используй как память, не проси повторно уже заполненные поля): "+JSON.stringify(extractedFacts).slice(0,5000));
+ }
+ if(!extractedFacts){
+  console.error("Mandatory craft conversation audit failed:",String(factError||"unknown").slice(0,250));
+  throw new Error("Не удалось проверить всю переписку. Агент не будет задавать вопрос наугад — попробуйте отправить сообщение ещё раз.");
+ }
+ instructions.unshift("ОБЯЗАТЕЛЬНЫЙ РЕЗУЛЬТАТ СМЫСЛОВОЙ ПРОВЕРКИ ВСЕЙ ПЕРЕПИСКИ ПЕРЕД КАЖДЫМ ОТВЕТОМ. Сначала учитывай эту сводку, особенно already_answered_parameters, latest_message, corrections и source_messages. Не переспрашивай known/declined параметры. Последнее сообщение клиента: "+JSON.stringify(latestCustomerMessage).slice(0,2600)+". Результат ИИ-проверки: "+JSON.stringify(extractedFacts).slice(0,8500)+". Если latest_message.is_answer_to_previous_question=true, признай ответ и не задавай тот же вопрос снова. Если в latest_message.corrections есть исправление, используй исправленное значение.");
  const input=messages.map(m=>({role:m.role==="assistant"?"assistant":"user",content:String(m.content||"").slice(0,1500)}));
  const r=await workersAiFetch(env,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:AGENCY_TEXT_MODEL,instructions,input,max_output_tokens:1400})});
  const d=await r.json().catch(()=>({}));if(!r.ok){console.error("Craft assistant failed:",r.status,d.error?.message||"");throw new Error(d.error?.message||"Не удалось получить ответ ИИ-мастерской.");}
