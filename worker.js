@@ -567,36 +567,47 @@ async function releaseExpiredOrderReservations(env) {
   }
 }
 
-function fallbackSupportTitle(firstMessage){
-  const input=String(firstMessage||"").replace(/\s+/g," ").trim();
-  if(!input)return "Новый диалог";
-  if(/авторск|индивидуальн.{0,12}работ|заказать.{0,15}работ/i.test(input))return "Авторская работа";
-  const cleaned=input.replace(/^(?:здравствуй(?:те)?|привет|добрый день)[,!\s]*/i,"")
-    .replace(/^(?:хочу|мне нужно|мне бы хотелось|помогите|пожалуйста,?\s*)\s*/i,"")
-    .replace(/[.!?]+$/,"").trim();
-  const words=cleaned.split(/\s+/).filter(Boolean).slice(0,6);
-  return (words.join(" ")||"Новый диалог").slice(0,42);
+function normalizeGeneratedSupportTitle(value,firstMessage){
+  let title=String(value||"").replace(/^["'«]+|["'»]+$/g,"").replace(/\s+/g," ").trim().replace(/[.!?]+$/,"");
+  title=title.replace(/^(?:название|тема)\s*[:—-]\s*/i,"").trim();
+  const source=String(firstMessage||"").replace(/\s+/g," ").trim().toLowerCase();
+  const normalized=title.toLowerCase();
+  if(!title||title.length>48||title.length<3||normalized===source)return "";
+  if(/^(?:хочу|мне нужно|мне бы хотелось|помогите|заказать|авторская работа)$/i.test(title))return "";
+  return title;
 }
 async function generateSupportConversationTitle(env, firstMessage) {
-  const input=String(firstMessage||"").trim().slice(0,1800);
-  const fallback=fallbackSupportTitle(input);
-  if(!input)return fallback;
-  if(fallback==="Авторская работа")return fallback;
-  try{
-    const response=await workersAiFetch(env,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:AGENCY_TEXT_MODEL,instructions:"Придумай короткое, ясное название для чата клиентского ИИ-помощника Агентства подарков. Назови тему или задачу именно по первому сообщению. Не пересказывай его дословно. 2–6 слов, без кавычек и точки, по-русски. Верни только название.",input,max_output_tokens:60,temperature:0.1})});
-    const data=await response.json().catch(()=>({}));
-    if(!response.ok)throw new Error("Chat title generation failed: "+response.status);
-    let title=typeof data.output_text==="string"?data.output_text:"";
-    if(!title&&Array.isArray(data.output))title=data.output.flatMap(x=>Array.isArray(x.content)?x.content:[]).filter(x=>x.type==="output_text"&&typeof x.text==="string").map(x=>x.text).join(" ");
-    title=String(title||"").replace(/^["'«]+|["'»]+$/g,"").replace(/\s+/g," ").trim().replace(/[.!?]+$/,"").slice(0,42);
-    return title||fallback;
-  }catch(error){console.error("Support chat title generation failed; using first-message fallback:",String(error).slice(0,220));return fallback;}
+  const input=String(firstMessage||"").replace(/\s+/g," ").trim().slice(0,1800);
+  if(!input)return "";
+  const instructions="Ты — редактор названий заказов и диалогов Агентства подарков. Название ОБЯЗАТЕЛЬНО выведи из конкретного предмета/сюжета/темы, указанного в первом сообщении. Не копируй фразу пользователя, не начинай с «Хочу заказать», «Авторская работа», «Заказ на» или других вводных слов. Сформулируй короткое естественное название предмета, 2–4 слова, по-русски, без кавычек, точки, пояснений и списка. Пример: «Хочу заказать авторскую работу: новогодний календарь с овечками» → «Новогодний календарь». Пример: «Нужна открытка с зимним домиком» → «Зимняя открытка». Если в сообщении нет конкретного предмета или сюжета и сказано только «хочу заказать авторскую работу», верни «Авторская работа». Верни только название.";
+  let lastError=null;
+  for(let attempt=1;attempt<=3;attempt++){
+    try{
+      const response=await workersAiFetch(env,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:AGENCY_TEXT_MODEL,instructions,input,max_output_tokens:48,temperature:0.1})});
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error("Chat title generation failed: "+response.status+" "+String(data.error?.message||""));
+      let output=typeof data.output_text==="string"?data.output_text:"";
+      if(!output&&Array.isArray(data.output))output=data.output.flatMap(x=>Array.isArray(x.content)?x.content:[]).filter(x=>x.type==="output_text"&&typeof x.text==="string").map(x=>x.text).join(" ");
+      const title=normalizeGeneratedSupportTitle(output,input);
+      if(title)return title;
+      throw new Error("Workers AI returned an empty or invalid chat title");
+    }catch(error){
+      lastError=error;
+      console.error("Support chat title generation attempt "+attempt+" failed:",String(error).slice(0,220));
+      if(attempt<3)await new Promise(resolve=>setTimeout(resolve,1500*attempt));
+    }
+  }
+  console.error("Support chat title generation is still pending; it will be retried on the next message:",String(lastError||"unknown").slice(0,220));
+  return "";
 }
 async function setSupportConversationTitle(env,telegramId,conversationId,firstMessage){
   const current=await env.DB.prepare("SELECT title FROM support_conversations WHERE id=? AND telegram_id=?").bind(conversationId,String(telegramId)).first();
   const existing=String(current?.title||"").trim();
   if(!current||!["","Новый диалог","Генерация названия чата","Генерация названия"].includes(existing))return;
-  const title=await generateSupportConversationTitle(env,firstMessage);
+  const first=await env.DB.prepare("SELECT content FROM support_chat_messages WHERE telegram_id=? AND conversation_id=? AND role='user' ORDER BY id ASC LIMIT 1").bind(String(telegramId),String(conversationId)).first();
+  const source=String(first?.content||firstMessage||"").replace(/\n\s*\[Визуальный контекст фотографии[\s\S]*$/i,"").trim();
+  const title=await generateSupportConversationTitle(env,source);
+  if(!title)return;
   await env.DB.prepare("UPDATE support_conversations SET title=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND telegram_id=? AND (title IS NULL OR TRIM(title)='' OR title IN ('Новый диалог','Генерация названия чата','Генерация названия'))")
     .bind(title,conversationId,String(telegramId)).run();
 }
@@ -1208,6 +1219,9 @@ async function createCraftAnswer(env,messages,existingOrderContext=null,isVip=fa
  const minimumLeadDays=isVip?3:5,earliestAllowedDate=earliestOrderDateIso(minimumLeadDays);
  const assistantTurns=messages.filter(m=>m.role==="assistant").length;
  const questionsUsed=Math.max(0,assistantTurns-1);
+ const firstCustomerBrief=String(messages.find(m=>m&&m.role==="user")?.content||"").slice(0,1800);
+ const lastAssistantQuestion=String([...messages].reverse().find(m=>m&&m.role==="assistant")?.content||"").slice(0,1200);
+ const conversationAudit="ОБЯЗАТЕЛЬНАЯ ПРОВЕРКА КОНТЕКСТА ПЕРЕД КАЖДЫМ ОТВЕТОМ. Первое сообщение клиента (исходный бриф): "+firstCustomerBrief+"\\nПоследняя реплика/вопрос ассистента: "+lastAssistantQuestion+"\\nПолная переписка также передана ниже в хронологическом порядке. Сначала молча извлеки из ВСЕХ сообщений клиента факты по каждому параметру (что за работа/сюжет, назначение и получатель, повод, бюджет, размер, стиль, цвета, материалы/техника, детализация, обязательные элементы, срок). Сохраняй сведения, даже если они были сообщены в самом первом сообщении или в ответе на более ранний вопрос. Сверь последний вопрос ассистента с уже известными фактами: если клиент уже ответил на него ранее, НЕ задавай этот вопрос снова — переходи только к следующему действительно неизвестному параметру. Если последнее сообщение содержит уже сообщённый ранее факт, не цитируй его как новую информацию и не записывай фразы вроде «я уже писал». Никогда не превращай слова клиента «я уже писал, что хочу изобразить» в описание сюжета; найди сам сюжет в предыдущих сообщениях и назови его конкретно. Не выдумывай пропущенные значения. Перед формированием ответа проверь, что вопрос действительно остался без ответа.";
  const instructions=[
   await getGlobalAiToneInstruction(env),
    ...(existingOrderContext ? [
@@ -1240,7 +1254,7 @@ async function createCraftAnswer(env,messages,existingOrderContext=null,isVip=fa
     "В конце каждого ответа добавляй отдельные технические строки [[WORK_TITLE:...]] и [[WORK_DESCRIPTION:...]]. Укажи короткое название и самостоятельное дополнительное описание готовой работы из 3–4 предложений, только когда они уже понятны из переписки; если соответствующее поле ещё неясно, оставь его пустым. Описание должно быть отдельным кратким представлением результата для карточки заказа: не копируй выбранную концепцию, не перечисляй варианты, не повторяй название концепции и не включай её пошаговое содержание. Не используй первое сообщение целиком как название или описание.",
    "Если клиент жалуется на прежний ответ, повторение или отказ, сначала коротко извинись и признай ошибку. Не копируй прежнюю фразу, не спорь и не отправляй клиента в каталог или другой раздел. Используй уже собранные сведения и продолжай оформление с того места, где остановились. Пиши по-русски, дружелюбно, конкретно и аккуратно. Не обещай, что заказ принят или оплачен."
  ].join("\n");
- const input=messages.map(m=>({role:m.role==="assistant"?"assistant":"user",content:String(m.content||"").slice(0,1500)}));
+ const input=[{role:"user",content:conversationAudit+"\\n\\nДалее — вся переписка, не теряй ранние сообщения."},...messages.map(m=>({role:m.role==="assistant"?"assistant":"user",content:String(m.content||"").slice(0,1500)}))];
  const r=await workersAiFetch(env,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:AGENCY_TEXT_MODEL,instructions,input,max_output_tokens:1400})});
  const d=await r.json().catch(()=>({}));if(!r.ok){console.error("Craft assistant failed:",r.status,d.error?.message||"");throw new Error(d.error?.message||"Не удалось получить ответ ИИ-мастерской.");}
  let answer=typeof d.output_text==="string"?d.output_text:"";if(!answer&&Array.isArray(d.output))answer=d.output.flatMap(x=>Array.isArray(x.content)?x.content:[]).filter(x=>x.type==="output_text"&&typeof x.text==="string").map(x=>x.text).join("\n");if(!answer.trim())throw new Error("ИИ-мастерская не вернула ответ.");
