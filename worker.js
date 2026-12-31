@@ -1215,15 +1215,36 @@ async function generateCraftDescriptionAndAdvice(env,messages,details={}) {
  const parsed=JSON.parse(raw.slice(first,last+1));
  return {work_description:String(parsed.work_description||"").replace(/\s+/g," ").trim().slice(0,1200),work_advice:String(parsed.work_advice||"").replace(/\s+/g," ").trim().slice(0,600)};
 }
+function inferInitialCraftBrief(messages){
+ const first=(Array.isArray(messages)?messages:[]).find(m=>m&&m.role==="user");
+ const raw=String(first?.content||"").replace(/\\s+/g," ").trim();
+ if(!raw)return {raw:"",work:""};
+ let work=raw
+  .replace(/^(?:здравствуйте[,! ]*|привет[,! ]*)/i,"")
+  .replace(/^(?:я\s+)?(?:хочу|хотел(?:а)?\s+бы|мне\s+нужно|мне\s+бы\s+хотелось)\s+(?:заказать|сделать|создать|изготовить)\s+/i,"")
+  .replace(/^заказать\s+/i,"")
+  .replace(/^(?:авторскую?\s+)?работу\s*/i,"")
+  .replace(/^(?:такую\s+)?(?:работу|поделку|изделие)\s*/i,"")
+  .replace(/^[,:—-]+\\s*/,"")
+  .replace(/[.!?]+$/,"").trim();
+ const generic=/^(?:авторскую\s+работу|работу|поделку|изделие)?$/i.test(work);
+ return {raw,work:generic?"":work.slice(0,500)};
+}
 async function createCraftAnswer(env,messages,existingOrderContext=null,isVip=false){
  if(!env.AI)throw new Error("ИИ-мастерская временно не подключена.");
  const minimumLeadDays=isVip?3:5,earliestAllowedDate=earliestOrderDateIso(minimumLeadDays);
  const assistantTurns=messages.filter(m=>m.role==="assistant").length;
  const questionsUsed=Math.max(0,assistantTurns-1);
- const firstCustomerBrief=String(messages.find(m=>m&&m.role==="user")?.content||"").slice(0,1800);
+ const initialBrief=inferInitialCraftBrief(messages);
+ const firstCustomerBrief=initialBrief.raw.slice(0,1800);
+ const knownInitialWork=initialBrief.work;
  const lastAssistantQuestion=String([...messages].reverse().find(m=>m&&m.role==="assistant")?.content||"").slice(0,1200);
  const conversationAudit="ОБЯЗАТЕЛЬНАЯ ПРОВЕРКА КОНТЕКСТА ПЕРЕД КАЖДЫМ ОТВЕТОМ. Первое сообщение клиента (исходный бриф): "+firstCustomerBrief+"\\nПоследняя реплика/вопрос ассистента: "+lastAssistantQuestion+"\\nПолная переписка также передана ниже в хронологическом порядке. Сначала молча извлеки из ВСЕХ сообщений клиента факты по каждому параметру (что за работа/сюжет, назначение и получатель, повод, бюджет, размер, стиль, цвета, материалы/техника, детализация, обязательные элементы, срок). Сохраняй сведения, даже если они были сообщены в самом первом сообщении или в ответе на более ранний вопрос. Сверь последний вопрос ассистента с уже известными фактами: если клиент уже ответил на него ранее, НЕ задавай этот вопрос снова — переходи только к следующему действительно неизвестному параметру. Если последнее сообщение содержит уже сообщённый ранее факт, не цитируй его как новую информацию и не записывай фразы вроде «я уже писал». Никогда не превращай слова клиента «я уже писал, что хочу изобразить» в описание сюжета; найди сам сюжет в предыдущих сообщениях и назови его конкретно. Не выдумывай пропущенные значения. Перед формированием ответа проверь, что вопрос действительно остался без ответа.";
  const instructions=[
+  conversationAudit,
+  knownInitialWork
+   ? "УЖЕ ИЗВЕСТНО, ЧТО КЛИЕНТ ХОЧЕТ ЗАКАЗАТЬ: «"+knownInitialWork+"». Это извлечено из ПЕРВОГО сообщения. Категорически запрещено спрашивать «что именно хотите заказать?», «какую работу хотите?» или «что хотите изобразить?». Не проси повторять описание. Считай саму работу/сюжет заполненным и переходи к следующему действительно неизвестному параметру. Если клиент написал «Календарь с барашками», это уже конкретное описание работы."
+   : "В первом сообщении не найдено конкретное описание работы. Если оно действительно отсутствует во всей переписке, можно один раз спросить, какую работу хочет клиент.",
   await getGlobalAiToneInstruction(env),
    ...(existingOrderContext ? [
     "Ты работаешь в чате УЖЕ СОЗДАННОГО заказа из конструктора работ. Это не новый заказ и не этап сбора пожеланий.",
@@ -1283,6 +1304,13 @@ async function createCraftAnswer(env,messages,existingOrderContext=null,isVip=fa
   const workDescription=String(descriptionMatch?.[1]||"").replace(/\s+/g," ").trim().slice(0,1200);
   if(titleMatch)answer=answer.replace(titleMatch[0],"").trim();
   if(descriptionMatch)answer=answer.replace(descriptionMatch[0],"").trim();
+  if(knownInitialWork&&/(?:что именно|какую именно|какую работу|что хотите (?:изобразить|заказать)|что вы хотите (?:изобразить|заказать)|опишите.*работу|расскажите.*работу)/i.test(answer)){
+   const alreadyAsked=messages.some(m=>m&&m.role==="assistant"&&/(для кого|по какому поводу|кому предназначена)/i.test(String(m.content||"")));
+   const alreadyAnswered=messages.some(m=>m&&m.role==="user"&&/(?:для (?:мам|пап|бабуш|дедуш|друз|реб[её]нк)|на день рожд|на новый год|на праздник|для себя)/i.test(String(m.content||"")));
+   answer=alreadyAsked||alreadyAnswered
+    ? "Я уже учёл Вашу задумку: "+knownInitialWork+". Давайте уточним следующий важный момент — какой бюджет Вы планируете на эту работу?"
+    : "Понял Вашу задумку: "+knownInitialWork+" 😊 Для кого предназначена эта работа и по какому поводу?";
+  }
   return {reply:answer.slice(0,5000),ready,questions_used:questionsUsed,work_title:workTitle,work_description:workDescription};
   return {reply:answer.slice(0,5000),ready,questions_used:questionsUsed,work_title:workTitle};
 }
