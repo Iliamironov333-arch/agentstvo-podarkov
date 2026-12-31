@@ -567,25 +567,38 @@ async function releaseExpiredOrderReservations(env) {
   }
 }
 
+function fallbackSupportTitle(firstMessage){
+  const input=String(firstMessage||"").replace(/\s+/g," ").trim();
+  if(!input)return "Новый диалог";
+  if(/авторск|индивидуальн.{0,12}работ|заказать.{0,15}работ/i.test(input))return "Авторская работа";
+  const cleaned=input.replace(/^(?:здравствуй(?:те)?|привет|добрый день)[,!\s]*/i,"")
+    .replace(/^(?:хочу|мне нужно|мне бы хотелось|помогите|пожалуйста,?\s*)\s*/i,"")
+    .replace(/[.!?]+$/,"").trim();
+  const words=cleaned.split(/\s+/).filter(Boolean).slice(0,6);
+  return (words.join(" ")||"Новый диалог").slice(0,42);
+}
 async function generateSupportConversationTitle(env, firstMessage) {
   const input=String(firstMessage||"").trim().slice(0,1800);
-  if(!input)return "Новый диалог";
+  const fallback=fallbackSupportTitle(input);
+  if(!input)return fallback;
+  if(fallback==="Авторская работа")return fallback;
   try{
-    const response=await workersAiFetch(env,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:AGENCY_TEXT_MODEL,instructions:"Придумай короткое, ясное название для чата клиентского ИИ-помощника Агентства подарков. Проанализируй смысл первого сообщения и назови тему или задачу диалога, а не пересказывай сообщение. Не копируй фразы пользователя дословно. 2–6 слов, без кавычек, без точки, по-русски. Верни только название.",input,max_output_tokens:60})});
+    const response=await workersAiFetch(env,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:AGENCY_TEXT_MODEL,instructions:"Придумай короткое, ясное название для чата клиентского ИИ-помощника Агентства подарков. Назови тему или задачу именно по первому сообщению. Не пересказывай его дословно. 2–6 слов, без кавычек и точки, по-русски. Верни только название.",input,max_output_tokens:60,temperature:0.1})});
     const data=await response.json().catch(()=>({}));
     if(!response.ok)throw new Error("Chat title generation failed: "+response.status);
     let title=typeof data.output_text==="string"?data.output_text:"";
     if(!title&&Array.isArray(data.output))title=data.output.flatMap(x=>Array.isArray(x.content)?x.content:[]).filter(x=>x.type==="output_text"&&typeof x.text==="string").map(x=>x.text).join(" ");
     title=String(title||"").replace(/^["'«]+|["'»]+$/g,"").replace(/\s+/g," ").trim().replace(/[.!?]+$/,"").slice(0,42);
-    if(!title||title.toLowerCase()===input.toLowerCase().slice(0,42))return "Новый диалог";
-    return title;
-  }catch(error){console.error("Support chat title generation failed:",String(error).slice(0,220));return "Новый диалог";}
+    return title||fallback;
+  }catch(error){console.error("Support chat title generation failed; using first-message fallback:",String(error).slice(0,220));return fallback;}
 }
 async function setSupportConversationTitle(env,telegramId,conversationId,firstMessage){
   const current=await env.DB.prepare("SELECT title FROM support_conversations WHERE id=? AND telegram_id=?").bind(conversationId,String(telegramId)).first();
-  if(!current||String(current.title||"")!=="Новый диалог")return;
+  const existing=String(current?.title||"").trim();
+  if(!current||!["","Новый диалог","Генерация названия чата","Генерация названия"].includes(existing))return;
   const title=await generateSupportConversationTitle(env,firstMessage);
-  if(title!=="Новый диалог")await env.DB.prepare("UPDATE support_conversations SET title=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND telegram_id=? AND title='Новый диалог'").bind(title,conversationId,String(telegramId)).run();
+  await env.DB.prepare("UPDATE support_conversations SET title=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND telegram_id=? AND (title IS NULL OR TRIM(title)='' OR title IN ('Новый диалог','Генерация названия чата','Генерация названия'))")
+    .bind(title,conversationId,String(telegramId)).run();
 }
 async function extractSelectedCustomerConcept(env,conversation){
   const messages=Array.isArray(conversation)?conversation:[];
@@ -5700,7 +5713,8 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
             // явный запрос покупателя останется в разделе «Незавершённые».
             let createdCraftDraft = false;
             if (!activeCraftDraft) {
-              const initialSubject = "";
+              const firstOrderRequest=String(draftConversation.find(item=>item&&item.role==="user")?.content||message).replace(/\n\s*\[Визуальный контекст фотографии[\s\S]*$/i,"").trim();
+              const initialSubject=await generateSupportConversationTitle(env,firstOrderRequest);
               draftDetails = { ...draftDetails, source: "miniapp_support_chat", support_conversation_id: conversationId,
                 ai_enabled: true, order_intent: true, summary: "", conversation: draftConversation.slice(-24) };
               await env.DB.prepare("INSERT INTO ai_order_drafts(id,chat_id,telegram_id,username,first_name,subject,details_json,estimated_stars,status) VALUES(?,?,?,?,?,?,?,?, 'collecting')")
@@ -5763,11 +5777,12 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
               }catch(error){console.warn("Support order description generation failed:",String(error).slice(0,220));}
             }
             draftConversation.push({ role: "assistant", content: craftReply.slice(0,3000) });
-            const subject = String(draftDetails.work_title||"").replace(/\s+/g," ").trim().slice(0,120);
+            const firstOrderRequest=String(draftConversation.find(item=>item&&item.role==="user")?.content||message).replace(/\n\s*\[Визуальный контекст фотографии[\s\S]*$/i,"").trim();
+            const subject=String(activeCraftDraft?.subject||"").trim()||await generateSupportConversationTitle(env,firstOrderRequest);
             draftDetails = { ...draftDetails, source: "miniapp_support_chat", support_conversation_id: conversationId,
               ai_enabled: true, conversation: draftConversation.slice(-60), summary: String(draftDetails.work_description||draftDetails.summary||"").slice(0,2000) };
             if (activeCraftDraft || createdCraftDraft) {
-              await env.DB.prepare("UPDATE ai_order_drafts SET subject=?,details_json=?,estimated_stars=?,status=?,updated_at=CURRENT_TIMESTAMP,last_activity_at=CURRENT_TIMESTAMP WHERE id=? AND telegram_id=? AND status='collecting'")
+              await env.DB.prepare("UPDATE ai_order_drafts SET subject=CASE WHEN TRIM(COALESCE(subject,''))='' THEN ? ELSE subject END,details_json=?,estimated_stars=?,status=?,updated_at=CURRENT_TIMESTAMP,last_activity_at=CURRENT_TIMESTAMP WHERE id=? AND telegram_id=? AND status='collecting'")
                 .bind(subject,JSON.stringify(draftDetails),estimatedStars,status,draftId,String(telegramId)).run();
             } else {
               await env.DB.prepare("INSERT INTO ai_order_drafts(id,chat_id,telegram_id,username,first_name,subject,details_json,estimated_stars,status) VALUES(?,?,?,?,?,?,?,?,?)")
