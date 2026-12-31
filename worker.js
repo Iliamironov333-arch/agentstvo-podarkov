@@ -1179,6 +1179,7 @@ function normalizeStoredOrderConversation(messages){
 }
 async function createConstructorOrderEditAnswer(env,history,details){
  const instructions=[
+  conversationAudit,
   await getGlobalAiToneInstruction(env),
   "Ты — помощник Агентства подарков в чате уже оформленного заказа из конструктора работ.",
   "Это существующий заказ. Все параметры уже собраны и сохранены. Никогда не начинай новый опрос, не спрашивай «по какому поводу», не проси описать работу заново, не предлагай концепции, не проси подтверждать оформление и не отправляй счёт.",
@@ -1254,7 +1255,7 @@ async function createCraftAnswer(env,messages,existingOrderContext=null,isVip=fa
     "В конце каждого ответа добавляй отдельные технические строки [[WORK_TITLE:...]] и [[WORK_DESCRIPTION:...]]. Укажи короткое название и самостоятельное дополнительное описание готовой работы из 3–4 предложений, только когда они уже понятны из переписки; если соответствующее поле ещё неясно, оставь его пустым. Описание должно быть отдельным кратким представлением результата для карточки заказа: не копируй выбранную концепцию, не перечисляй варианты, не повторяй название концепции и не включай её пошаговое содержание. Не используй первое сообщение целиком как название или описание.",
    "Если клиент жалуется на прежний ответ, повторение или отказ, сначала коротко извинись и признай ошибку. Не копируй прежнюю фразу, не спорь и не отправляй клиента в каталог или другой раздел. Используй уже собранные сведения и продолжай оформление с того места, где остановились. Пиши по-русски, дружелюбно, конкретно и аккуратно. Не обещай, что заказ принят или оплачен."
  ].join("\n");
- const input=[{role:"user",content:conversationAudit+"\\n\\nДалее — вся переписка, не теряй ранние сообщения."},...messages.map(m=>({role:m.role==="assistant"?"assistant":"user",content:String(m.content||"").slice(0,1500)}))];
+ const input=messages.map(m=>({role:m.role==="assistant"?"assistant":"user",content:String(m.content||"").slice(0,1500)}));
  const r=await workersAiFetch(env,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:AGENCY_TEXT_MODEL,instructions,input,max_output_tokens:1400})});
  const d=await r.json().catch(()=>({}));if(!r.ok){console.error("Craft assistant failed:",r.status,d.error?.message||"");throw new Error(d.error?.message||"Не удалось получить ответ ИИ-мастерской.");}
  let answer=typeof d.output_text==="string"?d.output_text:"";if(!answer&&Array.isArray(d.output))answer=d.output.flatMap(x=>Array.isArray(x.content)?x.content:[]).filter(x=>x.type==="output_text"&&typeof x.text==="string").map(x=>x.text).join("\n");if(!answer.trim())throw new Error("ИИ-мастерская не вернула ответ.");
