@@ -1255,6 +1255,23 @@ async function createCraftAnswer(env,messages,existingOrderContext=null,isVip=fa
     "В конце каждого ответа добавляй отдельные технические строки [[WORK_TITLE:...]] и [[WORK_DESCRIPTION:...]]. Укажи короткое название и самостоятельное дополнительное описание готовой работы из 3–4 предложений, только когда они уже понятны из переписки; если соответствующее поле ещё неясно, оставь его пустым. Описание должно быть отдельным кратким представлением результата для карточки заказа: не копируй выбранную концепцию, не перечисляй варианты, не повторяй название концепции и не включай её пошаговое содержание. Не используй первое сообщение целиком как название или описание.",
    "Если клиент жалуется на прежний ответ, повторение или отказ, сначала коротко извинись и признай ошибку. Не копируй прежнюю фразу, не спорь и не отправляй клиента в каталог или другой раздел. Используй уже собранные сведения и продолжай оформление с того места, где остановились. Пиши по-русски, дружелюбно, конкретно и аккуратно. Не обещай, что заказ принят или оплачен."
  ].join("\n");
+ let extractedFacts=null;
+ try{
+  const factResponse=await workersAiFetch(env,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+   model:AGENCY_TEXT_MODEL,
+   instructions:"Ты — модуль памяти диалога Агентства подарков. Извлеки ТОЛЬКО факты, прямо сообщённые клиентом в полной переписке. Обязательно прочитай все сообщения клиента от первого до последнего, не только последнее. Не додумывай и не превращай слова «я уже писал» в описание работы. Если факт упоминался раньше, сохрани его. Для неизвестных полей используй пустую строку. Верни только JSON с ключами: work, purpose, recipient, occasion, budget, size, style, colors, materials, technique, detail_level, required_elements, deadline, client_preferences, last_assistant_question, question_already_answered (boolean), missing_parameters (array). Значение question_already_answered=true ставь, если клиент ранее уже сообщил ответ на последний вопрос ассистента. Никаких пояснений вне JSON.",
+   input:messages.map(m=>({role:m.role==="assistant"?"assistant":"user",content:String(m.content||"").slice(0,1800)})),
+   max_output_tokens:700,temperature:0.1
+  })});
+  const factData=await factResponse.json().catch(()=>({}));
+  if(factResponse.ok){
+   let factText=typeof factData.output_text==="string"?factData.output_text:"";
+   if(!factText&&Array.isArray(factData.output))factText=factData.output.flatMap(x=>Array.isArray(x.content)?x.content:[]).filter(x=>x.type==="output_text"&&typeof x.text==="string").map(x=>x.text).join("\\n");
+   const firstBrace=factText.indexOf("{"),lastBrace=factText.lastIndexOf("}");
+   if(firstBrace>=0&&lastBrace>firstBrace)extractedFacts=JSON.parse(factText.slice(firstBrace,lastBrace+1));
+  }
+ }catch(error){console.warn("Craft conversation fact extraction failed; continuing with full transcript:",String(error).slice(0,220));}
+ if(extractedFacts)instructions.unshift("ПРОВЕРЕННАЯ СВОДКА ФАКТОВ ИЗ ПОЛНОЙ ПЕРЕПИСКИ КЛИЕНТА (используй как память, не проси повторно уже заполненные поля): "+JSON.stringify(extractedFacts).slice(0,5000));
  const input=messages.map(m=>({role:m.role==="assistant"?"assistant":"user",content:String(m.content||"").slice(0,1500)}));
  const r=await workersAiFetch(env,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:AGENCY_TEXT_MODEL,instructions,input,max_output_tokens:1400})});
  const d=await r.json().catch(()=>({}));if(!r.ok){console.error("Craft assistant failed:",r.status,d.error?.message||"");throw new Error(d.error?.message||"Не удалось получить ответ ИИ-мастерской.");}
