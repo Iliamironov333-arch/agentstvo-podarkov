@@ -1336,11 +1336,14 @@ async function createCraftAnswer(env,messages,existingOrderContext=null,isVip=fa
   if(descriptionMatch)answer=answer.replace(descriptionMatch[0],"").trim();
   const auditedWork=String(extractedFacts?.facts?.work?.value||"").trim();
   if((knownInitialWork||auditedWork)&&/(?:что именно|какую именно|какую работу|что хотите (?:изобразить|заказать)|что вы хотите (?:изобразить|заказать)|опишите.*работу|расскажите.*работу)/i.test(answer)){
-   const alreadyAsked=messages.some(m=>m&&m.role==="assistant"&&/(для кого|по какому поводу|кому предназначена)/i.test(String(m.content||"")));
-   const alreadyAnswered=messages.some(m=>m&&m.role==="user"&&/(?:для (?:мам|пап|бабуш|дедуш|друз|реб[её]нк)|на день рожд|на новый год|на праздник|для себя)/i.test(String(m.content||"")));
-   answer=alreadyAsked||alreadyAnswered
-    ? "Я уже учёл Вашу задумку: "+(auditedWork||knownInitialWork)+". Давайте уточним следующий действительно неизвестный момент."
-    : "Понял Вашу задумку: "+(auditedWork||knownInitialWork)+" 😊 Для кого предназначена эта работа и по какому поводу?";
+    const nextQuestion=String(extractedFacts?.next_best_question||"").replace(/^[\s"'«]+|[\s"'»]+$/g,"").trim();
+    const previousQuestion=String(extractedFacts?.last_assistant_question||lastAssistantQuestion||"").replace(/\s+/g," ").trim().toLowerCase();
+    const usableNextQuestion=nextQuestion.includes("?")&&nextQuestion.toLowerCase()!==previousQuestion?nextQuestion:"";
+    const missing=Array.isArray(extractedFacts?.missing_parameters)?extractedFacts.missing_parameters:[];
+    const questionByField={purpose:"Какую задачу должна решать работа или где её будут использовать?",recipient:"Для кого предназначена эта работа?",occasion:"К какому событию или поводу она готовится?",budget:"На какой бюджет в рублях ориентироваться? Можно не указывать.",size:"Какой размер или формат Вам нужен?",style:"Какой стиль Вам ближе?",colors:"Какие цвета хотелось бы использовать?",materials:"Есть ли предпочтения по материалам?",technique:"Есть ли предпочтения по технике выполнения?",detail_level:"Насколько детализированной должна быть работа?",required_elements:"Какие элементы обязательно нужно включить?",deadline:"К какой дате желательно подготовить работу?"};
+    const fieldKey=missing.map(value=>String(value||"").toLowerCase()).find(value=>questionByField[value]);
+    const fallbackQuestion=questionByField[fieldKey]||"Есть ли ещё важная деталь, которую нужно учесть?";
+    answer="Я уже учёл Вашу задумку: "+(auditedWork||knownInitialWork)+" 😊 "+(usableNextQuestion||fallbackQuestion);
   }
   return {reply:answer.slice(0,5000),ready,questions_used:questionsUsed,work_title:workTitle,work_description:workDescription};
   return {reply:answer.slice(0,5000),ready,questions_used:questionsUsed,work_title:workTitle};
@@ -5832,6 +5835,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
             const originalOrderRequest=String(draftDetails.initial_request||"").trim();
             if(originalOrderRequest&&!aiMessages.some(item=>item.role==="user"&&String(item.content||"").trim()===originalOrderRequest))aiMessages.unshift({role:"user",content:originalOrderRequest.slice(0,1800)});
             let craftReply = "";
+            let generatedOrderTitle = ""
             let offerReady = false;
             const conceptSelectionPending=!!(activeCraftDraft&&draftDetails.concept_selection_pending===true);
             const deliveryChoicePending=!!(activeCraftDraft&&draftDetails.delivery_choice_pending===true);
@@ -5866,7 +5870,11 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
               const activeVipForSupport=await hasActiveVipSubscription(env,telegramId);
               const craftResult = await createCraftAnswer(env, aiMessages, null, activeVipForSupport);
               if(activeVipForSupport)draftDetails.priority_order=true;
-              if(craftResult.work_title)draftDetails.work_title=craftResult.work_title;if(craftResult.work_description)draftDetails.work_description=craftResult.work_description;
+              if(craftResult.work_title){
+                generatedOrderTitle=String(craftResult.work_title).replace(/\s+/g," ").trim().slice(0,120);
+                if(generatedOrderTitle){draftDetails.work_title=generatedOrderTitle;draftDetails.order_title=generatedOrderTitle;}
+              }
+              if(craftResult.work_description)draftDetails.work_description=craftResult.work_description;
               craftReply=String(craftResult.reply||"");
               if(craftResult.ready){
                 const estimate=await estimateCustomOrderPrice(env,{source:"miniapp_support_chat",conversation:aiMessages,proposal:craftReply},200);
@@ -5884,13 +5892,14 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
               }catch(error){console.warn("Support order description generation failed:",String(error).slice(0,220));}
             }
             draftConversation.push({ role: "assistant", content: craftReply.slice(0,3000) });
-            const firstOrderRequest=String(draftConversation.find(item=>item&&item.role==="user")?.content||message).replace(/\n\s*\[Визуальный контекст фотографии[\s\S]*$/i,"").trim();
-            const subject=String(activeCraftDraft?.subject||draftDetails.order_title||"").trim()||await generateSupportConversationTitle(env,firstOrderRequest);
+            const orderStartForTitle=Math.max(0,Math.min(draftConversation.length,Number(draftDetails.order_started_conversation_index||0)));
+            const firstOrderRequest=String(draftConversation.slice(orderStartForTitle).find(item=>item&&item.role==="user")?.content||draftDetails.initial_request||message).replace(/\n\s*\[Визуальный контекст фотографии[\s\S]*$/i,"").trim();
+            const subject=String(generatedOrderTitle||draftDetails.work_title||activeCraftDraft?.subject||draftDetails.order_title||"").trim()||await generateSupportConversationTitle(env,firstOrderRequest);
             draftDetails = { ...draftDetails, source: "miniapp_support_chat", support_conversation_id: conversationId,
               ai_enabled: true, conversation: draftConversation.slice(-60), summary: String(draftDetails.work_description||draftDetails.summary||"").slice(0,2000) };
             if (activeCraftDraft || createdCraftDraft) {
-              await env.DB.prepare("UPDATE ai_order_drafts SET subject=CASE WHEN TRIM(COALESCE(subject,''))='' THEN ? ELSE subject END,details_json=?,estimated_stars=?,status=?,updated_at=CURRENT_TIMESTAMP,last_activity_at=CURRENT_TIMESTAMP WHERE id=? AND telegram_id=? AND status='collecting'")
-                .bind(subject,JSON.stringify(draftDetails),estimatedStars,status,draftId,String(telegramId)).run();
+              await env.DB.prepare("UPDATE ai_order_drafts SET subject=CASE WHEN ?<>'' THEN ? ELSE subject END,details_json=?,estimated_stars=?,status=?,updated_at=CURRENT_TIMESTAMP,last_activity_at=CURRENT_TIMESTAMP WHERE id=? AND telegram_id=? AND status='collecting'")
+                .bind(generatedOrderTitle||"",generatedOrderTitle||"",JSON.stringify(draftDetails),estimatedStars,status,draftId,String(telegramId)).run();
             } else {
               await env.DB.prepare("INSERT INTO ai_order_drafts(id,chat_id,telegram_id,username,first_name,subject,details_json,estimated_stars,status) VALUES(?,?,?,?,?,?,?,?,?)")
                 .bind(draftId,String(telegramId),String(telegramId),user.username||null,user.first_name||null,subject,JSON.stringify(draftDetails),estimatedStars,status).run();
