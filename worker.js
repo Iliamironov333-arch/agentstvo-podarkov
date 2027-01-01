@@ -576,29 +576,22 @@ function normalizeGeneratedSupportTitle(value,firstMessage){
   if(/^(?:хочу|мне нужно|мне бы хотелось|помогите|заказать)$/i.test(title))return "";
   return title;
 }
-async function generateSupportConversationTitle(env, firstMessage) {
-  const input=String(firstMessage||"").replace(/\s+/g," ").trim().slice(0,1800);
+function generateSupportConversationTitle(env, firstMessage) {
+  const input=String(firstMessage||"").replace(/\\s+/g," ").trim().slice(0,1800);
   if(!input)return "";
-  const instructions="Ты — редактор названий заказов и диалогов Агентства подарков. Выведи короткое естественное название из конкретного предмета/сюжета, если он понятен из сообщения. Не копируй исходную фразу целиком и не используй вводные слова. Пример: «Хочу заказать авторскую работу: новогодний календарь с овечками» → «Календарь с овечками». Пример: «Нужна открытка с зимним домиком» → «Зимняя открытка». Если клиент написал только «хочу заказать авторскую работу» и не назвал предмет или сюжет, верни ровно «Авторская работа». Не возвращай пустую строку и не придумывай конкретный сюжет. Верни только название, 2–5 слов.";
-  let lastError=null;
-  for(let attempt=1;attempt<=4;attempt++){
-    try{
-      const response=await workersAiFetch(env,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:AGENCY_TEXT_MODEL,instructions,input,max_output_tokens:48,temperature:0.1})});
-      const data=await response.json().catch(()=>({}));
-      if(!response.ok)throw new Error("Chat title generation failed: "+response.status+" "+String(data.error?.message||""));
-      let output=typeof data.output_text==="string"?data.output_text:"";
-      if(!output&&Array.isArray(data.output))output=data.output.flatMap(x=>Array.isArray(x.content)?x.content:[]).filter(x=>x.type==="output_text"&&typeof x.text==="string").map(x=>x.text).join(" ");
-      const title=normalizeGeneratedSupportTitle(output,input);
-      if(title)return title;
-      throw new Error("Workers AI returned an empty or invalid chat title");
-    }catch(error){
-      lastError=error;
-      console.error("Support chat title generation attempt "+attempt+" failed:",String(error).slice(0,220));
-      if(attempt<4)await new Promise(resolve=>setTimeout(resolve,5000+2000*(attempt-1)));
-    }
+  // Название не должно зависеть от Workers AI: его недоступность не должна блокировать
+  // ни ответ Agent, ни создание черновика заказа.
+  const brief=inferInitialCraftBrief([{role:"user",content:input}]);
+  let work=String(brief.work||"").replace(/^[,:—-]+\\s*/,"").replace(/[.!?]+$/,"").trim();
+  if(!work)return "Авторская работа";
+  const lower=work.toLowerCase();
+  if(/открытк/.test(lower)&&/(зимн|снег|снежин|мороз|новогод)/.test(lower))return "Зимняя открытка";
+  if(/календар/.test(lower)){
+    work=work.replace(/^(?:мне нужен|нужен|нужна|хочу|заказать)\\s+/i,"").trim();
   }
-  console.error("Support chat title generation is still pending; it will be retried on the next message:",String(lastError||"unknown").slice(0,220));
-  return "";
+  work=work.split(/\\s+/).slice(0,5).join(" ").replace(/[,:;—-]+$/,"").trim();
+  if(!work)return "Авторская работа";
+  return work.charAt(0).toLocaleUpperCase("ru-RU")+work.slice(1);
 }
 function shouldRegenerateSupportTitle(value,firstMessage){
   const title=String(value||"").replace(/\s+/g," ").trim();
