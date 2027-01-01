@@ -604,7 +604,9 @@ function shouldRegenerateSupportTitle(value,firstMessage){
   const title=String(value||"").replace(/\s+/g," ").trim();
   const source=String(firstMessage||"").replace(/\s+/g," ").trim().toLowerCase();
   const normalized=title.toLowerCase();
+  const specificWork=!!inferInitialCraftBrief([{role:"user",content:firstMessage}]).work;
   return !title||title.length>48||normalized===source||
+    (normalized==="авторская работа"&&specificWork)||
     /^(?:хочу(?: заказать)?|мне нужно|мне бы хотелось|заказать|новый диалог|генерация названия)/i.test(title);
 }
 async function setSupportConversationTitle(env,telegramId,conversationId,firstMessage){
