@@ -94,7 +94,20 @@ export async function workersAiFetch(env, requestInit = {}) {
     aiInput.chat_template_kwargs = { enable_thinking: false };
   }
   try {
-    const result = await env.AI.run(model, aiInput);
+    // Never leave a customer chat request pending indefinitely if Workers AI stalls.
+    const timeoutMs = 25000;
+    let timeoutId = null;
+    let result;
+    try {
+      result = await Promise.race([
+        env.AI.run(model, aiInput),
+        new Promise((_, reject) => {
+          timeoutId = setTimeout(() => reject(new Error("Workers AI request timed out after 25 seconds")), timeoutMs);
+        })
+      ]);
+    } finally {
+      if (timeoutId !== null) clearTimeout(timeoutId);
+    }
     return jsonResponse(toResponsesShape(result));
   } catch (error) {
     const message = String(error?.message || error || "Workers AI request failed").slice(0, 500);
