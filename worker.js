@@ -1672,8 +1672,9 @@ async function processCampaignBatch(env, limit = 15) {
       .bind(row.recipient_id).run();
     if (!claim.meta || claim.meta.changes !== 1) continue;
     try {
+      const isMiniAppButton = String(row.button_url || "").startsWith(SITE_ORIGIN + "/agentstvo-podarkov/");
       const replyMarkup = row.button_text && row.button_url
-        ? { inline_keyboard: [[{ text: row.button_text, url: row.button_url }]] } : undefined;
+        ? { inline_keyboard: [[{ text: row.button_text, ...(isMiniAppButton ? { web_app: { url: row.button_url } } : { url: row.button_url }) }]] } : undefined;
       let sentMessage;
       if (row.media_url) {
         const payload = { chat_id: String(row.telegram_id), photo: row.media_url, caption: row.body };
@@ -2803,7 +2804,7 @@ if (path === "/api/admin/packs" && method === "GET") {
               let announcementText = captionPrefix + description.slice(0, descriptionBudget) + captionSuffix;
               if (announcementText.length > 1024) announcementText = announcementText.slice(0, 1024);
               const campaign = await env.DB.prepare(
-                "INSERT INTO campaigns (title,body,audience_type,audience_ids,media_url,button_text,button_url,status,created_by) VALUES (?,?, 'all','[]',?,?,?,'queued','7822470060') RETURNING id"
+                "INSERT INTO campaigns (title,body,audience_type,audience_ids,media_url,button_text,button_url,status,created_by) VALUES (?,?, 'all','[]',?,?,?,'draft','7822470060') RETURNING id"
               ).bind(title.slice(0,100),announcementText,imageUrl,"Открыть мини-приложение",appUrl).first();
               const campaignId = Number(campaign?.id || 0);
               if (campaignId) {
