@@ -366,7 +366,7 @@ async function announceNewCatalogProduct(env, productId) {
     const title=String(product.title||"").trim().slice(0,120);
     const description=String(product.description||"").trim();
     const appUrl=SITE_ORIGIN+"/agentstvo-podarkov/?v=20261226-agent-chat-fix-v1";
-    const prefix=title+"\\nОписание:\\n", suffix="\\nПодробнее в нашем мини-приложении.";
+    const prefix=title+"\nОписание:\n", suffix="\nПодробнее в нашем мини-приложении.";
     const descriptionBudget=Math.max(0,1024-prefix.length-suffix.length);
     const announcementText=(prefix+description.slice(0,descriptionBudget)+suffix).slice(0,1024);
     const campaign=await env.DB.prepare(
