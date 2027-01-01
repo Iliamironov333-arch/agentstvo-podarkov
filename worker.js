@@ -5340,6 +5340,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
           }
           if(previous.proposal_pending_customer===true)previous.proposal_pending_customer=false;
           const aiMessages=conversation.filter(m=>m&&["user","assistant","owner"].includes(m.role)).map(m=>({role:m.role==="owner"?"assistant":m.role,content:String(m.content||"").slice(0,1500)})).slice(-24);
+          if(initialRequest&&!aiMessages.some(item=>item.role==="user"&&String(item.content||"").replace(/\s+/g," ").trim()===initialRequest))aiMessages.unshift({role:"user",content:initialRequest});
           const activeVipForCraft=await hasActiveVipSubscription(env,telegramId);
           const result=await createCraftAnswer(env,aiMessages,null,activeVipForCraft);
           if(activeVipForCraft)previous.priority_order=true;
@@ -5502,6 +5503,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
             if(details.proposal_pending_customer===true)details.proposal_pending_customer=false;
             const aiMessages=details.conversation.filter(x=>x&&["user","assistant","owner"].includes(x.role)).slice(-24).map(x=>({role:x.role==="owner"?"assistant":x.role,content:x.content}));
             const initialRequest=String(details.initial_request||aiMessages.find(item=>item.role==="user")?.content||"").replace(/\s+/g," ").trim().slice(0,1800);
+            if(initialRequest&&!aiMessages.some(item=>item.role==="user"&&String(item.content||"").replace(/\s+/g," ").trim()===initialRequest))aiMessages.unshift({role:"user",content:initialRequest});
             if(initialRequest&&!details.initial_request)details.initial_request=initialRequest;
             if(shouldRegenerateSupportTitle(details.work_title||draft.subject,initialRequest)){
               const generatedTitle=await generateSupportConversationTitle(env,initialRequest);
