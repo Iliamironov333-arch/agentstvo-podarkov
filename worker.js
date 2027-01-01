@@ -600,6 +600,13 @@ async function generateSupportConversationTitle(env, firstMessage) {
   console.error("Support chat title generation is still pending; it will be retried on the next message:",String(lastError||"unknown").slice(0,220));
   return "";
 }
+function shouldRegenerateSupportTitle(value,firstMessage){
+  const title=String(value||"").replace(/\\s+/g," ").trim();
+  const source=String(firstMessage||"").replace(/\\s+/g," ").trim().toLowerCase();
+  const normalized=title.toLowerCase();
+  return !title||title.length>48||normalized===source||
+    /^(?:хочу(?: заказать)?|мне нужно|мне бы хотелось|заказать|авторская работа|новый диалог|генерация названия)/i.test(title);
+}
 async function setSupportConversationTitle(env,telegramId,conversationId,firstMessage){
   const current=await env.DB.prepare("SELECT title FROM support_conversations WHERE id=? AND telegram_id=?").bind(conversationId,String(telegramId)).first();
   const existing=String(current?.title||"").trim();
@@ -5276,7 +5283,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
           let subject=String(previous.work_title||"").replace(/\s+/g," ").trim().slice(0,120);
           const initialRequest=String(previous.initial_request||messages.find(item=>item&&item.role==="user")?.content||conversation.find(item=>item&&item.role==="user")?.content||"").replace(/\s+/g," ").trim().slice(0,1800);
           if(initialRequest&&!previous.initial_request)previous.initial_request=initialRequest;
-          if(!subject||/^(?:авторская работа|новый диалог|генерация названия(?: чата)?)$/i.test(subject)){
+          if(shouldRegenerateSupportTitle(subject,initialRequest)){
             const generatedTitle=await generateSupportConversationTitle(env,initialRequest);
             if(generatedTitle){subject=generatedTitle;previous.work_title=generatedTitle;}
           }
@@ -5496,7 +5503,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
             const aiMessages=details.conversation.filter(x=>x&&["user","assistant","owner"].includes(x.role)).slice(-24).map(x=>({role:x.role==="owner"?"assistant":x.role,content:x.content}));
             const initialRequest=String(details.initial_request||aiMessages.find(item=>item.role==="user")?.content||"").replace(/\s+/g," ").trim().slice(0,1800);
             if(initialRequest&&!details.initial_request)details.initial_request=initialRequest;
-            if(!String(details.work_title||draft.subject||"").trim()||/^(?:авторская работа|новый диалог|генерация названия(?: чата)?)$/i.test(String(details.work_title||draft.subject||"").trim())){
+            if(shouldRegenerateSupportTitle(details.work_title||draft.subject,initialRequest)){
               const generatedTitle=await generateSupportConversationTitle(env,initialRequest);
               if(generatedTitle)details.work_title=generatedTitle;
             }
