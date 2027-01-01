@@ -2823,7 +2823,7 @@ if (path === "/api/admin/packs" && method === "GET") {
                     chat_id:groupChatId,
                     photo:imageUrl,
                     caption:announcementText,
-                    reply_markup:{inline_keyboard:[[{text:"Открыть мини-приложение",web_app:{url:appUrl}}]]}
+                    reply_markup:{inline_keyboard:[[{text:"Открыть мини-приложение",url:appUrl}]]}
                   });
                 } catch (error) {
                   console.error("New catalog work group announcement failed:",String(error?.message||error).slice(0,300));
