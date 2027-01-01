@@ -579,7 +579,7 @@ function normalizeGeneratedSupportTitle(value,firstMessage){
 async function generateSupportConversationTitle(env, firstMessage) {
   const input=String(firstMessage||"").replace(/\s+/g," ").trim().slice(0,1800);
   if(!input)return "";
-  const instructions="Ты — редактор названий заказов и диалогов Агентства подарков. Название ОБЯЗАТЕЛЬНО выведи из конкретного предмета/сюжета/темы, указанного в первом сообщении. Не копируй фразу пользователя, не начинай с «Хочу заказать», «Авторская работа», «Заказ на» или других вводных слов. Сформулируй короткое естественное название предмета, 2–4 слова, по-русски, без кавычек, точки, пояснений и списка. Пример: «Хочу заказать авторскую работу: новогодний календарь с овечками» → «Новогодний календарь». Пример: «Нужна открытка с зимним домиком» → «Зимняя открытка». Если в сообщении нет конкретного предмета или сюжета и сказано только «хочу заказать авторскую работу», верни «Авторская работа». Верни только название.";
+  const instructions="Ты — редактор названий заказов и диалогов Агентства подарков. Название ОБЯЗАТЕЛЬНО выведи из конкретного предмета/сюжета/темы, указанного в первом сообщении. Не копируй фразу пользователя, не начинай с «Хочу заказать», «Авторская работа», «Заказ на» или других вводных слов. Сформулируй короткое естественное название предмета, 2–4 слова, по-русски, без кавычек, точки, пояснений и списка. Пример: «Хочу заказать авторскую работу: новогодний календарь с овечками» → «Новогодний календарь». Пример: «Нужна открытка с зимним домиком» → «Зимняя открытка». Если в сообщении нет конкретного предмета или сюжета, верни пустую строку. Не придумывай запасное название. Верни только название.";
   let lastError=null;
   for(let attempt=1;attempt<=4;attempt++){
     try{
@@ -1217,7 +1217,7 @@ async function generateCraftDescriptionAndAdvice(env,messages,details={}) {
 }
 function inferInitialCraftBrief(messages){
  const first=(Array.isArray(messages)?messages:[]).find(m=>m&&m.role==="user");
- const raw=String(first?.content||"").replace(/\\s+/g," ").trim();
+ const raw=String(first?.content||"").replace(/\s+/g," ").trim();
  if(!raw)return {raw:"",work:""};
  let work=raw
   .replace(/^(?:здравствуйте[,! ]*|привет[,! ]*)/i,"")
@@ -1225,7 +1225,7 @@ function inferInitialCraftBrief(messages){
   .replace(/^заказать\s+/i,"")
   .replace(/^(?:авторскую?\s+)?работу\s*/i,"")
   .replace(/^(?:такую\s+)?(?:работу|поделку|изделие)\s*/i,"")
-  .replace(/^[,:—-]+\\s*/,"")
+  .replace(/^[,:—-]+\s*/,"")
   .replace(/[.!?]+$/,"").trim();
  const generic=/^(?:авторскую\s+работу|работу|поделку|изделие)?$/i.test(work);
  return {raw,work:generic?"":work.slice(0,500)};
@@ -5274,6 +5274,12 @@ bundle.source="miniapp_workshop";bundle.summary=notificationBody;bundle.estimate
 }
 const aiEnabled=!existing||previous.ai_enabled!==false;
           let subject=String(previous.work_title||"").replace(/\s+/g," ").trim().slice(0,120);
+          const initialRequest=String(previous.initial_request||messages.find(item=>item&&item.role==="user")?.content||conversation.find(item=>item&&item.role==="user")?.content||"").replace(/\s+/g," ").trim().slice(0,1800);
+          if(initialRequest&&!previous.initial_request)previous.initial_request=initialRequest;
+          if(!subject||/^(?:авторская работа|новый диалог|генерация названия(?: чата)?)$/i.test(subject)){
+            const generatedTitle=await generateSupportConversationTitle(env,initialRequest);
+            if(generatedTitle){subject=generatedTitle;previous.work_title=generatedTitle;}
+          }
           const ownerMessages=Array.isArray(previous.owner_messages)?previous.owner_messages:[];
           let estimatedStars=Number(existing?.estimated_stars||0);
           if(!aiEnabled){
@@ -5330,7 +5336,6 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
           const activeVipForCraft=await hasActiveVipSubscription(env,telegramId);
           const result=await createCraftAnswer(env,aiMessages,null,activeVipForCraft);
           if(activeVipForCraft)previous.priority_order=true;
-           if(result.work_title){subject=result.work_title;previous.work_title=result.work_title;}
            if(result.work_description)previous.work_description=result.work_description;
           const customerMessageCount=conversation.filter(item=>item&&item.role==="user").length;
           if((!String(previous.work_description||"").trim()||!String(previous.work_advice||"").trim())&&customerMessageCount>=3){
@@ -5489,10 +5494,16 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
           if(draft.status==="collecting"){
             if(details.proposal_pending_customer===true)details.proposal_pending_customer=false;
             const aiMessages=details.conversation.filter(x=>x&&["user","assistant","owner"].includes(x.role)).slice(-24).map(x=>({role:x.role==="owner"?"assistant":x.role,content:x.content}));
+            const initialRequest=String(details.initial_request||aiMessages.find(item=>item.role==="user")?.content||"").replace(/\\s+/g," ").trim().slice(0,1800);
+            if(initialRequest&&!details.initial_request)details.initial_request=initialRequest;
+            if(!String(details.work_title||draft.subject||"").trim()||/^(?:авторская работа|новый диалог|генерация названия(?: чата)?)$/i.test(String(details.work_title||draft.subject||"").trim())){
+              const generatedTitle=await generateSupportConversationTitle(env,initialRequest);
+              if(generatedTitle)details.work_title=generatedTitle;
+            }
             const activeVipForDraft=await hasActiveVipSubscription(env,telegramId);
             const answer=await createCraftAnswer(env,aiMessages,details.constructor_version===2?details:null,activeVipForDraft);
             if(activeVipForDraft)details.priority_order=true;
-            if(answer.work_title)details.work_title=answer.work_title;if(answer.work_description)details.work_description=answer.work_description;reply=answer.reply;
+            if(answer.work_description)details.work_description=answer.work_description;reply=answer.reply;
             if(answer.ready){
               const estimate=await estimateCustomOrderPrice(env,{source:"miniapp_workshop",conversation:aiMessages,proposal:answer.reply},200);
               estimatedStars=estimate.price_stars;reply=buildCraftOfferReply(reply,estimatedStars);details.concept_selection_pending=true;details.delivery_choice_pending=false;details.proposal_pending_customer=false;
