@@ -616,12 +616,12 @@ function shouldRegenerateSupportTitle(value,firstMessage){
 async function setSupportConversationTitle(env,telegramId,conversationId,firstMessage){
   const current=await env.DB.prepare("SELECT title FROM support_conversations WHERE id=? AND telegram_id=?").bind(conversationId,String(telegramId)).first();
   const existing=String(current?.title||"").trim();
-  if(!current||!["","Новый диалог","Генерация названия чата","Генерация названия"].includes(existing))return;
+  if(!current||!["","Новый диалог","Генерация названия чата","Генерация названия","Авторская работа"].includes(existing))return;
   const first=await env.DB.prepare("SELECT content FROM support_chat_messages WHERE telegram_id=? AND conversation_id=? AND role='user' ORDER BY id ASC LIMIT 1").bind(String(telegramId),String(conversationId)).first();
   const source=String(first?.content||firstMessage||"").replace(/\n\s*\[Визуальный контекст фотографии[\s\S]*$/i,"").trim();
   const title=await generateSupportConversationTitle(env,source);
   if(!title)return;
-  await env.DB.prepare("UPDATE support_conversations SET title=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND telegram_id=? AND (title IS NULL OR TRIM(title)='' OR title IN ('Новый диалог','Генерация названия чата','Генерация названия'))")
+  await env.DB.prepare("UPDATE support_conversations SET title=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND telegram_id=? AND (title IS NULL OR TRIM(title)='' OR title IN ('Новый диалог','Генерация названия чата','Генерация названия','Авторская работа'))")
     .bind(title,conversationId,String(telegramId)).run();
 }
 async function extractSelectedCustomerConcept(env,conversation){
