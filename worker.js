@@ -586,7 +586,7 @@ async function generateSupportConversationTitle(env, firstMessage) {
     const titleRequest=workersAiFetch(env,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
       model:AGENCY_TEXT_MODEL,
       instructions:"Придумай короткое и точное название для чата клиентского ИИ-помощника Агентства подарков. Определи реальную тему первого сообщения: вопрос о возможностях помощника, консультация, индивидуальный заказ или другая тема. Не называй обычный вопрос заказом и не используй общие заглушки вроде «Авторская работа». Не копируй сообщение дословно. 2–6 слов, по-русски, без кавычек и точки. Верни только название.",
-      input,max_output_tokens:60
+      input,max_output_tokens:180,reasoning:{effort:"low"}
     })});
     const response=await Promise.race([
       titleRequest,
