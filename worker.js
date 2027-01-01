@@ -2792,6 +2792,48 @@ if (path === "/api/admin/packs" && method === "GET") {
             await ensureProductCategories(env);
             await env.DB.prepare("INSERT INTO products (id,title,description,image_url,image_urls,category,category_ids,price_stars,is_active,is_new) VALUES (?,?,?,?,?,?,?,?,?,1)")
               .bind(newId, title, description || null, imageUrl || null, JSON.stringify(imageUrls), category, categoryIdsJson, price, isActive).run();
+
+            // Новая активная работа: ставим личную рассылку в существующую очередь кампаний
+            // и публикуем ту же фотографию в группе, подключённой к ИИ-модератору.
+            if (isActive === 1 && imageUrl && await tableExists(env,"campaigns") && await tableExists(env,"campaign_recipients")) {
+              const appUrl = SITE_ORIGIN + "/agentstvo-podarkov/?v=20261226-agent-chat-fix-v1";
+              const captionPrefix = title + "\nОписание:\n";
+              const captionSuffix = "\nПодробнее в нашем мини-приложении.";
+              const descriptionBudget = Math.max(0, 1024 - captionPrefix.length - captionSuffix.length);
+              let announcementText = captionPrefix + description.slice(0, descriptionBudget) + captionSuffix;
+              if (announcementText.length > 1024) announcementText = announcementText.slice(0, 1024);
+              const campaign = await env.DB.prepare(
+                "INSERT INTO campaigns (title,body,audience_type,audience_ids,media_url,button_text,button_url,status,created_by) VALUES (?,?, 'all','[]',?,?,?,'queued','7822470060') RETURNING id"
+              ).bind(title.slice(0,100),announcementText,imageUrl,"Открыть мини-приложение",appUrl).first();
+              const campaignId = Number(campaign?.id || 0);
+              if (campaignId) {
+                await env.DB.prepare(
+                  "INSERT INTO campaign_recipients (campaign_id,telegram_id,status) SELECT ?,u.telegram_id,'pending' FROM users u"
+                ).bind(campaignId).run();
+                await env.DB.prepare(
+                  "UPDATE campaigns SET status=CASE WHEN EXISTS(SELECT 1 FROM campaign_recipients WHERE campaign_id=?) THEN 'queued' ELSE 'completed' END WHERE id=?"
+                ).bind(campaignId,campaignId).run();
+              }
+
+              const groupSettings = await env.DB.prepare("SELECT group_chat_id FROM ai_moderator_settings WHERE id=1").first().catch(()=>null);
+              const groupChatId = String(groupSettings?.group_chat_id || "").trim();
+              if (groupChatId) {
+                try {
+                  await telegram(env,"sendPhoto",{
+                    chat_id:groupChatId,
+                    photo:imageUrl,
+                    caption:announcementText,
+                    reply_markup:{inline_keyboard:[[{text:"Открыть мини-приложение",web_app:{url:appUrl}}]]}
+                  });
+                } catch (error) {
+                  console.error("New catalog work group announcement failed:",String(error?.message||error).slice(0,300));
+                  try {
+                    await env.DB.prepare("INSERT INTO system_error_log(severity,source,message) VALUES('error','catalog_announcement_group',?)")
+                      .bind(String(error?.message||error).slice(0,1000)).run();
+                  } catch {}
+                }
+              }
+            }
             return json({ ok: true, id: newId, created: true }, 201, origin);
           }
           return json({ ok: true, id, created: false }, 200, origin);
