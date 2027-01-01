@@ -577,19 +577,19 @@ function normalizeGeneratedSupportTitle(value,firstMessage){
   return title;
 }
 function generateSupportConversationTitle(env, firstMessage) {
-  const input=String(firstMessage||"").replace(/\\s+/g," ").trim().slice(0,1800);
+  const input=String(firstMessage||"").replace(/\s+/g," ").trim().slice(0,1800);
   if(!input)return "";
   // Название не должно зависеть от Workers AI: его недоступность не должна блокировать
   // ни ответ Agent, ни создание черновика заказа.
   const brief=inferInitialCraftBrief([{role:"user",content:input}]);
-  let work=String(brief.work||"").replace(/^[,:—-]+\\s*/,"").replace(/[.!?]+$/,"").trim();
+  let work=String(brief.work||"").replace(/^[,:—-]+\s*/,"").replace(/[.!?]+$/,"").trim();
   if(!work)return "Авторская работа";
   const lower=work.toLowerCase();
   if(/открытк/.test(lower)&&/(зимн|снег|снежин|мороз|новогод)/.test(lower))return "Зимняя открытка";
   if(/календар/.test(lower)){
-    work=work.replace(/^(?:мне нужен|нужен|нужна|хочу|заказать)\\s+/i,"").trim();
+    work=work.replace(/^(?:мне нужен|нужен|нужна|хочу|заказать)\s+/i,"").trim();
   }
-  work=work.split(/\\s+/).slice(0,5).join(" ").replace(/[,:;—-]+$/,"").trim();
+  work=work.split(/\s+/).slice(0,5).join(" ").replace(/[,:;—-]+$/,"").trim();
   if(!work)return "Авторская работа";
   return work.charAt(0).toLocaleUpperCase("ru-RU")+work.slice(1);
 }
