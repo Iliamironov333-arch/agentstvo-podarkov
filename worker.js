@@ -5254,8 +5254,8 @@ bundle.source="miniapp_workshop";bundle.summary=notificationBody;bundle.estimate
       }
 
       if (path === "/api/craft/create" && method === "POST") {
-        const b=await readJson(request),messages=Array.isArray(b.messages)?b.messages.slice(-34):[];
-        if(!messages.length||messages.length>34||messages.some(m=>!m||!["user","assistant","owner","system"].includes(m.role)||typeof m.content!=="string"||m.content.length>7000))return json({error:"Диалог пустой или содержит некорректные сообщения."},400,origin);
+        const b=await readJson(request),messages=Array.isArray(b.messages)?b.messages.slice(-60):[];
+        if(!messages.length||messages.length>60||messages.some(m=>!m||!["user","assistant","owner","system"].includes(m.role)||typeof m.content!=="string"||m.content.length>7000))return json({error:"Диалог пустой или содержит некорректные сообщения."},400,origin);
         if(messages[messages.length-1].role!=="user")return json({error:"Сначала отправьте свой ответ."},400,origin);
         try{
           let draftId=String(b.conversation_id||"");
@@ -5267,7 +5267,7 @@ bundle.source="miniapp_workshop";bundle.summary=notificationBody;bundle.estimate
           if(existing&&existing.status!=="collecting")return json({error:"Этот диалог уже передан владельцу. Продолжите переписку в чате заказа."},409,origin);
           let previous={};try{previous=JSON.parse(existing?.details_json||"{}");}catch{}
           const latest=messages[messages.length-1];
-          let conversation=existing&&Array.isArray(previous.conversation)?[...previous.conversation]:messages.slice(-23).map(m=>({role:m.role,content:String(m.content||"").slice(0,700)}));
+          let conversation=existing&&Array.isArray(previous.conversation)?[...previous.conversation]:messages.slice(-59).map(m=>({role:m.role,content:String(m.content||"").slice(0,700)}));
           const last=conversation[conversation.length-1];
           if(!last||last.role!=="user"||last.content!==latest.content)conversation.push({role:"user",content:String(latest.content||"").slice(0,700)});
           conversation=conversation.slice(-24);
