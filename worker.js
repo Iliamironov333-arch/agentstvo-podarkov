@@ -5699,7 +5699,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
           .bind(telegramId, conversationId, assistantType, message).run();
         await setSupportConversationTitle(env,telegramId,conversationId,message);
 
-        const supportContextRows = await env.DB.prepare("SELECT role,content FROM support_chat_messages WHERE telegram_id=? AND conversation_id=? ORDER BY id DESC LIMIT 34")
+        const supportContextRows = await env.DB.prepare("SELECT role,content FROM support_chat_messages WHERE telegram_id=? AND conversation_id=? ORDER BY id DESC LIMIT 60")
           .bind(telegramId,conversationId).all();
 
         const supportContextHistory = (supportContextRows.results || []).reverse();
@@ -5812,7 +5812,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
             // явный запрос покупателя останется в разделе «Незавершённые».
             let createdCraftDraft = false;
             if (!activeCraftDraft) {
-              const firstOrderRequest=String(draftConversation.find(item=>item&&item.role==="user")?.content||message).replace(/\n\s*\[Визуальный контекст фотографии[\s\S]*$/i,"").trim();
+              const orderStartIndex=Math.max(0,Number(draftDetails.order_started_conversation_index)||0);\n              const firstOrderRequest=String(draftConversation.slice(orderStartIndex).find(item=>item&&item.role==="user")?.content||message).replace(/\n\s*\[Визуальный контекст фотографии[\s\S]*$/i,"").trim();
               const initialSubject=await generateSupportConversationTitle(env,firstOrderRequest);
               draftDetails = { ...draftDetails, source: "miniapp_support_chat", support_conversation_id: conversationId,
                 ai_enabled: true, order_intent: true, order_title: initialSubject, summary: "", conversation: draftConversation.slice(-24) };
