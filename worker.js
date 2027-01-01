@@ -5799,7 +5799,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
  const promoResult=await aiApplyPromoToDraft(env,draftId,telegramId,message,draftDetails,activeCraftDraft.estimated_stars||0);
  if(promoResult){
   draftConversation.push({role:"user",content:message.slice(0,700)},{role:"assistant",content:promoResult.reply});
-  draftDetails={...draftDetails,source:"miniapp_support_chat",support_conversation_id:conversationId,conversation:draftConversation.slice(-24)};
+  draftDetails={...draftDetails,source:"miniapp_support_chat",support_conversation_id:conversationId,conversation:draftConversation.slice(-60)};
   await env.DB.prepare("UPDATE ai_order_drafts SET details_json=?,updated_at=CURRENT_TIMESTAMP,last_activity_at=CURRENT_TIMESTAMP WHERE id=? AND telegram_id=? AND status='collecting'").bind(JSON.stringify(draftDetails),draftId,String(telegramId)).run();
   await env.DB.prepare("INSERT INTO support_chat_messages(telegram_id,conversation_id,assistant_type,role,content,sender_type) VALUES(?,?,?,'assistant',?,'ai')").bind(telegramId,conversationId,assistantType,promoResult.reply).run();
   await env.DB.prepare("UPDATE support_conversations SET updated_at=CURRENT_TIMESTAMP WHERE id=? AND telegram_id=?").bind(conversationId,telegramId).run();
@@ -5815,14 +5815,14 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
               const orderStartIndex=Math.max(0,Number(draftDetails.order_started_conversation_index)||0);\n              const firstOrderRequest=String(draftConversation.slice(orderStartIndex).find(item=>item&&item.role==="user")?.content||message).replace(/\n\s*\[Визуальный контекст фотографии[\s\S]*$/i,"").trim();
               const initialSubject=await generateSupportConversationTitle(env,firstOrderRequest);
               draftDetails = { ...draftDetails, source: "miniapp_support_chat", support_conversation_id: conversationId,
-                ai_enabled: true, order_intent: true, order_title: initialSubject, summary: "", conversation: draftConversation.slice(-24) };
+                ai_enabled: true, order_intent: true, order_title: initialSubject, summary: "", conversation: draftConversation.slice(-60) };
               await env.DB.prepare("INSERT INTO ai_order_drafts(id,chat_id,telegram_id,username,first_name,subject,details_json,estimated_stars,status) VALUES(?,?,?,?,?,?,?,?, 'collecting')")
                 .bind(draftId,String(telegramId),String(telegramId),user.username||null,user.first_name||null,initialSubject,JSON.stringify(draftDetails),0).run();
               createdCraftDraft = true;
               try{await notifyOwner(env,"🟢 НОВЫЙ ЧЕРНОВИК ЗАКАЗА ЧЕРЕЗ AGENT\\nID: "+draftId+"\\nКлиент: "+(user.first_name||"Покупатель")+" · Telegram ID: "+telegramId+"\\n\\nПокупатель явно запросил индивидуальную работу. Черновик сохранён в Админ-панели → ИИ-заказы.");}catch(error){console.error("Support custom-order draft notification failed:",String(error).slice(0,250));}
             }
             const aiMessages = draftConversation.filter(item => item && ["user","assistant","owner"].includes(item.role))
-              .slice(-24).map(item => ({ role: item.role === "owner" ? "assistant" : item.role, content: String(item.content || "").slice(0,1500) }));
+              .slice(-60).map(item => ({ role: item.role === "owner" ? "assistant" : item.role, content: String(item.content || "").slice(0,1500) }));
             let craftReply = "";
             let offerReady = false;
             const conceptSelectionPending=!!(activeCraftDraft&&draftDetails.concept_selection_pending===true);
