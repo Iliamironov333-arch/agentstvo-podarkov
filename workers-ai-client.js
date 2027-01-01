@@ -95,7 +95,8 @@ export async function workersAiFetch(env, requestInit = {}) {
     : {
         instructions: typeof payload.instructions === "string" ? payload.instructions : "",
         input: typeof payload.input === "string" || Array.isArray(payload.input) ? payload.input : "",
-        max_output_tokens: Math.max(1, Math.min(4096, Number(payload.max_output_tokens) || 512))
+        max_output_tokens: Math.max(1, Math.min(4096, Number(payload.max_output_tokens) || 512)),
+        ...(payload.reasoning && typeof payload.reasoning === "object" ? { reasoning: payload.reasoning } : {})
       };
   if (vision) {
     for (const key of ["top_p", "top_k", "repetition_penalty", "frequency_penalty", "presence_penalty", "seed", "response_format"]) {
