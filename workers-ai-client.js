@@ -81,17 +81,26 @@ export async function workersAiFetch(env, requestInit = {}) {
   }
   const vision = hasImageInput(payload.input);
   const model = vision ? AGENCY_VISION_MODEL : AGENCY_TEXT_MODEL;
-  const aiInput = {
-    messages: toMessages(payload),
-    max_tokens: Math.max(1, Math.min(4096, Number(payload.max_output_tokens) || 512))
-  };
-  for (const key of ["temperature", "top_p", "top_k", "repetition_penalty", "frequency_penalty", "presence_penalty", "seed", "response_format"]) {
-    if (payload[key] !== undefined) aiInput[key] = payload[key];
-  }
+  // GPT-OSS is called through its native Responses input shape. Keeping
+  // "instructions" and "input" separate avoids routing the system prompt
+  // through the chat-completions adapter (which has been returning
+  // "instructions.unshift is not a function" for this model).
+  const aiInput = vision
+    ? {
+        messages: toMessages(payload),
+        max_tokens: Math.min(256, Math.max(1, Number(payload.max_output_tokens) || 256)),
+        temperature: 0.1,
+        chat_template_kwargs: { enable_thinking: false }
+      }
+    : {
+        instructions: typeof payload.instructions === "string" ? payload.instructions : "",
+        input: typeof payload.input === "string" || Array.isArray(payload.input) ? payload.input : "",
+        max_output_tokens: Math.max(1, Math.min(4096, Number(payload.max_output_tokens) || 512))
+      };
   if (vision) {
-    aiInput.max_tokens = Math.min(aiInput.max_tokens, 256);
-    aiInput.temperature = 0.1;
-    aiInput.chat_template_kwargs = { enable_thinking: false };
+    for (const key of ["top_p", "top_k", "repetition_penalty", "frequency_penalty", "presence_penalty", "seed", "response_format"]) {
+      if (payload[key] !== undefined) aiInput[key] = payload[key];
+    }
   }
   try {
     // Never leave a customer chat request pending indefinitely if Workers AI stalls.
