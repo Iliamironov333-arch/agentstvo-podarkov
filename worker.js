@@ -5835,7 +5835,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
             const originalOrderRequest=String(draftDetails.initial_request||"").trim();
             if(originalOrderRequest&&!aiMessages.some(item=>item.role==="user"&&String(item.content||"").trim()===originalOrderRequest))aiMessages.unshift({role:"user",content:originalOrderRequest.slice(0,1800)});
             let craftReply = "";
-            let generatedOrderTitle = ""
+            let generatedOrderTitle = "";
             let offerReady = false;
             const conceptSelectionPending=!!(activeCraftDraft&&draftDetails.concept_selection_pending===true);
             const deliveryChoicePending=!!(activeCraftDraft&&draftDetails.delivery_choice_pending===true);
