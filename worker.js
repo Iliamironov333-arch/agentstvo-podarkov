@@ -5494,7 +5494,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
           if(draft.status==="collecting"){
             if(details.proposal_pending_customer===true)details.proposal_pending_customer=false;
             const aiMessages=details.conversation.filter(x=>x&&["user","assistant","owner"].includes(x.role)).slice(-24).map(x=>({role:x.role==="owner"?"assistant":x.role,content:x.content}));
-            const initialRequest=String(details.initial_request||aiMessages.find(item=>item.role==="user")?.content||"").replace(/\\s+/g," ").trim().slice(0,1800);
+            const initialRequest=String(details.initial_request||aiMessages.find(item=>item.role==="user")?.content||"").replace(/\s+/g," ").trim().slice(0,1800);
             if(initialRequest&&!details.initial_request)details.initial_request=initialRequest;
             if(!String(details.work_title||draft.subject||"").trim()||/^(?:авторская работа|новый диалог|генерация названия(?: чата)?)$/i.test(String(details.work_title||draft.subject||"").trim())){
               const generatedTitle=await generateSupportConversationTitle(env,initialRequest);
