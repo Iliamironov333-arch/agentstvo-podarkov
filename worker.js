@@ -352,6 +352,52 @@ async function ensureUser(env, user) {
   await env.DB.prepare("INSERT INTO users (telegram_id, username, first_name) VALUES (?, ?, ?) ON CONFLICT(telegram_id) DO UPDATE SET username=excluded.username, first_name=excluded.first_name, updated_at=CURRENT_TIMESTAMP")
     .bind(String(user.id), user.username || null, user.first_name || null).run();
 }
+
+async function announceNewCatalogProduct(env, productId) {
+  if (!env.DB || !env.BOT_TOKEN) return;
+  if (!(await tableExists(env,"campaigns")) || !(await tableExists(env,"campaign_recipients")) || !(await columnExists(env,"products","published_at"))) return;
+  const product = await env.DB.prepare("SELECT id,title,description,image_url,is_active,published_at FROM products WHERE id=?").bind(String(productId)).first();
+  if (!product || Number(product.is_active)!==1 || !String(product.image_url||"").trim() || product.published_at) return;
+  const claim = await env.DB.prepare("UPDATE products SET published_at=CURRENT_TIMESTAMP WHERE id=? AND published_at IS NULL AND is_active=1 AND image_url IS NOT NULL AND image_url<>''")
+    .bind(String(productId)).run();
+  if (!claim.meta || claim.meta.changes!==1) return;
+  let queued = false;
+  try {
+    const title=String(product.title||"").trim().slice(0,120);
+    const description=String(product.description||"").trim();
+    const appUrl=SITE_ORIGIN+"/agentstvo-podarkov/?v=20261226-agent-chat-fix-v1";
+    const prefix=title+"\\nОписание:\\n", suffix="\\nПодробнее в нашем мини-приложении.";
+    const descriptionBudget=Math.max(0,1024-prefix.length-suffix.length);
+    const announcementText=(prefix+description.slice(0,descriptionBudget)+suffix).slice(0,1024);
+    const campaign=await env.DB.prepare(
+      "INSERT INTO campaigns (title,body,audience_type,audience_ids,media_url,button_text,button_url,status,created_by) VALUES (?,?, 'all','[]',?,?,?,'draft','7822470060') RETURNING id"
+    ).bind(title.slice(0,100),announcementText,String(product.image_url),"Открыть мини-приложение",appUrl).first();
+    const campaignId=Number(campaign?.id||0);
+    if(!campaignId)throw new Error("Не удалось создать кампанию публикации новой работы.");
+    await env.DB.prepare("INSERT INTO campaign_recipients (campaign_id,telegram_id,status) SELECT ?,u.telegram_id,'pending' FROM users u").bind(campaignId).run();
+    await env.DB.prepare("UPDATE campaigns SET status=CASE WHEN EXISTS(SELECT 1 FROM campaign_recipients WHERE campaign_id=?) THEN 'queued' ELSE 'completed' END,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='draft'").bind(campaignId,campaignId).run();
+    queued=true;
+    const groupSettings=await env.DB.prepare("SELECT group_chat_id FROM ai_moderator_settings WHERE id=1").first().catch(()=>null);
+    const groupChatId=String(groupSettings?.group_chat_id||"").trim();
+    if(groupChatId){
+      try{
+        await telegram(env,"sendPhoto",{
+          chat_id:groupChatId,
+          photo:String(product.image_url),
+          caption:announcementText,
+          reply_markup:{inline_keyboard:[[{text:"Открыть мини-приложение",url:appUrl}]]}
+        });
+      }catch(error){
+        console.error("New catalog work group announcement failed:",String(error?.message||error).slice(0,300));
+        try{await env.DB.prepare("INSERT INTO system_error_log(severity,source,message) VALUES('error','catalog_announcement_group',?)").bind(String(error?.message||error).slice(0,1000)).run();}catch{}
+      }
+    }
+  } catch(error) {
+    console.error("New catalog work announcement failed:",String(error?.message||error).slice(0,500));
+    if(!queued)try{await env.DB.prepare("UPDATE products SET published_at=NULL WHERE id=?").bind(String(productId)).run();}catch{}
+    try{await env.DB.prepare("INSERT INTO system_error_log(severity,source,message) VALUES('error','catalog_announcement',?)").bind(String(error?.message||error).slice(0,1000)).run();}catch{}
+  }
+}
 async function isAdminAccount(env, telegramId) {
   const id=String(telegramId||"").trim();
   if(!id)return false;
@@ -2758,6 +2804,7 @@ if (path === "/api/admin/packs" && method === "GET") {
           }
           await env.DB.prepare("UPDATE products SET image_url=?,image_urls=? WHERE id=?").bind(imageUrls[0]||imageUrl,JSON.stringify(imageUrls),id).run();
           try { await env.DB.prepare("DELETE FROM product_images WHERE product_id=?").bind(id).run(); } catch {}
+          await announceNewCatalogProduct(env,id);
           return json({ok:true,image_url:imageUrl,image_urls:imageUrls,size_bytes:Number(cloudResult.bytes||file.size),storage:"cloudinary"},200,origin);
         }
         if (path === "/api/admin/product-save" && method === "POST") {
@@ -2794,47 +2841,7 @@ if (path === "/api/admin/packs" && method === "GET") {
             await env.DB.prepare("INSERT INTO products (id,title,description,image_url,image_urls,category,category_ids,price_stars,is_active,is_new) VALUES (?,?,?,?,?,?,?,?,?,1)")
               .bind(newId, title, description || null, imageUrl || null, JSON.stringify(imageUrls), category, categoryIdsJson, price, isActive).run();
 
-            // Новая активная работа: ставим личную рассылку в существующую очередь кампаний
-            // и публикуем ту же фотографию в группе, подключённой к ИИ-модератору.
-            if (isActive === 1 && imageUrl && await tableExists(env,"campaigns") && await tableExists(env,"campaign_recipients")) {
-              const appUrl = SITE_ORIGIN + "/agentstvo-podarkov/?v=20261226-agent-chat-fix-v1";
-              const captionPrefix = title + "\nОписание:\n";
-              const captionSuffix = "\nПодробнее в нашем мини-приложении.";
-              const descriptionBudget = Math.max(0, 1024 - captionPrefix.length - captionSuffix.length);
-              let announcementText = captionPrefix + description.slice(0, descriptionBudget) + captionSuffix;
-              if (announcementText.length > 1024) announcementText = announcementText.slice(0, 1024);
-              const campaign = await env.DB.prepare(
-                "INSERT INTO campaigns (title,body,audience_type,audience_ids,media_url,button_text,button_url,status,created_by) VALUES (?,?, 'all','[]',?,?,?,'draft','7822470060') RETURNING id"
-              ).bind(title.slice(0,100),announcementText,imageUrl,"Открыть мини-приложение",appUrl).first();
-              const campaignId = Number(campaign?.id || 0);
-              if (campaignId) {
-                await env.DB.prepare(
-                  "INSERT INTO campaign_recipients (campaign_id,telegram_id,status) SELECT ?,u.telegram_id,'pending' FROM users u"
-                ).bind(campaignId).run();
-                await env.DB.prepare(
-                  "UPDATE campaigns SET status=CASE WHEN EXISTS(SELECT 1 FROM campaign_recipients WHERE campaign_id=?) THEN 'queued' ELSE 'completed' END WHERE id=?"
-                ).bind(campaignId,campaignId).run();
-              }
-
-              const groupSettings = await env.DB.prepare("SELECT group_chat_id FROM ai_moderator_settings WHERE id=1").first().catch(()=>null);
-              const groupChatId = String(groupSettings?.group_chat_id || "").trim();
-              if (groupChatId) {
-                try {
-                  await telegram(env,"sendPhoto",{
-                    chat_id:groupChatId,
-                    photo:imageUrl,
-                    caption:announcementText,
-                    reply_markup:{inline_keyboard:[[{text:"Открыть мини-приложение",url:appUrl}]]}
-                  });
-                } catch (error) {
-                  console.error("New catalog work group announcement failed:",String(error?.message||error).slice(0,300));
-                  try {
-                    await env.DB.prepare("INSERT INTO system_error_log(severity,source,message) VALUES('error','catalog_announcement_group',?)")
-                      .bind(String(error?.message||error).slice(0,1000)).run();
-                  } catch {}
-                }
-              }
-            }
+            await announceNewCatalogProduct(env,newId);
             return json({ ok: true, id: newId, created: true }, 201, origin);
           }
           return json({ ok: true, id, created: false }, 200, origin);
