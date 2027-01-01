@@ -5817,7 +5817,7 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
               const firstOrderRequest=String(draftConversation.slice(orderStartIndex).find(item=>item&&item.role==="user")?.content||message).replace(/\n\s*\[Визуальный контекст фотографии[\s\S]*$/i,"").trim();
               const initialSubject=await generateSupportConversationTitle(env,firstOrderRequest);
               draftDetails = { ...draftDetails, source: "miniapp_support_chat", support_conversation_id: conversationId,
-                ai_enabled: true, order_intent: true, order_title: initialSubject, summary: "", conversation: draftConversation.slice(-60) };
+                ai_enabled: true, order_intent: true, order_title: initialSubject, initial_request: firstOrderRequest, summary: "", conversation: draftConversation.slice(-60) };
               await env.DB.prepare("INSERT INTO ai_order_drafts(id,chat_id,telegram_id,username,first_name,subject,details_json,estimated_stars,status) VALUES(?,?,?,?,?,?,?,?, 'collecting')")
                 .bind(draftId,String(telegramId),String(telegramId),user.username||null,user.first_name||null,initialSubject,JSON.stringify(draftDetails),0).run();
               createdCraftDraft = true;
@@ -5825,6 +5825,8 @@ const aiEnabled=!existing||previous.ai_enabled!==false;
             }
             const aiMessages = draftConversation.filter(item => item && ["user","assistant","owner"].includes(item.role))
               .slice(-60).map(item => ({ role: item.role === "owner" ? "assistant" : item.role, content: String(item.content || "").slice(0,1500) }));
+            const originalOrderRequest=String(draftDetails.initial_request||"").trim();
+            if(originalOrderRequest&&!aiMessages.some(item=>item.role==="user"&&String(item.content||"").trim()===originalOrderRequest))aiMessages.unshift({role:"user",content:originalOrderRequest.slice(0,1800)});
             let craftReply = "";
             let offerReady = false;
             const conceptSelectionPending=!!(activeCraftDraft&&draftDetails.concept_selection_pending===true);
