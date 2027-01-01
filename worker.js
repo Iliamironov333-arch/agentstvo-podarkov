@@ -1144,10 +1144,25 @@ async function estimateCustomOrderPrice(env, answers, fallbackStars) {
   }
 }
 
+function hasClearCustomWorkOrderIntent(history) {
+ const items=Array.isArray(history)?history.filter(item=>item&&["user","assistant","owner"].includes(item.role)).slice(-24):[];
+ const userMessages=items.filter(item=>item.role==="user").map(item=>String(item.content||"").toLowerCase());
+ if(!userMessages.length)return false;
+ const userText=userMessages.join("\\n");
+ const hasCustomObject=/(?:работ\\w*|картин\\w*|рисунк\\w*|открытк\\w*|поделк\\w*|издел\\w*|подар\\w*|портрет\\w*|композиц\\w*|овеч\\w*|баран\\w*|игрушк\\w*|макет\\w*|оформлен\\w*)/i.test(userText);
+ const hasOrderIntent=/(?:хочу|хотел(?:а|ось)?|мне\\s+(?:нужн\\w*|бы\\s+хотелось)|нужн\\w*|надо|заказ\\w*|закаж\\w*|сдела(?:ть|йте)|изготов\\w*|нарисова(?:ть|ть)|можно\\s+(?:сдела|изготов|нарисова)|можете\\s+(?:сдела|изготов|нарисова)|подготов\\w*|созда\\w*)/i.test(userText);
+ if(hasCustomObject&&hasOrderIntent)return true;
+ const assistantText=items.filter(item=>item.role==="assistant"||item.role==="owner").map(item=>String(item.content||"").toLowerCase()).join("\\n");
+ const assistantIsConductingOrderIntake=/(?:для кого|кому предназнач|по какому поводу|к какому числу|желаем\\w* срок|бюджет|какой размер|какой формат|стил\\w* и цвет|цвет\\w* гамм|материал\\w*|техник\\w*|уров\\w* детализац|что именно нужно|какую работу хотите)/i.test(assistantText);
+ const userDescribesSpecificWork=/(?:с\\s+(?:овечк|кот|собак|цвет|машин|дом|семь|мам|пап|реб[её]н|имен|надпис)|для\\s+(?:мам|пап|бабуш|дедуш|друг|подруг|реб[её]н|себя)|на\\s+(?:день рождения|юбилей|праздник|новый год)|(?:нарисова|изобраз|сдела|изготов|нужн|хочу|заказ))/i.test(userText);
+ return assistantIsConductingOrderIntake&&userDescribesSpecificWork;
+}
+
 async function classifyCustomWorkOrderIntent(env, history) {
- if(!env.AI||!Array.isArray(history)||!history.length)return false;
+ const fallbackIntent=hasClearCustomWorkOrderIntent(history);
+ if(!env.AI||!Array.isArray(history)||!history.length)return fallbackIntent;
  const input=history.filter(item=>["user","assistant","owner"].includes(item.role)).slice(-24).map(item=>({role:item.role==="owner"?"assistant":item.role,content:String(item.content||"").slice(0,1000)}));
- if(!input.some(item=>item.role==="user"))return false;
+ if(!input.some(item=>item.role==="user"))return fallbackIntent;
  const instructions=[
   "Ты определяешь намерение покупателя в переписке с ИИ-помощником Агентства подарков.",
   "Верни только JSON-объект с полем intent: start_custom_order или not_custom_order.",
@@ -1160,16 +1175,15 @@ async function classifyCustomWorkOrderIntent(env, history) {
  try{
   const response=await workersAiFetch(env,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:AGENCY_TEXT_MODEL,instructions,input,max_output_tokens:100})});
   const data=await response.json().catch(()=>({}));
-  if(!response.ok)return false;
+  if(!response.ok)return fallbackIntent;
   let output=typeof data.output_text==="string"?data.output_text:"";
   if(!output&&Array.isArray(data.output))output=data.output.flatMap(item=>Array.isArray(item.content)?item.content:[]).filter(item=>item.type==="output_text").map(item=>item.text||"").join(" ");
   const first=output.indexOf("{"),last=output.lastIndexOf("}");
-  if(first<0||last<=first)return false;
+  if(first<0||last<=first)return fallbackIntent;
   const parsed=JSON.parse(output.slice(first,last+1));
-  return parsed.intent==="start_custom_order";
- }catch(error){console.error("Custom order intent classification failed:",String(error).slice(0,250));return false;}
+  return parsed.intent==="start_custom_order"||fallbackIntent;
+ }catch(error){console.error("Custom order intent classification failed:",String(error).slice(0,250));return fallbackIntent;}
 }
-
 function isExplicitCraftOrderConfirmation(conversation){
  const items=Array.isArray(conversation)?conversation.slice(-8):[];
  const userIndex=items.map(item=>item?.role).lastIndexOf("user");
