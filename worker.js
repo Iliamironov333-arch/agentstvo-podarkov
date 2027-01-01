@@ -601,8 +601,8 @@ async function generateSupportConversationTitle(env, firstMessage) {
   return "";
 }
 function shouldRegenerateSupportTitle(value,firstMessage){
-  const title=String(value||"").replace(/\\s+/g," ").trim();
-  const source=String(firstMessage||"").replace(/\\s+/g," ").trim().toLowerCase();
+  const title=String(value||"").replace(/\s+/g," ").trim();
+  const source=String(firstMessage||"").replace(/\s+/g," ").trim().toLowerCase();
   const normalized=title.toLowerCase();
   return !title||title.length>48||normalized===source||
     /^(?:хочу(?: заказать)?|мне нужно|мне бы хотелось|заказать|авторская работа|новый диалог|генерация названия)/i.test(title);
